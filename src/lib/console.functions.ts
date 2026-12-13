@@ -35,6 +35,7 @@ import {
   getPipelineData,
   markProspectLost,
   runPaymentsReconciliation,
+  searchConsoleWorkspace,
   toggleProjectTimeLog,
 } from "./console-pipeline.server";
 import {
@@ -236,3 +237,7 @@ export const approvePortalDeliverableFn = createServerFn({ method: "POST" })
 export const submitPortalRevisionFn = createServerFn({ method: "POST" })
   .inputValidator((d) => revisionRequestInputSchema.parse(d))
   .handler(async ({ data }) => submitPortalRevisionRequest(data));
+
+export const searchConsoleWorkspaceFn = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ query: z.string().trim().min(1).max(120) }).parse(d))
+  .handler(async ({ data }) => searchConsoleWorkspace(data.query));

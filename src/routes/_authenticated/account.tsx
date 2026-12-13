@@ -54,6 +54,7 @@ function Account() {
   });
 
   const [showNew, setShowNew] = useState(false);
+  const [projectFilter, setProjectFilter] = useState("");
   const [title, setTitle] = useState("");
   const [brandName, setBrandName] = useState("");
   const [bestFitStudio, setBestFitStudio] = useState<string>(studios[0].name);
@@ -339,6 +340,13 @@ function Account() {
             <h2 className="mt-2 font-display text-4xl">Project Plans & Studio Progress</h2>
           </div>
           <div className="flex flex-wrap gap-2">
+            <input
+              type="search"
+              placeholder="Filter projects…"
+              value={projectFilter}
+              onChange={(e) => setProjectFilter(e.target.value)}
+              className="rounded-full border border-border bg-card px-4 py-2 text-xs"
+            />
             <button
               type="button"
               onClick={() => setShowNew((v) => !v)}
@@ -415,7 +423,17 @@ function Account() {
           </div>
         ) : (
           <div className="space-y-4">
-            {projects.map((proj) => {
+            {projects
+              .filter((proj) => {
+                const q = projectFilter.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  proj.title.toLowerCase().includes(q) ||
+                  proj.brand_name.toLowerCase().includes(q) ||
+                  proj.best_fit_studio.toLowerCase().includes(q)
+                );
+              })
+              .map((proj) => {
               const entries = Object.entries(proj.studio_progress);
               const completed = entries.filter(([, st]) => st === "completed").length;
               const pct = entries.length > 0 ? Math.round((completed / entries.length) * 100) : 0;

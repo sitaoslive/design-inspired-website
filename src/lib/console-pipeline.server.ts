@@ -12,39 +12,66 @@ import {
 import { moveDeal, moveProspect, type LostReason, type ProspectStatus } from "@/domain/transitions";
 import type { DailyMetricRow, DealRow, OfferRow, ProjectRow } from "@/lib/console-types";
 
+export interface ClientOverviewRow {
+  id: string;
+  name: string;
+  email: string;
+  totalPaidCents: number;
+  projectCount: number;
+  wowUpgradeEligible: boolean;
+}
+
 export async function getPipelineData(): Promise<{
   offers: OfferRow[];
   repliedProspects: Array<{ id: string; company_name: string; domain: string; updated_at: string }>;
   deals: Array<DealRow & { company_name: string }>;
   projects: Array<ProjectRow & { client_name: string }>;
+  clients: ClientOverviewRow[];
 }> {
   const ctx = await requireWorkspaceMember();
-  const [{ data: offers, error }, { data: replied }, { data: deals }, { data: projects }] =
-    await Promise.all([
-      ctx.db.from("offers").select("*").eq("active", true).order("price_usd_cents"),
-      ctx.db
-        .from("prospects")
-        .select("id, company_name, domain, updated_at")
-        .eq("workspace_id", ctx.workspaceId)
-        .eq("status", "replied")
-        .order("updated_at", { ascending: true }),
-      ctx.db
-        .from("deals")
-        .select("*, prospects(company_name)")
-        .eq("workspace_id", ctx.workspaceId)
-        .in("stage", ["proposal_sent", "checkout_sent", "won"])
-        .order("updated_at", { ascending: false }),
-      ctx.db
-        .from("projects")
-        .select("*, clients(name)")
-        .eq("workspace_id", ctx.workspaceId)
-        .in("status", ["onboarding", "in_production", "in_review", "revision", "delivered"])
-        .order("updated_at", { ascending: false }),
-    ]);
+  const [
+    { data: offers, error },
+    { data: replied },
+    { data: deals },
+    { data: projects },
+    { data: clients },
+    { data: payments },
+  ] = await Promise.all([
+    ctx.db.from("offers").select("*").eq("active", true).order("price_usd_cents"),
+    ctx.db
+      .from("prospects")
+      .select("id, company_name, domain, updated_at")
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("status", "replied")
+      .order("updated_at", { ascending: true }),
+    ctx.db
+      .from("deals")
+      .select("*, prospects(company_name)")
+      .eq("workspace_id", ctx.workspaceId)
+      .in("stage", ["proposal_sent", "checkout_sent", "won"])
+      .order("updated_at", { ascending: false }),
+    ctx.db
+      .from("projects")
+      .select("*, clients(name)")
+      .eq("workspace_id", ctx.workspaceId)
+      .in("status", ["onboarding", "in_production", "in_review", "revision", "delivered"])
+      .order("updated_at", { ascending: false }),
+    ctx.db
+      .from("clients")
+      .select("id, name, email")
+      .eq("workspace_id", ctx.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    ctx.db
+      .from("payments")
+      .select("client_id, offer_code, amount_usd_cents, refunded_usd_cents, paid_at")
+      .eq("workspace_id", ctx.workspaceId)
+      .limit(200),
+  ]);
 
   if (error) {
     if (isMissingTableError(error)) {
-      return { offers: [], repliedProspects: [], deals: [], projects: [] };
+      return { offers: [], repliedProspects: [], deals: [], projects: [], clients: [] };
     }
     throw new Error(error.message);
   }
@@ -106,7 +133,115 @@ export async function getPipelineData(): Promise<{
         client_name: c,
       };
     }),
+    clients: (clients ?? []).map((cl) => {
+      const cid = String(cl.id);
+      const clientPayments = (payments ?? []).filter((p) => String(p.client_id) === cid);
+      let totalPaidCents = 0;
+      let hasRecentWow = false;
+      let hasCampaignPack = false;
+      const cutoff = Date.now() - 14 * 86400 * 1000;
+      for (const p of clientPayments) {
+        totalPaidCents += Number(p.amount_usd_cents ?? 0) - Number(p.refunded_usd_cents ?? 0);
+        if (String(p.offer_code) === "wow_reel" && new Date(String(p.paid_at)).getTime() >= cutoff) {
+          hasRecentWow = true;
+        }
+        if (String(p.offer_code) === "campaign_pack") {
+          hasCampaignPack = true;
+        }
+      }
+      const projectCount = (projects ?? []).filter((pr) => String(pr.client_id) === cid).length;
+      return {
+        id: cid,
+        name: String(cl.name ?? "Client"),
+        email: String(cl.email ?? ""),
+        totalPaidCents,
+        projectCount,
+        wowUpgradeEligible: hasRecentWow && !hasCampaignPack,
+      };
+    }),
   };
+}
+
+export interface ConsoleSearchHit {
+  kind: "prospect" | "client" | "brain" | "goal";
+  id: string;
+  title: string;
+  subtitle: string;
+  route: "/console/prospects" | "/console/pipeline" | "/console/brain";
+}
+
+export async function searchConsoleWorkspace(queryText: string): Promise<ConsoleSearchHit[]> {
+  const ctx = await requireWorkspaceMember();
+  const q = queryText.trim();
+  if (!q) return [];
+  const pattern = `%${q}%`;
+
+  const [{ data: prospects }, { data: clients }, { data: brain }, { data: goals }] =
+    await Promise.all([
+      ctx.db
+        .from("prospects")
+        .select("id, company_name, domain, status")
+        .eq("workspace_id", ctx.workspaceId)
+        .ilike("company_name", pattern)
+        .limit(5),
+      ctx.db
+        .from("clients")
+        .select("id, name, email")
+        .eq("workspace_id", ctx.workspaceId)
+        .ilike("name", pattern)
+        .limit(5),
+      ctx.db
+        .from("company_brain_entries")
+        .select("id, title, category")
+        .eq("workspace_id", ctx.workspaceId)
+        .ilike("title", pattern)
+        .limit(5),
+      ctx.db
+        .from("studio_goals")
+        .select("id, title, metric, status")
+        .eq("workspace_id", ctx.workspaceId)
+        .ilike("title", pattern)
+        .limit(5),
+    ]);
+
+  const hits: ConsoleSearchHit[] = [];
+  for (const p of prospects ?? []) {
+    hits.push({
+      kind: "prospect",
+      id: String(p.id),
+      title: String(p.company_name),
+      subtitle: `${String(p.domain)} · ${String(p.status)}`,
+      route: "/console/prospects",
+    });
+  }
+  for (const c of clients ?? []) {
+    hits.push({
+      kind: "client",
+      id: String(c.id),
+      title: String(c.name),
+      subtitle: String(c.email),
+      route: "/console/pipeline",
+    });
+  }
+  for (const b of brain ?? []) {
+    hits.push({
+      kind: "brain",
+      id: String(b.id),
+      title: String(b.title),
+      subtitle: `Company Brain · ${String(b.category)}`,
+      route: "/console/brain",
+    });
+  }
+  for (const g of goals ?? []) {
+    hits.push({
+      kind: "goal",
+      id: String(g.id),
+      title: String(g.title),
+      subtitle: `Goal · ${String(g.metric)} (${String(g.status)})`,
+      route: "/console/brain",
+    });
+  }
+  return hits;
 }
 
 export async function createProposalAndCheckout(input: {

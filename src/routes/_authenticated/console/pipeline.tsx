@@ -292,6 +292,32 @@ function PipelinePage() {
         </div>
       </div>
 
+      <div className="rounded-2xl border border-border bg-card p-5">
+        <p className="eyebrow">— Clients &amp; Upgrade Opportunities ({pipelineQuery.data?.clients.length ?? 0})</p>
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+          {(pipelineQuery.data?.clients ?? []).length === 0 ? (
+            <p className="text-xs text-muted-foreground">No paying clients recorded yet.</p>
+          ) : (
+            pipelineQuery.data?.clients.map((cl) => (
+              <div key={cl.id} className="rounded-xl border border-border bg-background p-3 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium text-sm">{cl.name}</p>
+                  {cl.wowUpgradeEligible && (
+                    <span className="rounded-full bg-primary/20 px-2 py-0.5 font-mono text-[10px] text-primary">
+                      WOW $497 UPGRADE
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">{cl.email}</p>
+                <p className="font-mono text-xs text-primary">
+                  Paid: {formatUsdFromCents(cl.totalPaidCents)} · Projects: {cl.projectCount}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
       {proposalSlides && (
         <div className="rounded-2xl border border-primary/50 bg-card p-5 space-y-4">
           <div className="flex items-center justify-between">

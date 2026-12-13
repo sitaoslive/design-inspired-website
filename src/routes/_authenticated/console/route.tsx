@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, BarChart3, Brain, Cpu, Kanban, ListChecks, Sparkles, Users } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { fetchConsoleHeaderFn } from "@/lib/console.functions";
+import { ConsoleGlobalSearch } from "@/components/console/ConsoleGlobalSearch";
 
 export const Route = createFileRoute("/_authenticated/console")({
   component: ConsoleShell,
@@ -107,6 +108,8 @@ function ConsoleShell() {
             {headerQuery.error.message}
           </div>
         )}
+
+        <ConsoleGlobalSearch />
 
         <nav
           className="mt-6 flex flex-wrap gap-2 border-b border-border pb-4"
