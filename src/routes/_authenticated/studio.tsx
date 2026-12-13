@@ -185,9 +185,20 @@ function InteractiveStudioPage() {
           <p className="eyebrow">— Latest Output</p>
           {runMut.data ? (
             <div className="space-y-3">
-              <p className="font-mono text-xs text-muted-foreground">
-                Model: {runMut.data.model} · Credits used: {runMut.data.creditsUsed}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted-foreground">
+                <span>
+                  Model: {runMut.data.model} · Credits used: {runMut.data.creditsUsed}
+                </span>
+                <span
+                  className={
+                    runMut.data.qualityPassed
+                      ? "text-emerald-400 font-semibold"
+                      : "text-primary font-semibold"
+                  }
+                >
+                  Quality Gate: {runMut.data.qualityScore}/100
+                </span>
+              </div>
               <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-4 font-sans text-sm">
                 {runMut.data.outputText}
               </pre>
@@ -210,7 +221,9 @@ function InteractiveStudioPage() {
             <article key={asset.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[11px] text-primary">{asset.studio}</p>
+                  <p className="font-mono text-[11px] text-primary">
+                    {asset.studio} · {asset.asset_type.toUpperCase()}
+                  </p>
                   <h2 className="font-display text-2xl">{asset.title}</h2>
                 </div>
                 <div className="flex gap-2">

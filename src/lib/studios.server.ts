@@ -139,7 +139,16 @@ export async function runCustomerStudioJob(input: {
   prompt: string;
   qualityMode?: CustomerQualityMode;
   projectId?: string;
-}): Promise<{ jobId: string; assetId: string; outputText: string; model: string; creditsUsed: number }> {
+}): Promise<{
+  jobId: string;
+  assetId: string;
+  outputText: string;
+  model: string;
+  creditsUsed: number;
+  qualityScore: number;
+  qualityPassed: boolean;
+  qualityIssues: string[];
+}> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
   const creditsCost = getStudioCreditCost(input.studio);
@@ -203,8 +212,14 @@ export async function runCustomerStudioJob(input: {
       })
       .eq("id", jobId);
 
-    const assetType: StudioAssetRow["asset_type"] =
-      input.studio === "Website Studio" ? "sitemap" : "text";
+    const STUDIO_ASSET_TYPE_MAP: Record<string, StudioAssetRow["asset_type"]> = {
+      "Cinema Studio": "video",
+      "Image Studio": "image",
+      "Website Studio": "sitemap",
+      "Sound Lab": "audio",
+      "3D Studio": "model_3d",
+    };
+    const assetType: StudioAssetRow["asset_type"] = STUDIO_ASSET_TYPE_MAP[input.studio] ?? "text";
 
     const { data: asset } = await db
       .from("studio_assets")
@@ -233,6 +248,9 @@ export async function runCustomerStudioJob(input: {
       outputText: res.text,
       model: res.modelId,
       creditsUsed: creditsCost,
+      qualityScore: quality.score,
+      qualityPassed: quality.passed,
+      qualityIssues: quality.issues,
     };
   } catch (err) {
     await db
