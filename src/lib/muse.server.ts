@@ -8,6 +8,11 @@ import {
   UNIVERSAL_CAPABILITY_REGISTRY,
   type PlannedTaskStep,
 } from "@/domain/capability-registry";
+import {
+  createGmailDraft,
+  listGmailThreads,
+  type GmailThreadSummary,
+} from "@/services/external-adapters.server";
 
 export async function getMuseWorkspaceState(conversationId?: string) {
   const ctx = await requireWorkspaceMember();
@@ -307,4 +312,32 @@ export async function decideNexusTaskGraph(
     .eq("graph_id", graphId);
 
   return { status: finalStatus, summary };
+}
+
+export async function fetchMuseGmailInbox(query = "in:inbox"): Promise<{
+  configured: boolean;
+  threads: GmailThreadSummary[];
+  error?: string;
+}> {
+  await requireWorkspaceMember();
+  try {
+    const res = await listGmailThreads(query, 8);
+    return { configured: true, threads: res.threads };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "gmail_unavailable";
+    return {
+      configured: !msg.includes("Missing GMAIL_ACCESS_TOKEN"),
+      threads: [],
+      error: msg,
+    };
+  }
+}
+
+export async function createMuseGmailDraft(input: {
+  to: string;
+  subject: string;
+  body: string;
+}): Promise<{ id: string }> {
+  await requireWorkspaceMember();
+  return createGmailDraft(input);
 }

@@ -41,9 +41,11 @@ import {
   createAgentTask,
   createBrainEntry,
   createStudioGoal,
+  deleteBrainEntry,
   generateTrinityCeoBriefing,
   getBrainAndGoalsData,
   updateAgentTaskStatus,
+  updateStudioGoalProgress,
 } from "./console-brain.server";
 import {
   approvePortalDeliverable,
@@ -177,6 +179,22 @@ export const createBrainEntryFn = createServerFn({ method: "POST" })
 export const createStudioGoalFn = createServerFn({ method: "POST" })
   .inputValidator((d) => goalCreateInputSchema.parse(d))
   .handler(async ({ data }) => createStudioGoal(data));
+
+export const deleteBrainEntryFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ entryId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => deleteBrainEntry(data.entryId));
+
+export const updateStudioGoalFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        goalId: z.string().uuid(),
+        currentValue: z.number().min(0),
+        status: z.enum(["active", "achieved", "paused", "archived"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => updateStudioGoalProgress(data));
 
 export const runCeoBriefingFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ prompt: z.string().min(1).max(2000) }).parse(d))

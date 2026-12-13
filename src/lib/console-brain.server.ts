@@ -256,3 +256,32 @@ export async function updateAgentTaskStatus(input: {
   if (error) throw new Error(error.message);
   return { ok: true };
 }
+
+export async function deleteBrainEntry(entryId: string): Promise<{ ok: boolean }> {
+  const ctx = await requireWorkspaceMember();
+  const { error } = await ctx.db
+    .from("company_brain_entries")
+    .delete()
+    .eq("id", entryId)
+    .eq("workspace_id", ctx.workspaceId);
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
+
+export async function updateStudioGoalProgress(input: {
+  goalId: string;
+  currentValue: number;
+  status: "active" | "achieved" | "paused" | "archived";
+}): Promise<{ ok: boolean }> {
+  const ctx = await requireWorkspaceMember();
+  const { error } = await ctx.db
+    .from("studio_goals")
+    .update({
+      current_value: input.currentValue,
+      status: input.status,
+    })
+    .eq("id", input.goalId)
+    .eq("workspace_id", ctx.workspaceId);
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}

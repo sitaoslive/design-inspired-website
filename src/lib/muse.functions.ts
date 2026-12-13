@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
+  createMuseGmailDraft,
   decideNexusTaskGraph,
+  fetchMuseGmailInbox,
   getMuseWorkspaceState,
   sendMuseMessage,
 } from "./muse.server";
@@ -33,3 +35,19 @@ export const decideNexusGraphFn = createServerFn({ method: "POST" })
     z.object({ graphId: z.string().uuid(), decision: z.enum(["approve", "cancel"]) }).parse(d),
   )
   .handler(async ({ data }) => decideNexusTaskGraph(data.graphId, data.decision));
+
+export const fetchMuseGmailInboxFn = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ query: z.string().max(200).optional() }).optional().parse(d))
+  .handler(async ({ data }) => fetchMuseGmailInbox(data?.query));
+
+export const createMuseGmailDraftFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        to: z.string().email(),
+        subject: z.string().trim().min(1).max(200),
+        body: z.string().trim().min(1).max(5000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => createMuseGmailDraft(data));

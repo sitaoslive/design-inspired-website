@@ -15,6 +15,7 @@ import {
 import { getCustomerWorkspaceExtrasFn, saveBrandDnaFn } from "@/lib/studios.functions";
 import { studios } from "@/lib/site-content";
 import type { StudioStageStatus } from "@/lib/customer-projects.server";
+import { CustomerSupportPanel } from "@/components/studio/CustomerSupportPanel";
 
 export const Route = createFileRoute("/_authenticated/account")({
   component: Account,
@@ -449,6 +450,8 @@ function Account() {
           </div>
         )}
       </div>
+
+      <CustomerSupportPanel />
 
       <div className="mt-12 flex flex-wrap gap-3">
         <button

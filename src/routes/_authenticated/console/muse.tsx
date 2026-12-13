@@ -10,6 +10,7 @@ import {
 } from "@/lib/muse.functions";
 import type { MuseInteractionMode } from "@/services/nexus.server";
 import { formatUsdFromCents } from "@/domain/pricing";
+import { MuseGmailPanel } from "@/components/console/MuseGmailPanel";
 
 export const Route = createFileRoute("/_authenticated/console/muse")({
   component: MuseAssistantPage,
@@ -220,6 +221,8 @@ function MuseAssistantPage() {
           </div>
         </div>
       </div>
+
+      <MuseGmailPanel />
     </div>
   );
 }

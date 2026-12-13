@@ -1,15 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Brain, CheckCircle2, Sparkles, Target, XCircle } from "lucide-react";
+import { Brain, CheckCircle2, Sparkles, Target, Trash2, XCircle } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
   createAgentTaskFn,
   createBrainEntryFn,
   createStudioGoalFn,
+  deleteBrainEntryFn,
   getBrainAndGoalsFn,
   runCeoBriefingFn,
   updateAgentTaskStatusFn,
+  updateStudioGoalFn,
 } from "@/lib/console.functions";
 import { formatUsdFromCents } from "@/domain/pricing";
 
@@ -107,6 +109,26 @@ function BrainAndCeoPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["console-brain-goals"] }),
   });
 
+  const deleteBrainMut = useMutation({
+    mutationFn: async (entryId: string) => {
+      const headers = await getConsoleAuthHeaders();
+      return deleteBrainEntryFn({ data: { entryId }, headers });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-brain-goals"] }),
+  });
+
+  const updateGoalMut = useMutation({
+    mutationFn: async (input: {
+      goalId: string;
+      currentValue: number;
+      status: "active" | "achieved" | "paused" | "archived";
+    }) => {
+      const headers = await getConsoleAuthHeaders();
+      return updateStudioGoalFn({ data: input, headers });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-brain-goals"] }),
+  });
+
   function handleCeo(e: FormEvent) {
     e.preventDefault();
     ceoMut.mutate();
@@ -196,10 +218,20 @@ function BrainAndCeoPage() {
           </div>
           <div className="space-y-2">
             {(data?.brainEntries ?? []).map((entry) => (
-              <div key={entry.id} className="rounded-xl border border-border bg-background p-3">
-                <p className="text-xs font-mono text-primary">{entry.category}</p>
-                <p className="font-medium text-sm">{entry.title}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{entry.content}</p>
+              <div key={entry.id} className="rounded-xl border border-border bg-background p-3 flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-mono text-primary">{entry.category}</p>
+                  <p className="font-medium text-sm">{entry.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{entry.content}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Delete brain entry"
+                  onClick={() => deleteBrainMut.mutate(entry.id)}
+                  className="rounded-lg border border-border p-1.5 text-muted-foreground hover:border-destructive hover:text-destructive"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
               </div>
             ))}
           </div>
@@ -241,11 +273,43 @@ function BrainAndCeoPage() {
           </button>
           <div className="space-y-2">
             {(data?.goals ?? []).map((g) => (
-              <div key={g.id} className="rounded-xl border border-border bg-background p-3 text-sm">
-                <p className="font-medium">{g.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {g.current_value}/{g.target_value} {g.metric} · Agent: {g.owner_agent}
-                </p>
+              <div key={g.id} className="rounded-xl border border-border bg-background p-3 text-sm flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-medium">{g.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {g.current_value}/{g.target_value} {g.metric} · {g.status} · Agent: {g.owner_agent}
+                  </p>
+                </div>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateGoalMut.mutate({
+                        goalId: g.id,
+                        currentValue: g.current_value + Math.max(1, Math.round(g.target_value * 0.1)),
+                        status: "active",
+                      })
+                    }
+                    className="rounded-full border border-border px-2.5 py-1 text-[11px] hover:border-primary"
+                  >
+                    +10%
+                  </button>
+                  {g.status !== "achieved" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateGoalMut.mutate({
+                          goalId: g.id,
+                          currentValue: g.target_value,
+                          status: "achieved",
+                        })
+                      }
+                      className="rounded-full border border-primary/50 px-2.5 py-1 text-[11px] text-primary hover:bg-primary/10"
+                    >
+                      Mark Achieved
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
