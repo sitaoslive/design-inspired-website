@@ -4,6 +4,11 @@ import {
   routeUniversalCreativeRequest,
 } from "@/domain/industry-templates";
 import { isSafePublicWebsiteUrl } from "@/lib/studios.server";
+import {
+  buildCustomerNotifications,
+  calculateServiceMarginPct,
+  UNIVERSAL_SERVICE_CATALOGUE,
+} from "@/domain/service-catalogue";
 
 describe("Trinity One — Personalisation, Universal Routing & SSRF Guards", () => {
   it("matches industry templates dynamically for restaurants, hotels, real estate, and fashion", () => {
@@ -34,5 +39,17 @@ describe("Trinity One — Personalisation, Universal Routing & SSRF Guards", () 
     expect(() => isSafePublicWebsiteUrl("http://169.254.169.254/latest/meta-data")).toThrow();
     expect(() => isSafePublicWebsiteUrl("file:///etc/passwd")).toThrow();
     expect(isSafePublicWebsiteUrl("https://trinityai.studio").hostname).toBe("trinityai.studio");
+  });
+
+  it("computes service catalogue margins and customer notifications deterministically", () => {
+    for (const item of UNIVERSAL_SERVICE_CATALOGUE) {
+      expect(calculateServiceMarginPct(item)).toBeGreaterThan(80);
+    }
+    const alerts = buildCustomerNotifications({
+      creditsBalance: 5,
+      hasBrandDna: false,
+      projectCount: 0,
+    });
+    expect(alerts.map((a) => a.id)).toEqual(["low_credits", "missing_dna", "first_project"]);
   });
 });

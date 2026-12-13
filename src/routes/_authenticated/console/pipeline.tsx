@@ -13,6 +13,10 @@ import {
 } from "@/lib/console.functions";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { buildSixSlideProposal, type ProposalSlide } from "@/domain/proposal";
+import {
+  calculateServiceMarginPct,
+  UNIVERSAL_SERVICE_CATALOGUE,
+} from "@/domain/service-catalogue";
 
 export const Route = createFileRoute("/_authenticated/console/pipeline")({
   component: PipelinePage,
@@ -315,6 +319,28 @@ function PipelinePage() {
               </div>
             ))
           )}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+        <p className="eyebrow">— Universal Service Catalogue &amp; Target Margins</p>
+        <div className="grid gap-3 md:grid-cols-4">
+          {UNIVERSAL_SERVICE_CATALOGUE.map((svc) => (
+            <div key={svc.code} className="rounded-xl border border-border bg-background p-3 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono uppercase text-primary">{svc.deliveryModel}</span>
+                <span className="font-mono text-emerald-400">{calculateServiceMarginPct(svc)}% margin</span>
+              </div>
+              <p className="font-semibold text-sm">{svc.name}</p>
+              <p className="text-muted-foreground">
+                Price: {formatUsdFromCents(svc.priceUsdCents)} · Est. internal:{" "}
+                {formatUsdFromCents(svc.estimatedInternalCostCents)}
+              </p>
+              <p className="font-mono text-[10px] text-muted-foreground">
+                {svc.requiredCapabilities.join(", ")}
+              </p>
+            </div>
+          ))}
         </div>
       </div>
 

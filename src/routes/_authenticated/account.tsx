@@ -21,6 +21,7 @@ import { studios } from "@/lib/site-content";
 import type { StudioStageStatus } from "@/lib/customer-projects.server";
 import { CustomerSupportPanel } from "@/components/studio/CustomerSupportPanel";
 import { UniversalCreateCard } from "@/components/studio/UniversalCreateCard";
+import { buildCustomerNotifications } from "@/domain/service-catalogue";
 
 export const Route = createFileRoute("/_authenticated/account")({
   component: Account,
@@ -209,6 +210,11 @@ function Account() {
 
   const current = plans.data?.find((p) => p.slug === mine.data?.plan_slug);
   const projects = projectsQuery.data?.projects ?? [];
+  const notifications = buildCustomerNotifications({
+    creditsBalance: extrasQuery.data?.creditsBalance ?? 10,
+    hasBrandDna: Boolean(extrasQuery.data?.brandDna?.brand_name),
+    projectCount: projects.length,
+  });
 
   return (
     <section className="mx-auto max-w-5xl px-5 pb-28 pt-36">
@@ -261,6 +267,26 @@ function Account() {
         })}
       </div>
       {save.isError && <p className="mt-4 text-sm text-destructive">{save.error.message}</p>}
+
+      {notifications.length > 0 && (
+        <div className="mt-6 space-y-2">
+          {notifications.map((n) => (
+            <div
+              key={n.id}
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs ${
+                n.level === "warning"
+                  ? "border-primary/60 bg-primary/10 text-foreground"
+                  : "border-border bg-card text-muted-foreground"
+              }`}
+            >
+              <span>{n.message}</span>
+              <Link to={n.to} className="font-bold uppercase tracking-wider text-primary hover:underline">
+                {n.actionLabel}
+              </Link>
+            </div>
+          ))}
+        </div>
+      )}
 
       <UniversalCreateCard brandIndustryHint={dnaStyle || dnaAudience} />
 
