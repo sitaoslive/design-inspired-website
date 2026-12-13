@@ -11,6 +11,7 @@ import {
 } from "./console-schemas";
 import {
   createManualProspect,
+  dispatchN8nResearchRun,
   disqualifyProspect,
   getConsoleHeaderSummary,
   getProspectDetail,
@@ -29,6 +30,7 @@ import {
 } from "./console-queue.server";
 import {
   createProposalAndCheckout,
+  generateProjectPortalLink,
   getDashboardData,
   getPipelineData,
   markProspectLost,
@@ -36,10 +38,12 @@ import {
   toggleProjectTimeLog,
 } from "./console-pipeline.server";
 import {
+  createAgentTask,
   createBrainEntry,
   createStudioGoal,
   generateTrinityCeoBriefing,
   getBrainAndGoalsData,
+  updateAgentTaskStatus,
 } from "./console-brain.server";
 import {
   approvePortalDeliverable,
@@ -129,6 +133,25 @@ export const markProspectLostFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => markProspectLost(data.prospectId, data.reason));
 
+export const dispatchN8nResearchRunFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        segment: z.string().min(1).max(100),
+        query: z.string().min(1).max(300),
+        city: z.string().max(100).optional(),
+        limit: z.number().int().min(1).max(50).default(10),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => dispatchN8nResearchRun(data));
+
+export const generateProjectPortalLinkFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ projectId: z.string().uuid(), origin: z.string().url() }).parse(d),
+  )
+  .handler(async ({ data }) => generateProjectPortalLink(data.projectId, data.origin));
+
 export const getDashboardFn = createServerFn({ method: "GET" }).handler(async () =>
   getDashboardData(),
 );
@@ -158,6 +181,29 @@ export const createStudioGoalFn = createServerFn({ method: "POST" })
 export const runCeoBriefingFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ prompt: z.string().min(1).max(2000) }).parse(d))
   .handler(async ({ data }) => generateTrinityCeoBriefing(data.prompt));
+
+export const createAgentTaskFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        agent: z.enum(["trinity_ceo", "researcher", "demo_director", "closer", "delivery_lead"]),
+        title: z.string().trim().min(1).max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => createAgentTask(data));
+
+export const updateAgentTaskStatusFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        taskId: z.string().uuid(),
+        status: z.enum(["queued", "running", "completed", "failed"]),
+        resultSummary: z.string().max(1000).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => updateAgentTaskStatus(data));
 
 export const getPortalProjectFn = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ token: z.string().min(16).max(256) }).parse(d))

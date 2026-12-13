@@ -1,0 +1,2 @@
+# Agent Model Assignments
+All 15 specialist agents (`trinity_ceo`, `executive_assistant`, `strategy_director`, `sales_director`, `research_director`, `marketing_director`, `creative_director`, `video_director`, `image_director`, `website_director`, `production_manager`, `finance_director`, `ai_intelligence_director`, `quality_director`, `customer_success_director`) are configured in `public.ai_agent_assignments` and routed through `executeIntelligentTask()`.

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import { CheckCircle2, Circle, Clock, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { CheckCircle2, Circle, Clock, Coins, ExternalLink, Plus, Sparkles, Trash2 } from "lucide-react";
 import { CtaLink } from "@/components/site/ui";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice, mySelectionQuery, plansQuery, savePlanSelection } from "@/lib/plans";
@@ -12,6 +12,7 @@ import {
   listCustomerProjectsFn,
   updateCustomerStudioProgressFn,
 } from "@/lib/customer-projects.functions";
+import { getCustomerWorkspaceExtrasFn, saveBrandDnaFn } from "@/lib/studios.functions";
 import { studios } from "@/lib/site-content";
 import type { StudioStageStatus } from "@/lib/customer-projects.server";
 
@@ -38,12 +39,86 @@ function Account() {
       return listCustomerProjectsFn({ headers });
     },
   });
+  const extrasQuery = useQuery({
+    queryKey: ["customer-workspace-extras"],
+    queryFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return getCustomerWorkspaceExtrasFn({ headers });
+    },
+  });
 
   const [showNew, setShowNew] = useState(false);
   const [title, setTitle] = useState("");
   const [brandName, setBrandName] = useState("");
   const [bestFitStudio, setBestFitStudio] = useState<string>(studios[0].name);
   const [goals, setGoals] = useState("");
+
+  const [dnaBrand, setDnaBrand] = useState("");
+  const [dnaAudience, setDnaAudience] = useState("");
+  const [dnaTone, setDnaTone] = useState("");
+  const [dnaColors, setDnaColors] = useState("");
+  const [dnaStyle, setDnaStyle] = useState("");
+  const [dnaSavedMsg, setDnaSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dna = extrasQuery.data?.brandDna;
+    if (dna) {
+      setDnaBrand(dna.brand_name);
+      setDnaAudience(dna.audience);
+      setDnaTone(dna.tone);
+      setDnaColors(dna.colors);
+      setDnaStyle(dna.visual_style);
+    }
+  }, [extrasQuery.data?.brandDna]);
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem("trinity_pending_plan");
+    if (!raw) return;
+    sessionStorage.removeItem("trinity_pending_plan");
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed === "object" && parsed !== null && "title" in parsed && "brandName" in parsed && "bestFitStudio" in parsed) {
+        const rec = Object.fromEntries(Object.entries(parsed));
+        void getConsoleAuthHeaders().then((headers) =>
+          createCustomerProjectFn({
+            data: {
+              title: String(rec["title"]),
+              brandName: String(rec["brandName"]),
+              bestFitStudio: String(rec["bestFitStudio"]),
+              goals: typeof rec["goals"] === "string" ? rec["goals"] : "",
+              recommendedStudios: Array.isArray(rec["recommendedStudios"])
+                ? rec["recommendedStudios"].filter((s): s is string => typeof s === "string")
+                : undefined,
+            },
+            headers,
+          }).then(() => qc.invalidateQueries({ queryKey: ["customer-projects"] })),
+        );
+      }
+    } catch {
+      // Ignore malformed pending plan
+    }
+  }, [qc]);
+
+  const dnaMut = useMutation({
+    mutationFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return saveBrandDnaFn({
+        data: {
+          brand_name: dnaBrand,
+          audience: dnaAudience,
+          tone: dnaTone,
+          colors: dnaColors,
+          visual_style: dnaStyle,
+          references_notes: "",
+        },
+        headers,
+      });
+    },
+    onSuccess: async () => {
+      setDnaSavedMsg("Trinity Brand DNA saved.");
+      await qc.invalidateQueries({ queryKey: ["customer-workspace-extras"] });
+    },
+  });
 
   const save = useMutation({
     mutationFn: savePlanSelection,
@@ -117,9 +192,18 @@ function Account() {
         )}
       </h1>
       {current && (
-        <p className="mt-4 text-muted-foreground">
-          {formatPrice(current.monthly_price_cents)} / month · saved to your account
-        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-4 text-muted-foreground">
+          <span>{formatPrice(current.monthly_price_cents)} / month · saved to your account</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-card px-3 py-1 font-mono text-xs text-primary">
+            <Coins className="size-3.5" /> {extrasQuery.data?.creditsBalance ?? 10} credits
+          </span>
+          <Link
+            to="/studio"
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-primary-foreground"
+          >
+            <Sparkles className="size-3.5" /> Open Interactive Studios
+          </Link>
+        </div>
       )}
 
       <div className="mt-12 grid gap-4 md:grid-cols-3">
@@ -146,6 +230,57 @@ function Account() {
         })}
       </div>
       {save.isError && <p className="mt-4 text-sm text-destructive">{save.error.message}</p>}
+
+      {/* Trinity Brand DNA */}
+      <div className="mt-16 rounded-2xl border border-border bg-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="eyebrow">— Trinity Brand DNA</p>
+            <h2 className="mt-1 font-display text-3xl">Your Brand Code</h2>
+          </div>
+          {dnaSavedMsg && <span className="text-xs text-primary">{dnaSavedMsg}</span>}
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          <input
+            placeholder="Brand name"
+            value={dnaBrand}
+            onChange={(e) => setDnaBrand(e.target.value)}
+            className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+          />
+          <input
+            placeholder="Target audience"
+            value={dnaAudience}
+            onChange={(e) => setDnaAudience(e.target.value)}
+            className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+          />
+          <input
+            placeholder="Brand tone (e.g. Bold, cinematic, minimal)"
+            value={dnaTone}
+            onChange={(e) => setDnaTone(e.target.value)}
+            className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+          />
+          <input
+            placeholder="Signature colors & visual style"
+            value={dnaColors}
+            onChange={(e) => setDnaColors(e.target.value)}
+            className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+          />
+        </div>
+        <input
+          placeholder="Visual style & creative direction notes"
+          value={dnaStyle}
+          onChange={(e) => setDnaStyle(e.target.value)}
+          className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+        />
+        <button
+          type="button"
+          disabled={!dnaBrand.trim() || dnaMut.isPending}
+          onClick={() => dnaMut.mutate()}
+          className="rounded-full border border-primary px-5 py-2 text-xs font-bold uppercase tracking-widest text-primary hover:bg-primary hover:text-primary-foreground"
+        >
+          {dnaMut.isPending ? "Saving…" : "Save Brand DNA"}
+        </button>
+      </div>
 
       {/* Customer Project Plans & Studio Progress */}
       <div className="mt-20 space-y-6">
@@ -270,30 +405,42 @@ function Account() {
 
                   <div className="grid gap-2 sm:grid-cols-3">
                     {entries.map(([studioName, status]) => (
-                      <button
+                      <div
                         key={studioName}
-                        type="button"
-                        onClick={() =>
-                          progressMut.mutate({
-                            projectId: proj.id,
-                            studioName,
-                            status: nextStageStatus(status),
-                          })
-                        }
-                        className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2.5 text-left text-xs transition hover:border-primary"
+                        className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2.5 text-xs"
                       >
-                        <span className="font-medium">{studioName}</span>
-                        <span className="inline-flex items-center gap-1 capitalize text-muted-foreground">
-                          {status === "completed" ? (
-                            <CheckCircle2 className="size-3.5 text-primary" />
-                          ) : status === "in_progress" ? (
-                            <Clock className="size-3.5 text-primary" />
-                          ) : (
-                            <Circle className="size-3.5" />
-                          )}
-                          {status.replace("_", " ")}
-                        </span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            progressMut.mutate({
+                              projectId: proj.id,
+                              studioName,
+                              status: nextStageStatus(status),
+                            })
+                          }
+                          className="flex flex-1 items-center justify-between gap-2 text-left transition hover:text-primary"
+                        >
+                          <span className="font-medium">{studioName}</span>
+                          <span className="inline-flex items-center gap-1 capitalize text-muted-foreground">
+                            {status === "completed" ? (
+                              <CheckCircle2 className="size-3.5 text-primary" />
+                            ) : status === "in_progress" ? (
+                              <Clock className="size-3.5 text-primary" />
+                            ) : (
+                              <Circle className="size-3.5" />
+                            )}
+                            {status.replace("_", " ")}
+                          </span>
+                        </button>
+                        <Link
+                          to="/studio"
+                          search={{ name: studioName }}
+                          aria-label={`Open ${studioName}`}
+                          className="ml-2 text-muted-foreground hover:text-primary"
+                        >
+                          <ExternalLink className="size-3.5" />
+                        </Link>
+                      </div>
                     ))}
                   </div>
                 </article>

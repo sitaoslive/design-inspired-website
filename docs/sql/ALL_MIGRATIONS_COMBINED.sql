@@ -1,0 +1,922 @@
+-- Trinity Studio Console + Intelligence Core Schema
+-- Apply via Lovable / Supabase SQL Editor so src/integrations/supabase/types.ts stays in sync.
+
+create extension if not exists pgcrypto;
+
+-- Workspaces and membership
+create table if not exists public.workspaces (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  daily_send_cap int not null default 20 check (daily_send_cap between 1 and 200),
+  daily_demo_quota int not null default 5 check (daily_demo_quota between 1 and 50),
+  timezone text not null default 'America/Bogota',
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.workspace_members (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('owner','editor')),
+  primary key (workspace_id, user_id)
+);
+
+create or replace function public.is_member(ws uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.workspace_members m
+    where m.workspace_id = ws and m.user_id = auth.uid()
+  );
+$$;
+
+-- Offers: single source of truth for agency prices
+create table if not exists public.offers (
+  code text primary key,
+  name text not null,
+  segment text not null check (segment in ('ecommerce','local_premium','launch_startup','any')),
+  price_usd_cents int not null check (price_usd_cents > 0),
+  billing text not null check (billing in ('one_time','monthly')),
+  delivery_business_days int check (delivery_business_days > 0),
+  revision_rounds int not null default 1 check (revision_rounds >= 0),
+  stripe_price_id text unique,
+  active boolean not null default true
+);
+
+insert into public.offers
+  (code, name, segment, price_usd_cents, billing, delivery_business_days, revision_rounds) values
+  ('wow_reel_founding','WOW Reel (founding)','ecommerce',49700,'one_time',5,1),
+  ('wow_reel','WOW Reel','ecommerce',79000,'one_time',5,1),
+  ('campaign_pack','Campaign Pack','ecommerce',149000,'one_time',10,1),
+  ('launch_campaign','Launch Campaign','ecommerce',350000,'one_time',15,1),
+  ('creative_engine','Creative Engine','ecommerce',149000,'monthly',null,1),
+  ('brand_transformation','AI Brand Transformation','launch_startup',240000,'one_time',10,2),
+  ('brand_transformation_founding','AI Brand Transformation (founding)','launch_startup',180000,'one_time',10,2),
+  ('site_one_page','Cinematic Website, one page','local_premium',290000,'one_time',10,3),
+  ('site_five_page','Cinematic Website, five pages','local_premium',540000,'one_time',15,3),
+  ('launch_kit','Launch Kit (brand + one-page site)','launch_startup',490000,'one_time',15,3),
+  ('site_care','Site Care + Growth','local_premium',29000,'monthly',null,0),
+  ('brand_content_studio','Brand Content Studio','any',120000,'monthly',null,1)
+on conflict (code) do nothing;
+
+-- Prospects: only public business information
+create table if not exists public.prospects (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  company_name text not null,
+  website text,
+  domain text not null check (domain = lower(domain)),
+  segment text not null check (segment in ('ecommerce','local_premium','launch_startup','agency','saas')),
+  source text not null check (source in ('google_places','meta_ad_library','kickstarter','indiegogo','product_hunt','manual')),
+  source_url text not null,
+  country text,
+  city text,
+  rating numeric(2,1) check (rating between 0 and 5),
+  review_count int check (review_count >= 0),
+  active_ads_count int check (active_ads_count >= 0),
+  launch_date date,
+  visible_opportunity text,
+  proposed_offer text references public.offers(code),
+  estimated_value_usd_cents int check (estimated_value_usd_cents >= 0),
+  decision_maker_name text,
+  decision_maker_source_url text,
+  status text not null default 'new' check (status in (
+    'new','qualified','disqualified','demo_queued','demo_ready','contacted',
+    'replied','proposal_sent','won','lost','do_not_contact')),
+  lost_reason text check (lost_reason in ('no_reply','not_interested','timing','budget','competitor','other')),
+  next_action text,
+  next_action_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (workspace_id, domain),
+  check (decision_maker_name is null or decision_maker_source_url is not null)
+);
+create index if not exists prospects_queue_idx on public.prospects (workspace_id, status, next_action_at);
+
+-- Contact channels
+create table if not exists public.contact_channels (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  prospect_id uuid not null references public.prospects(id) on delete cascade,
+  kind text not null check (kind in ('email','contact_form','linkedin_company','instagram_business')),
+  value text not null,
+  source_url text not null,
+  created_at timestamptz not null default now(),
+  unique (prospect_id, kind, value),
+  check (kind <> 'email' or value = lower(value))
+);
+
+-- Qualification scores
+create table if not exists public.qualification_scores (
+  prospect_id uuid primary key references public.prospects(id) on delete cascade,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  pagespeed_mobile int check (pagespeed_mobile between 0 and 100),
+  design_score int not null check (design_score between 1 and 5),
+  opportunity_score int not null check (opportunity_score between 1 and 5),
+  fit_score int not null check (fit_score between 1 and 5),
+  total int generated always as (design_score + opportunity_score + fit_score) stored,
+  rationale text not null,
+  model text not null,
+  scored_at timestamptz not null default now()
+);
+
+-- Demos
+create table if not exists public.demos (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  prospect_id uuid not null references public.prospects(id) on delete cascade,
+  kind text not null check (kind in ('spec_ad','homepage_hero','brand_direction')),
+  status text not null default 'queued' check (status in ('queued','generating','ready','approved','rejected','failed')),
+  storage_path text,
+  label text not null default 'Spec concept made from your public materials',
+  generation_input jsonb not null default '{}'::jsonb,
+  quality_score numeric(3,2) check (quality_score between 0 and 1),
+  cost_usd_cents int not null default 0 check (cost_usd_cents >= 0),
+  attempts int not null default 0 check (attempts between 0 and 5),
+  error text,
+  approved_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (status not in ('ready','approved') or storage_path is not null)
+);
+
+-- Suppression list
+create table if not exists public.suppression_list (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  value text not null check (value = lower(value)),
+  reason text not null check (reason in ('opt_out','bounce','complaint','manual')),
+  created_at timestamptz not null default now(),
+  primary key (workspace_id, value)
+);
+
+-- Outbound messages
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  prospect_id uuid not null references public.prospects(id) on delete cascade,
+  channel_id uuid not null references public.contact_channels(id),
+  demo_id uuid references public.demos(id),
+  sequence_id uuid not null,
+  sequence_step int not null check (sequence_step between 0 and 2),
+  subject text,
+  body text not null,
+  footer_included boolean not null default false,
+  status text not null default 'draft' check (status in ('draft','approved','sending','sent','failed','cancelled')),
+  scheduled_for timestamptz,
+  approved_by uuid references auth.users(id),
+  approved_at timestamptz,
+  sent_at timestamptz,
+  ghl_message_id text unique,
+  idempotency_key uuid not null default gen_random_uuid() unique,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (sequence_id, sequence_step),
+  check (status in ('draft','cancelled','failed')
+         or (footer_included and approved_at is not null and approved_by is not null))
+);
+create index if not exists messages_due_idx on public.messages (workspace_id, status, scheduled_for);
+
+-- Deals, clients, subscriptions, payments
+create table if not exists public.deals (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  prospect_id uuid not null references public.prospects(id),
+  offer_code text not null references public.offers(code),
+  amount_usd_cents int not null check (amount_usd_cents > 0),
+  credit_usd_cents int not null default 0 check (credit_usd_cents >= 0),
+  stage text not null default 'proposal_sent' check (stage in ('proposal_sent','checkout_sent','won','lost')),
+  stripe_checkout_session_id text unique,
+  checkout_url text,
+  lost_reason text,
+  won_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (credit_usd_cents < amount_usd_cents),
+  check (stage <> 'won' or won_at is not null)
+);
+
+create table if not exists public.clients (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  prospect_id uuid references public.prospects(id),
+  name text not null,
+  email text not null check (email = lower(email)),
+  stripe_customer_id text unique,
+  created_at timestamptz not null default now(),
+  unique (workspace_id, email)
+);
+
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  client_id uuid not null references public.clients(id),
+  offer_code text not null references public.offers(code),
+  stripe_subscription_id text not null unique,
+  status text not null check (status in ('trialing','active','past_due','canceled','incomplete')),
+  current_period_end timestamptz not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.payments (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  client_id uuid not null references public.clients(id),
+  deal_id uuid references public.deals(id),
+  subscription_id uuid references public.subscriptions(id),
+  offer_code text not null references public.offers(code),
+  stripe_payment_intent_id text unique,
+  stripe_invoice_id text unique,
+  amount_usd_cents int not null check (amount_usd_cents >= 0),
+  refunded_usd_cents int not null default 0 check (refunded_usd_cents >= 0),
+  paid_at timestamptz not null,
+  check (stripe_payment_intent_id is not null or stripe_invoice_id is not null),
+  check (refunded_usd_cents <= amount_usd_cents)
+);
+
+-- Projects, deliverables, revisions, time logs
+create table if not exists public.projects (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  client_id uuid not null references public.clients(id),
+  deal_id uuid references public.deals(id),
+  subscription_id uuid references public.subscriptions(id),
+  offer_code text not null references public.offers(code),
+  status text not null default 'onboarding' check (status in ('onboarding','in_production','in_review','revision','delivered','closed')),
+  due_on date,
+  revision_rounds_included int not null check (revision_rounds_included >= 0),
+  revision_rounds_used int not null default 0 check (revision_rounds_used >= 0),
+  portal_token_hash text unique,
+  portal_token_expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (deal_id is not null or subscription_id is not null)
+);
+
+create table if not exists public.deliverables (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  title text not null,
+  storage_path text not null,
+  version int not null default 1 check (version >= 1),
+  status text not null default 'in_review' check (status in ('in_review','approved','changes_requested')),
+  created_at timestamptz not null default now(),
+  unique (project_id, title, version)
+);
+
+create table if not exists public.revision_requests (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  deliverable_id uuid references public.deliverables(id),
+  notes text not null check (length(notes) between 1 and 5000),
+  round int not null default 0,
+  billable boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.project_time_logs (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  project_id uuid not null references public.projects(id) on delete cascade,
+  user_id uuid not null references auth.users(id),
+  started_at timestamptz not null default now(),
+  ended_at timestamptz,
+  duration_seconds int generated always as (
+    case when ended_at is not null then greatest(0, extract(epoch from (ended_at - started_at))::int) else 0 end
+  ) stored
+);
+
+-- Jobs, events, webhook receipts
+create table if not exists public.jobs (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  kind text not null check (kind in ('research.run','prospect.score','demo.generate','message.draft','onboarding.start','engine.monthly','payments.reconcile')),
+  status text not null default 'queued' check (status in ('queued','running','succeeded','failed')),
+  idempotency_key text not null unique,
+  input jsonb not null,
+  output jsonb,
+  attempts int not null default 0 check (attempts between 0 and 5),
+  last_error text,
+  started_at timestamptz,
+  finished_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists jobs_stuck_idx on public.jobs (status, started_at);
+
+create table if not exists public.events (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  actor text not null,
+  entity text not null,
+  entity_id uuid,
+  type text not null,
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists events_type_idx on public.events (workspace_id, type, created_at);
+
+create table if not exists public.webhook_receipts (
+  provider text not null check (provider in ('stripe','ghl','n8n')),
+  event_id text not null,
+  received_at timestamptz not null default now(),
+  primary key (provider, event_id)
+);
+
+-- Trinity CEO, Company Brain, Goal Engine & Model Cost Optimization
+create table if not exists public.company_brain_entries (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  category text not null check (category in ('brand_dna','playbook','offer_insight','objection','win_loss','agent_note')),
+  title text not null,
+  content text not null,
+  tags text[] not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.studio_goals (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  title text not null,
+  metric text not null,
+  target_value numeric not null check (target_value > 0),
+  current_value numeric not null default 0 check (current_value >= 0),
+  status text not null default 'active' check (status in ('active','achieved','paused','archived')),
+  owner_agent text not null check (owner_agent in ('trinity_ceo','researcher','demo_director','closer','delivery_lead')),
+  deadline timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.model_usage_logs (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid references public.workspaces(id) on delete cascade,
+  task_kind text not null,
+  provider text not null,
+  model text not null,
+  cache_hit boolean not null default false,
+  input_tokens int not null default 0,
+  output_tokens int not null default 0,
+  estimated_cost_usd_cents int not null default 0,
+  latency_ms int not null default 0,
+  created_at timestamptz not null default now()
+);
+-- Trinity Studio Console Guardrails, RLS, Storage, and Views
+-- Apply via Lovable / Supabase SQL Editor after 0001_core.sql.
+
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists prospects_touch on public.prospects;
+create trigger prospects_touch before update on public.prospects for each row execute function public.touch_updated_at();
+drop trigger if exists demos_touch on public.demos;
+create trigger demos_touch before update on public.demos for each row execute function public.touch_updated_at();
+drop trigger if exists messages_touch on public.messages;
+create trigger messages_touch before update on public.messages for each row execute function public.touch_updated_at();
+drop trigger if exists deals_touch on public.deals;
+create trigger deals_touch before update on public.deals for each row execute function public.touch_updated_at();
+drop trigger if exists subscriptions_touch on public.subscriptions;
+create trigger subscriptions_touch before update on public.subscriptions for each row execute function public.touch_updated_at();
+drop trigger if exists projects_touch on public.projects;
+create trigger projects_touch before update on public.projects for each row execute function public.touch_updated_at();
+drop trigger if exists brain_touch on public.company_brain_entries;
+create trigger brain_touch before update on public.company_brain_entries for each row execute function public.touch_updated_at();
+drop trigger if exists goals_touch on public.studio_goals;
+create trigger goals_touch before update on public.studio_goals for each row execute function public.touch_updated_at();
+
+-- Guardrail: suppression, do-not-contact, and daily send cap enforced at DB level
+create or replace function public.enforce_message_guardrails()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_value text;
+  v_kind text;
+  v_cap int;
+  v_tz text;
+  v_sent_today int;
+begin
+  if new.status in ('approved','sending','sent')
+     and (tg_op = 'INSERT' or old.status is distinct from new.status) then
+
+    select lower(c.value), c.kind into v_value, v_kind
+    from contact_channels c where c.id = new.channel_id;
+
+    if exists (
+      select 1 from suppression_list s
+      where s.workspace_id = new.workspace_id
+        and (s.value = v_value
+             or (v_kind = 'email' and s.value = split_part(v_value, '@', 2)))
+    ) then
+      raise exception 'recipient_suppressed' using errcode = 'P0001';
+    end if;
+
+    if exists (select 1 from prospects p
+               where p.id = new.prospect_id and p.status = 'do_not_contact') then
+      raise exception 'prospect_do_not_contact' using errcode = 'P0001';
+    end if;
+
+    if new.status = 'sending' then
+      perform pg_advisory_xact_lock(hashtext(new.workspace_id::text));
+      select daily_send_cap, timezone into v_cap, v_tz
+      from workspaces where id = new.workspace_id;
+      select count(*) into v_sent_today
+      from messages m
+      where m.workspace_id = new.workspace_id
+        and m.id <> new.id
+        and m.status in ('sending','sent')
+        and (coalesce(m.sent_at, m.updated_at) at time zone v_tz)::date
+            = (now() at time zone v_tz)::date;
+      if v_sent_today >= v_cap then
+        raise exception 'daily_send_cap_reached' using errcode = 'P0001';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists messages_guardrails on public.messages;
+create trigger messages_guardrails before insert or update on public.messages
+for each row execute function public.enforce_message_guardrails();
+
+-- Opt-out, bounce, or complaint cancels pending messages and stops all contact
+create or replace function public.apply_suppression()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update messages m set status = 'cancelled'
+  from contact_channels c
+  where m.channel_id = c.id
+    and m.workspace_id = new.workspace_id
+    and m.status in ('draft','approved')
+    and (lower(c.value) = new.value
+         or (c.kind = 'email' and split_part(lower(c.value), '@', 2) = new.value));
+
+  update prospects p set status = 'do_not_contact'
+  from contact_channels c
+  where c.prospect_id = p.id
+    and p.workspace_id = new.workspace_id
+    and (lower(c.value) = new.value
+         or (c.kind = 'email' and split_part(lower(c.value), '@', 2) = new.value));
+
+  insert into events (workspace_id, actor, entity, type, payload)
+  values (new.workspace_id, 'system', 'suppression', 'suppression.added',
+          jsonb_build_object('value', new.value, 'reason', new.reason));
+  return new;
+end;
+$$;
+
+drop trigger if exists suppression_apply on public.suppression_list;
+create trigger suppression_apply after insert on public.suppression_list
+for each row execute function public.apply_suppression();
+
+-- Revision rounds counted by DB; extra rounds flagged billable automatically
+create or replace function public.count_revision()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_used int;
+  v_included int;
+begin
+  update projects
+     set revision_rounds_used = revision_rounds_used + 1, status = 'revision'
+   where id = new.project_id
+  returning revision_rounds_used, revision_rounds_included into v_used, v_included;
+  new.round := v_used;
+  new.billable := v_used > v_included;
+  return new;
+end;
+$$;
+
+drop trigger if exists revision_count on public.revision_requests;
+create trigger revision_count before insert on public.revision_requests
+for each row execute function public.count_revision();
+
+-- RLS on all working tables
+do $$
+declare t text;
+begin
+  foreach t in array array[
+    'prospects','contact_channels','qualification_scores','demos','suppression_list',
+    'messages','deals','clients','subscriptions','projects','deliverables',
+    'revision_requests','project_time_logs','jobs','company_brain_entries','studio_goals','model_usage_logs'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_member_all', t);
+    execute format(
+      'create policy %I on public.%I for all to authenticated
+         using (public.is_member(workspace_id)) with check (public.is_member(workspace_id))',
+      t || '_member_all', t);
+  end loop;
+end;
+$$;
+
+-- Suppression integrity: opt-outs cannot be deleted from UI/authenticated role
+revoke delete on public.suppression_list from authenticated;
+
+-- Read-only for members; written only server-side with service role
+alter table public.payments enable row level security;
+drop policy if exists payments_member_read on public.payments;
+create policy payments_member_read on public.payments for select to authenticated using (public.is_member(workspace_id));
+
+alter table public.events enable row level security;
+drop policy if exists events_member_read on public.events;
+create policy events_member_read on public.events for select to authenticated using (public.is_member(workspace_id));
+
+alter table public.workspaces enable row level security;
+drop policy if exists workspaces_member_read on public.workspaces;
+create policy workspaces_member_read on public.workspaces for select to authenticated using (public.is_member(id));
+
+alter table public.workspace_members enable row level security;
+drop policy if exists members_self_read on public.workspace_members;
+create policy members_self_read on public.workspace_members for select to authenticated using (user_id = auth.uid());
+
+alter table public.offers enable row level security;
+drop policy if exists offers_read on public.offers;
+create policy offers_read on public.offers for select to authenticated using (true);
+
+alter table public.webhook_receipts enable row level security;
+
+-- Private storage buckets, foldered by workspace id
+insert into storage.buckets (id, name, public) values
+  ('demos','demos', false), ('deliverables','deliverables', false)
+on conflict (id) do nothing;
+
+drop policy if exists storage_member_read on storage.objects;
+create policy storage_member_read on storage.objects for select to authenticated
+  using (bucket_id in ('demos','deliverables')
+         and public.is_member(((storage.foldername(name))[1])::uuid));
+
+-- Daily metrics view (last 90 days)
+create or replace view public.v_daily_metrics with (security_invoker = true) as
+select
+  w.id as workspace_id,
+  d::date as day,
+  (select count(*) from demos x
+    where x.workspace_id = w.id and x.approved_at is not null
+      and (x.approved_at at time zone w.timezone)::date = d::date) as demos_approved,
+  (select count(*) from messages m
+    where m.workspace_id = w.id and m.status = 'sent'
+      and (m.sent_at at time zone w.timezone)::date = d::date) as messages_sent,
+  (select count(*) from events e
+    where e.workspace_id = w.id and e.type = 'prospect.replied'
+      and (e.created_at at time zone w.timezone)::date = d::date) as replies,
+  (select count(*) from deals k
+    where k.workspace_id = w.id and k.stage = 'won'
+      and (k.won_at at time zone w.timezone)::date = d::date) as deals_won,
+  (select coalesce(sum(p.amount_usd_cents - p.refunded_usd_cents), 0) from payments p
+    where p.workspace_id = w.id
+      and (p.paid_at at time zone w.timezone)::date = d::date) as revenue_usd_cents
+from public.workspaces w
+cross join generate_series((current_date - 89)::timestamp, current_date::timestamp, interval '1 day') as d;
+-- Customer Project Plans & SaaS Funnel Analytics
+-- Apply via Lovable / Supabase SQL Editor after 0001_core.sql and 0002_guardrails.sql.
+
+create table if not exists public.customer_projects (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  brand_name text not null,
+  best_fit_studio text not null,
+  goals text not null default '',
+  plan_json jsonb not null default '{}'::jsonb,
+  studio_progress jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists customer_projects_user_idx on public.customer_projects (user_id, created_at desc);
+alter table public.customer_projects enable row level security;
+
+drop policy if exists "Own projects read" on public.customer_projects;
+create policy "Own projects read" on public.customer_projects
+  for select to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists "Own projects insert" on public.customer_projects;
+create policy "Own projects insert" on public.customer_projects
+  for insert to authenticated with check (user_id = (select auth.uid()));
+
+drop policy if exists "Own projects update" on public.customer_projects;
+create policy "Own projects update" on public.customer_projects
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+drop policy if exists "Own projects delete" on public.customer_projects;
+create policy "Own projects delete" on public.customer_projects
+  for delete to authenticated using (user_id = (select auth.uid()));
+
+grant select, insert, update, delete on public.customer_projects to authenticated;
+
+-- Funnel events for Admin Dashboard (planner visits, plans generated, signups, plan switches)
+create table if not exists public.funnel_events (
+  id bigint generated always as identity primary key,
+  event_type text not null check (event_type in ('planner_visit','plan_generated','signup','plan_switch')),
+  user_id uuid references auth.users(id) on delete set null,
+  plan_slug text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists funnel_events_type_idx on public.funnel_events (event_type, created_at desc);
+alter table public.funnel_events enable row level security;
+-- Service role writes & reads funnel_events server-side.
+-- Milestone A–D Production Hardening, Brand DNA, Studios, Credits & Agent Tasks
+-- Apply via Lovable / Supabase SQL Editor after 0001, 0002, and 0003.
+
+-- 1. Distributed edge rate limiting
+create table if not exists public.rate_limit_buckets (
+  key text primary key,
+  count int not null default 1,
+  reset_at timestamptz not null
+);
+alter table public.rate_limit_buckets enable row level security;
+
+create or replace function public.check_rate_limit_bucket(
+  p_key text,
+  p_limit int,
+  p_window_sec int default 60
+) returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_now timestamptz := now();
+  v_count int;
+  v_reset timestamptz;
+begin
+  insert into public.rate_limit_buckets (key, count, reset_at)
+  values (p_key, 1, v_now + make_interval(secs => p_window_sec))
+  on conflict (key) do update
+    set count = case
+          when public.rate_limit_buckets.reset_at <= v_now then 1
+          else public.rate_limit_buckets.count + 1
+        end,
+        reset_at = case
+          when public.rate_limit_buckets.reset_at <= v_now then v_now + make_interval(secs => p_window_sec)
+          else public.rate_limit_buckets.reset_at
+        end
+  returning count, reset_at into v_count, v_reset;
+
+  return v_count <= p_limit;
+end;
+$$;
+
+-- 2. Persistent model response cache (survives Cloudflare Worker isolate recycles)
+create table if not exists public.model_response_cache (
+  cache_key text primary key,
+  model text not null,
+  response_text text not null,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists model_response_cache_exp_idx on public.model_response_cache (expires_at);
+alter table public.model_response_cache enable row level security;
+
+-- 3. Customer Brand DNA profile
+create table if not exists public.brand_dna (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  brand_name text not null,
+  audience text not null default '',
+  tone text not null default '',
+  colors text not null default '',
+  visual_style text not null default '',
+  references_notes text not null default '',
+  updated_at timestamptz not null default now()
+);
+alter table public.brand_dna enable row level security;
+drop policy if exists "Own brand dna all" on public.brand_dna;
+create policy "Own brand dna all" on public.brand_dna
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+grant select, insert, update on public.brand_dna to authenticated;
+
+-- 4. Customer Credit Ledger
+create table if not exists public.credit_ledger (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  delta int not null,
+  reason text not null,
+  studio text,
+  created_at timestamptz not null default now()
+);
+create index if not exists credit_ledger_user_idx on public.credit_ledger (user_id, created_at desc);
+alter table public.credit_ledger enable row level security;
+drop policy if exists "Own credits read" on public.credit_ledger;
+create policy "Own credits read" on public.credit_ledger
+  for select to authenticated using (user_id = (select auth.uid()));
+grant select on public.credit_ledger to authenticated;
+
+-- 5. Customer Studio Jobs & Assets
+create table if not exists public.studio_jobs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  project_id uuid references public.customer_projects(id) on delete set null,
+  studio text not null,
+  prompt text not null,
+  model text not null,
+  provider text not null,
+  estimated_credits int not null default 1 check (estimated_credits >= 0),
+  status text not null default 'queued' check (status in ('queued','running','succeeded','failed')),
+  output_text text,
+  output_url text,
+  error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists studio_jobs_user_idx on public.studio_jobs (user_id, created_at desc);
+alter table public.studio_jobs enable row level security;
+drop policy if exists "Own studio jobs all" on public.studio_jobs;
+create policy "Own studio jobs all" on public.studio_jobs
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+grant select, insert, update on public.studio_jobs to authenticated;
+
+create table if not exists public.studio_assets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  project_id uuid references public.customer_projects(id) on delete set null,
+  job_id uuid references public.studio_jobs(id) on delete set null,
+  studio text not null,
+  title text not null,
+  asset_type text not null check (asset_type in ('text','image','video','audio','model_3d','sitemap')),
+  content_text text,
+  storage_path text,
+  created_at timestamptz not null default now()
+);
+create index if not exists studio_assets_user_idx on public.studio_assets (user_id, created_at desc);
+alter table public.studio_assets enable row level security;
+drop policy if exists "Own studio assets all" on public.studio_assets;
+create policy "Own studio assets all" on public.studio_assets
+  for all to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+grant select, insert, update, delete on public.studio_assets to authenticated;
+
+insert into storage.buckets (id, name, public) values ('customer-assets', 'customer-assets', false)
+on conflict (id) do nothing;
+
+-- 6. Agent Task Registry (Trinity CEO & Specialist Agents)
+create table if not exists public.agent_tasks (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  goal_id uuid references public.studio_goals(id) on delete set null,
+  agent text not null check (agent in ('trinity_ceo','researcher','demo_director','closer','delivery_lead')),
+  title text not null,
+  status text not null default 'queued' check (status in ('queued','running','completed','failed')),
+  result_summary text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists agent_tasks_ws_idx on public.agent_tasks (workspace_id, status, created_at desc);
+alter table public.agent_tasks enable row level security;
+drop policy if exists agent_tasks_member_all on public.agent_tasks;
+create policy agent_tasks_member_all on public.agent_tasks
+  for all to authenticated using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));
+
+-- 7. Support / Contact Inquiries
+create table if not exists public.support_inquiries (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null,
+  topic text not null,
+  message text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.support_inquiries enable row level security;
+
+-- 8. Missing Performance Indexes
+create index if not exists model_usage_logs_ws_idx on public.model_usage_logs (workspace_id, created_at desc);
+create index if not exists project_time_logs_ws_idx on public.project_time_logs (workspace_id, project_id);
+-- Neokens V2 Master Integration: Registry, Routing, Caching, Cost, Agents & Budgets
+-- Apply via Lovable / Supabase SQL Editor after 0004_production_hardening.sql.
+
+create table if not exists public.neokens_gateway_config (
+  workspace_id uuid primary key references public.workspaces(id) on delete cascade,
+  status text not null default 'configuration_required' check (status in ('connected','disconnected','error','configuration_required')),
+  base_url text not null default 'https://api.v2.neokens.com/v1',
+  anthropic_url text not null default 'https://api.v2.neokens.com/v1/messages',
+  masked_key text,
+  default_routing_mode text not null default 'balanced' check (default_routing_mode in ('economy','balanced','premium','manual')),
+  manual_model_id text,
+  daily_limit_cents int not null default 5000 check (daily_limit_cents >= 0),
+  weekly_limit_cents int not null default 25000 check (weekly_limit_cents >= 0),
+  monthly_limit_cents int not null default 100000 check (monthly_limit_cents >= 0),
+  last_connected_at timestamptz,
+  last_request_at timestamptz,
+  last_error text,
+  updated_at timestamptz not null default now()
+);
+alter table public.neokens_gateway_config enable row level security;
+drop policy if exists neokens_cfg_member_all on public.neokens_gateway_config;
+create policy neokens_cfg_member_all on public.neokens_gateway_config
+  for all to authenticated using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));
+
+create table if not exists public.ai_model_registry (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  provider text not null,
+  model_id text not null,
+  display_name text not null,
+  model_family text not null default 'general',
+  category text not null default 'chat',
+  capabilities jsonb not null default '{}'::jsonb,
+  input_price_per_1m_cents int,
+  output_price_per_1m_cents int,
+  cached_input_price_per_1m_cents int,
+  context_window int,
+  max_output int,
+  supports_tools boolean not null default false,
+  supports_streaming boolean not null default true,
+  supports_image boolean not null default false,
+  supports_audio boolean not null default false,
+  supports_structured_output boolean not null default false,
+  available boolean not null default true,
+  enabled boolean not null default true,
+  designation text not null default 'none' check (designation in ('preferred','backup','economy','premium','restricted','none')),
+  last_pricing_verified_at timestamptz,
+  pricing_source text not null default 'unverified',
+  updated_at timestamptz not null default now(),
+  unique (workspace_id, provider, model_id)
+);
+alter table public.ai_model_registry enable row level security;
+drop policy if exists ai_model_reg_member_all on public.ai_model_registry;
+create policy ai_model_reg_member_all on public.ai_model_registry
+  for all to authenticated using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));
+
+create table if not exists public.ai_prompt_templates (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  slug text not null,
+  version int not null default 1,
+  task_category text not null,
+  system_instructions text not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (workspace_id, slug, version)
+);
+alter table public.ai_prompt_templates enable row level security;
+drop policy if exists ai_prompt_tpl_member_all on public.ai_prompt_templates;
+create policy ai_prompt_tpl_member_all on public.ai_prompt_templates
+  for all to authenticated using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));
+
+create table if not exists public.ai_agent_assignments (
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  agent_id text not null,
+  display_name text not null,
+  routing_mode text not null default 'balanced' check (routing_mode in ('economy','balanced','premium','manual')),
+  preferred_model_id text,
+  daily_budget_cents int not null default 1000 check (daily_budget_cents >= 0),
+  allowed_tools text[] not null default '{}',
+  updated_at timestamptz not null default now(),
+  primary key (workspace_id, agent_id)
+);
+alter table public.ai_agent_assignments enable row level security;
+drop policy if exists ai_agent_assign_member_all on public.ai_agent_assignments;
+create policy ai_agent_assign_member_all on public.ai_agent_assignments
+  for all to authenticated using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));
+
+create table if not exists public.ai_execution_logs (
+  id uuid primary key default gen_random_uuid(),
+  request_id text not null,
+  workspace_id uuid references public.workspaces(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
+  project_id uuid,
+  agent_id text,
+  task_category text not null,
+  routing_mode text not null,
+  provider text not null,
+  model_id text not null,
+  input_tokens int not null default 0,
+  output_tokens int not null default 0,
+  cached_tokens int not null default 0,
+  estimated_cost_usd_cents int,
+  actual_cost_usd_cents int,
+  latency_ms int not null default 0,
+  status text not null check (status in ('succeeded','failed','fallback_succeeded','rate_limited','budget_blocked')),
+  cache_hit boolean not null default false,
+  quality_score numeric(3,2),
+  error_code text,
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_exec_logs_ws_idx on public.ai_execution_logs (workspace_id, created_at desc);
+alter table public.ai_execution_logs enable row level security;
+drop policy if exists ai_exec_logs_member_read on public.ai_execution_logs;
+create policy ai_exec_logs_member_read on public.ai_execution_logs
+  for select to authenticated using (workspace_id is not null and public.is_member(workspace_id));
+
+create table if not exists public.ai_cache_metadata (
+  workspace_id uuid not null,
+  fingerprint text not null,
+  namespace text not null default 'default',
+  model_id text not null,
+  provider text not null,
+  input_version int not null default 1,
+  hit_count int not null default 0,
+  estimated_savings_cents int not null default 0,
+  expires_at timestamptz not null,
+  last_accessed_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  primary key (workspace_id, fingerprint)
+);
+alter table public.ai_cache_metadata enable row level security;
+drop policy if exists ai_cache_meta_member_all on public.ai_cache_metadata;
+create policy ai_cache_meta_member_all on public.ai_cache_metadata
+  for all to authenticated using (public.is_member(workspace_id)) with check (public.is_member(workspace_id));

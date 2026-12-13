@@ -2,13 +2,23 @@ import {
   isMissingTableError,
   requireWorkspaceMember,
 } from "@/services/supabase-console.server";
-import { runRoutedTextTask } from "@/services/model-router.server";
+import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
 import { getIntegrationsHealth, type AdapterHealth } from "@/services/external-adapters.server";
 import type { CompanyBrainRow, StudioGoalRow } from "@/lib/console-types";
+
+export interface AgentTaskRow {
+  id: string;
+  agent: StudioGoalRow["owner_agent"];
+  title: string;
+  status: "queued" | "running" | "completed" | "failed";
+  result_summary: string | null;
+  created_at: string;
+}
 
 export async function getBrainAndGoalsData(): Promise<{
   brainEntries: CompanyBrainRow[];
   goals: StudioGoalRow[];
+  agentTasks: AgentTaskRow[];
   integrations: AdapterHealth[];
   modelCostThisMonthCents: number;
   cacheHitRatePct: number;
@@ -16,7 +26,7 @@ export async function getBrainAndGoalsData(): Promise<{
   const ctx = await requireWorkspaceMember();
   const integrations = getIntegrationsHealth();
 
-  const [{ data: brain, error }, { data: goals }, { data: usage }] = await Promise.all([
+  const [{ data: brain, error }, { data: goals }, { data: tasks }, { data: usage }] = await Promise.all([
     ctx.db
       .from("company_brain_entries")
       .select("*")
@@ -27,6 +37,12 @@ export async function getBrainAndGoalsData(): Promise<{
       .select("*")
       .eq("workspace_id", ctx.workspaceId)
       .order("created_at", { ascending: false }),
+    ctx.db
+      .from("agent_tasks")
+      .select("id, agent, title, status, result_summary, created_at")
+      .eq("workspace_id", ctx.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(30),
     ctx.db
       .from("model_usage_logs")
       .select("estimated_cost_usd_cents, cache_hit")
@@ -39,6 +55,7 @@ export async function getBrainAndGoalsData(): Promise<{
       return {
         brainEntries: [],
         goals: [],
+        agentTasks: [],
         integrations,
         modelCostThisMonthCents: 0,
         cacheHitRatePct: 0,
@@ -55,9 +72,28 @@ export async function getBrainAndGoalsData(): Promise<{
     if (u.cache_hit === true) hits += 1;
   }
 
+  const agentTasks: AgentTaskRow[] = (tasks ?? []).map((t) => ({
+    id: String(t.id),
+    agent:
+      t.agent === "researcher" ||
+      t.agent === "demo_director" ||
+      t.agent === "closer" ||
+      t.agent === "delivery_lead"
+        ? t.agent
+        : "trinity_ceo",
+    title: String(t.title),
+    status:
+      t.status === "running" || t.status === "completed" || t.status === "failed"
+        ? t.status
+        : "queued",
+    result_summary: typeof t.result_summary === "string" ? t.result_summary : null,
+    created_at: String(t.created_at),
+  }));
+
   return {
     brainEntries: (brain ?? []).filter((b): b is CompanyBrainRow => Boolean(b && typeof b.id === "string")),
     goals: (goals ?? []).filter((g): g is StudioGoalRow => Boolean(g && typeof g.id === "string")),
+    agentTasks,
     integrations,
     modelCostThisMonthCents: totalCost,
     cacheHitRatePct: usageRows.length > 0 ? Math.round((hits / usageRows.length) * 100) : 0,
@@ -118,20 +154,39 @@ export async function generateTrinityCeoBriefing(focusPrompt: string): Promise<{
   cacheHit: boolean;
 }> {
   const ctx = await requireWorkspaceMember();
-  const [{ data: brain }, { data: goals }] = await Promise.all([
-    ctx.db
-      .from("company_brain_entries")
-      .select("category, title, content")
-      .eq("workspace_id", ctx.workspaceId)
-      .limit(12),
-    ctx.db
-      .from("studio_goals")
-      .select("title, metric, current_value, target_value, owner_agent")
-      .eq("workspace_id", ctx.workspaceId)
-      .eq("status", "active"),
-  ]);
+  const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
+  const [{ data: brain }, { data: goals }, { data: payments }, { count: repliedCount }] =
+    await Promise.all([
+      ctx.db
+        .from("company_brain_entries")
+        .select("category, title, content")
+        .eq("workspace_id", ctx.workspaceId)
+        .limit(12),
+      ctx.db
+        .from("studio_goals")
+        .select("title, metric, current_value, target_value, owner_agent")
+        .eq("workspace_id", ctx.workspaceId)
+        .eq("status", "active"),
+      ctx.db
+        .from("payments")
+        .select("amount_usd_cents, refunded_usd_cents")
+        .eq("workspace_id", ctx.workspaceId)
+        .gte("paid_at", monthStart),
+      ctx.db
+        .from("prospects")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", ctx.workspaceId)
+        .eq("status", "replied"),
+    ]);
+
+  let monthRevCents = 0;
+  for (const p of payments ?? []) {
+    monthRevCents += Number(p.amount_usd_cents ?? 0) - Number(p.refunded_usd_cents ?? 0);
+  }
 
   const contextText = [
+    `Live Snapshot: Month revenue = $${(monthRevCents / 100).toFixed(2)}, Replied prospects waiting = ${repliedCount ?? 0}`,
+    "",
     "Company Brain:",
     ...(brain ?? []).map((b) => `- [${b.category}] ${b.title}: ${String(b.content).slice(0, 300)}`),
     "",
@@ -143,20 +198,61 @@ export async function generateTrinityCeoBriefing(focusPrompt: string): Promise<{
     `Owner Request: ${focusPrompt}`,
   ].join("\n");
 
-  const res = await runRoutedTextTask({
+  const res = await executeIntelligentTask({
     db: ctx.db,
     workspaceId: ctx.workspaceId,
-    taskKind: "ceo_strategy",
-    tier: "balanced",
+    userId: ctx.userId,
+    agentId: "trinity_ceo",
+    taskCategory: "strategic_reasoning",
+    routingMode: "premium",
     instructions:
-      "You are Trinity CEO, the executive orchestrator of Trinity AI Studio. Give concise, revenue-focused, actionable priorities grounded in the Company Brain and Active Goals.",
+      "You are Trinity CEO, the executive orchestrator of Trinity AI Studio. Give concise, revenue-focused, actionable priorities grounded in the Live Snapshot, Company Brain, and Active Goals.",
     prompt: contextText,
-    cacheKey: `ceo:${ctx.workspaceId}:${focusPrompt.trim().toLowerCase()}`,
+    cacheNamespace: "ceo",
+    cacheKey: `ceo:${focusPrompt.trim().toLowerCase()}`,
   });
 
   return {
     briefing: res.text,
-    model: res.model,
+    model: res.modelId,
     cacheHit: res.cacheHit,
   };
+}
+
+export async function createAgentTask(input: {
+  agent: StudioGoalRow["owner_agent"];
+  title: string;
+}): Promise<{ id: string }> {
+  const ctx = await requireWorkspaceMember();
+  const { data, error } = await ctx.db
+    .from("agent_tasks")
+    .insert({
+      workspace_id: ctx.workspaceId,
+      agent: input.agent,
+      title: input.title,
+      status: "queued",
+    })
+    .select("id")
+    .single();
+  if (error || !data) throw new Error(error?.message ?? "Failed to create agent task");
+  return { id: String(data.id) };
+}
+
+export async function updateAgentTaskStatus(input: {
+  taskId: string;
+  status: "queued" | "running" | "completed" | "failed";
+  resultSummary?: string | undefined;
+}): Promise<{ ok: boolean }> {
+  const ctx = await requireWorkspaceMember();
+  const { error } = await ctx.db
+    .from("agent_tasks")
+    .update({
+      status: input.status,
+      ...(input.resultSummary ? { result_summary: input.resultSummary } : {}),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", input.taskId)
+    .eq("workspace_id", ctx.workspaceId);
+  if (error) throw new Error(error.message);
+  return { ok: true };
 }

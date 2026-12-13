@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, BarChart3, Brain, Kanban, ListChecks, Users } from "lucide-react";
+import { AlertTriangle, BarChart3, Brain, Cpu, Kanban, ListChecks, Users } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { fetchConsoleHeaderFn } from "@/lib/console.functions";
 
@@ -20,6 +20,7 @@ const consoleTabs = [
   { to: "/console/pipeline", label: "Pipeline", icon: Kanban },
   { to: "/console/dashboard", label: "Dashboard", icon: BarChart3 },
   { to: "/console/brain", label: "CEO & Brain", icon: Brain },
+  { to: "/console/models", label: "Neokens & Models", icon: Cpu },
 ] as const;
 
 function ConsoleShell() {

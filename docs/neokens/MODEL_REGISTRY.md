@@ -1,0 +1,2 @@
+# Model Registry
+Stored in `public.ai_model_registry` (`docs/sql/0005_neokens_intelligence.sql`). Synced via `GET /models` in `testAndSyncNeokens()`, with administrator toggles (`enabled`), `designation` (`preferred`, `backup`, `economy`, `premium`, `restricted`), capability flags, and verified pricing fields (`input_price_per_1m_cents`, `output_price_per_1m_cents`, `pricing_source`). Unverified prices remain `null` and are never fabricated.

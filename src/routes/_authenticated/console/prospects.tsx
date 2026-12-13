@@ -5,6 +5,7 @@ import { Ban, Play, Plus, X } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
   createManualProspectFn,
+  dispatchN8nResearchRunFn,
   disqualifyProspectFn,
   getProspectDetailFn,
   listProspectsFn,
@@ -34,6 +35,8 @@ function ProspectsPage() {
   const [channelValue, setChannelValue] = useState("");
   const [channelSourceUrl, setChannelSourceUrl] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [researchQuery, setResearchQuery] = useState("");
+  const [researchMsg, setResearchMsg] = useState<string | null>(null);
 
   const listQuery = useQuery({
     queryKey: ["console-prospects", statusFilter, segmentFilter, cityFilter],
@@ -118,6 +121,30 @@ function ProspectsPage() {
     },
   });
 
+  const researchMut = useMutation({
+    mutationFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return dispatchN8nResearchRunFn({
+        data: {
+          segment: segmentFilter === "all" ? "ecommerce" : segmentFilter,
+          query: researchQuery,
+          city: cityFilter || undefined,
+          limit: 10,
+        },
+        headers,
+      });
+    },
+    onSuccess: (res) => {
+      setResearchQuery("");
+      setResearchMsg(
+        res.dispatched
+          ? `n8n research.run started (job ${res.jobId}).`
+          : `Queued job ${res.jobId} (n8n not dispatched: ${res.reason ?? "unconfigured"}).`,
+      );
+    },
+    onError: (err) => setResearchMsg(err.message),
+  });
+
   function handleAdd(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
@@ -172,6 +199,24 @@ function ProspectsPage() {
         >
           <Plus className="size-3.5" /> Add Prospect
         </button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
+        <input
+          value={researchQuery}
+          onChange={(e) => setResearchQuery(e.target.value)}
+          placeholder="n8n Research query (e.g. luxury skincare DTC brands)…"
+          className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs"
+        />
+        <button
+          type="button"
+          disabled={!researchQuery.trim() || researchMut.isPending}
+          onClick={() => researchMut.mutate()}
+          className="rounded-full border border-primary px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+        >
+          {researchMut.isPending ? "Dispatching…" : "Run n8n Research"}
+        </button>
+        {researchMsg && <p className="w-full text-xs text-muted-foreground">{researchMsg}</p>}
       </div>
 
       {showAdd && (

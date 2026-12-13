@@ -90,7 +90,14 @@ function ConsoleDashboardPage() {
                   <span>
                     {row.offer_code} ({row.count})
                   </span>
-                  <strong className="text-primary">{formatUsdFromCents(row.revenue_cents)}</strong>
+                  <div className="text-right">
+                    <strong className="text-primary">{formatUsdFromCents(row.revenue_cents)}</strong>
+                    {row.effective_hourly_cents !== null && (
+                      <span className="ml-2 font-mono text-xs text-muted-foreground">
+                        ({formatUsdFromCents(row.effective_hourly_cents)}/hr)
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))
             )}

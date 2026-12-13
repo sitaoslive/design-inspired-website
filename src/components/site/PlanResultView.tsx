@@ -18,6 +18,21 @@ export function PlanResultView({ plan, onReset }: { plan: ProjectPlan; onReset: 
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token) {
+        sessionStorage.setItem(
+          "trinity_pending_plan",
+          JSON.stringify({
+            title: plan.title,
+            brandName: plan.title,
+            bestFitStudio: plan.bestFit.studio,
+            goals: plan.summary,
+            recommendedStudios: plan.recommendedStudios.map((s) => s.studio),
+            planJson: {
+              concept: plan.concept,
+              phases: plan.phases,
+              nextStep: plan.nextStep,
+            },
+          }),
+        );
         await navigate({ to: "/auth" });
         return;
       }

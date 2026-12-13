@@ -4,10 +4,12 @@ import { useState, type FormEvent } from "react";
 import { Brain, CheckCircle2, Sparkles, Target, XCircle } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
+  createAgentTaskFn,
   createBrainEntryFn,
   createStudioGoalFn,
   getBrainAndGoalsFn,
   runCeoBriefingFn,
+  updateAgentTaskStatusFn,
 } from "@/lib/console.functions";
 import { formatUsdFromCents } from "@/domain/pricing";
 
@@ -23,6 +25,10 @@ function BrainAndCeoPage() {
   const [goalTitle, setGoalTitle] = useState("");
   const [goalMetric, setGoalMetric] = useState("monthly_revenue_usd");
   const [goalTarget, setGoalTarget] = useState("10000");
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskAgent, setTaskAgent] = useState<
+    "trinity_ceo" | "researcher" | "demo_director" | "closer" | "delivery_lead"
+  >("researcher");
 
   const query = useQuery({
     queryKey: ["console-brain-goals"],
@@ -77,6 +83,28 @@ function BrainAndCeoPage() {
       setGoalTitle("");
       await qc.invalidateQueries({ queryKey: ["console-brain-goals"] });
     },
+  });
+
+  const taskMut = useMutation({
+    mutationFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return createAgentTaskFn({ data: { agent: taskAgent, title: taskTitle }, headers });
+    },
+    onSuccess: async () => {
+      setTaskTitle("");
+      await qc.invalidateQueries({ queryKey: ["console-brain-goals"] });
+    },
+  });
+
+  const taskStatusMut = useMutation({
+    mutationFn: async (input: {
+      taskId: string;
+      status: "queued" | "running" | "completed" | "failed";
+    }) => {
+      const headers = await getConsoleAuthHeaders();
+      return updateAgentTaskStatusFn({ data: input, headers });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-brain-goals"] }),
   });
 
   function handleCeo(e: FormEvent) {
@@ -221,6 +249,70 @@ function BrainAndCeoPage() {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+        <p className="eyebrow">— Specialist Agent Task Registry ({data?.agentTasks.length ?? 0})</p>
+        <div className="grid gap-2 md:grid-cols-[1fr_200px_auto]">
+          <input
+            placeholder="Assign task (e.g. Research 20 beauty brands in Miami)"
+            value={taskTitle}
+            onChange={(e) => setTaskTitle(e.target.value)}
+            className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          />
+          <select
+            value={taskAgent}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (
+                v === "trinity_ceo" ||
+                v === "researcher" ||
+                v === "demo_director" ||
+                v === "closer" ||
+                v === "delivery_lead"
+              ) {
+                setTaskAgent(v);
+              }
+            }}
+            className="rounded-xl border border-border bg-background px-3 py-2 text-sm"
+          >
+            <option value="researcher">Researcher</option>
+            <option value="demo_director">Demo Director</option>
+            <option value="closer">Closer</option>
+            <option value="delivery_lead">Delivery Lead</option>
+            <option value="trinity_ceo">Trinity CEO</option>
+          </select>
+          <button
+            type="button"
+            disabled={!taskTitle.trim() || taskMut.isPending}
+            onClick={() => taskMut.mutate()}
+            className="rounded-full border border-primary px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary"
+          >
+            Assign Task
+          </button>
+        </div>
+        <div className="space-y-2">
+          {(data?.agentTasks ?? []).map((t) => (
+            <div
+              key={t.id}
+              className="flex items-center justify-between rounded-xl border border-border bg-background px-4 py-2.5 text-xs"
+            >
+              <div>
+                <span className="font-mono text-primary">[{t.agent}]</span>{" "}
+                <strong>{t.title}</strong> · status: {t.status}
+              </div>
+              {t.status !== "completed" && (
+                <button
+                  type="button"
+                  onClick={() => taskStatusMut.mutate({ taskId: t.id, status: "completed" })}
+                  className="rounded-full border border-border px-3 py-1 hover:border-primary"
+                >
+                  Mark Done
+                </button>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 

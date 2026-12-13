@@ -5,6 +5,7 @@ import { Clock, ExternalLink, Printer, RefreshCw, Send, Square } from "lucide-re
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
   createProposalCheckoutFn,
+  generateProjectPortalLinkFn,
   getPipelineFn,
   markProspectLostFn,
   reconcilePaymentsFn,
@@ -105,6 +106,19 @@ function PipelinePage() {
     },
     onSuccess: (_res, vars) => {
       setFeedback(`Project timer ${vars.action === "start" ? "started" : "stopped"}.`);
+    },
+  });
+
+  const portalMut = useMutation({
+    mutationFn: async (projectId: string) => {
+      const headers = await getConsoleAuthHeaders();
+      return generateProjectPortalLinkFn({
+        data: { projectId, origin: window.location.origin },
+        headers,
+      });
+    },
+    onSuccess: (res) => {
+      setFeedback(`Client Portal Link (90d): ${res.portalUrl}`);
     },
   });
 
@@ -250,7 +264,7 @@ function PipelinePage() {
                 {pr.offer_code} · {pr.status} · Revisions {pr.revision_rounds_used}/
                 {pr.revision_rounds_included}
               </p>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => timerMut.mutate({ projectId: pr.id, action: "start" })}
@@ -264,6 +278,13 @@ function PipelinePage() {
                   className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground"
                 >
                   <Square className="size-3" /> Stop
+                </button>
+                <button
+                  type="button"
+                  onClick={() => portalMut.mutate(pr.id)}
+                  className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] hover:border-primary"
+                >
+                  Portal Link
                 </button>
               </div>
             </div>

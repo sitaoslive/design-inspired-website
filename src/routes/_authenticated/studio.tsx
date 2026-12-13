@@ -1,0 +1,253 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { z } from "zod";
+import { Coins, Download, Sparkles, Trash2 } from "lucide-react";
+import { getConsoleAuthHeaders } from "@/lib/console-client";
+import {
+  deleteCustomerAssetFn,
+  getCustomerWorkspaceExtrasFn,
+  runCustomerStudioJobFn,
+} from "@/lib/studios.functions";
+import { studios } from "@/lib/site-content";
+import { getStudioCreditCost } from "@/lib/studio-pricing";
+
+export const Route = createFileRoute("/_authenticated/studio")({
+  validateSearch: z.object({ name: z.string().optional() }),
+  component: InteractiveStudioPage,
+  head: () => ({
+    meta: [{ title: "Interactive Studio — Trinity AI" }, { name: "robots", content: "noindex" }],
+  }),
+});
+
+function InteractiveStudioPage() {
+  const { name } = Route.useSearch();
+  const qc = useQueryClient();
+  const initialStudio =
+    studios.find((s) => s.name === name)?.name ?? studios[1].name;
+
+  const [selectedStudio, setSelectedStudio] = useState(initialStudio);
+  const [qualityMode, setQualityMode] = useState<"FAST" | "PRO" | "CINEMA">("PRO");
+  const [title, setTitle] = useState("");
+  const [prompt, setPrompt] = useState("");
+
+  const extrasQuery = useQuery({
+    queryKey: ["customer-workspace-extras"],
+    queryFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return getCustomerWorkspaceExtrasFn({ headers });
+    },
+  });
+
+  const runMut = useMutation({
+    mutationFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return runCustomerStudioJobFn({
+        data: {
+          studio: selectedStudio,
+          title: title.trim() || `${selectedStudio} Deliverable`,
+          prompt,
+          qualityMode,
+        },
+        headers,
+      });
+    },
+    onSuccess: async () => {
+      setTitle("");
+      setPrompt("");
+      await qc.invalidateQueries({ queryKey: ["customer-workspace-extras"] });
+    },
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: async (assetId: string) => {
+      const headers = await getConsoleAuthHeaders();
+      return deleteCustomerAssetFn({ data: { assetId }, headers });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["customer-workspace-extras"] }),
+  });
+
+  function handleGenerate(e: FormEvent) {
+    e.preventDefault();
+    runMut.mutate();
+  }
+
+  const extras = extrasQuery.data;
+  const estCredits = getStudioCreditCost(selectedStudio);
+  const studioMeta = studios.find((s) => s.name === selectedStudio);
+
+  return (
+    <section className="mx-auto max-w-6xl px-5 pb-28 pt-36 space-y-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow">— Interactive Studio</p>
+          <h1 className="mt-2 font-display text-5xl md:text-6xl">
+            {selectedStudio} <span className="text-primary">Workspace</span>
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            {studioMeta?.text}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/50 bg-card px-4 py-2 text-xs font-mono">
+            <Coins className="size-3.5 text-primary" />
+            Credits: <strong className="text-primary">{extras?.creditsBalance ?? 10}</strong>
+          </span>
+          <Link
+            to="/account"
+            className="rounded-full border border-border px-4 py-2 text-xs font-bold uppercase tracking-wider hover:border-primary"
+          >
+            Back to Workspace
+          </Link>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {studios.map((s) => (
+          <button
+            key={s.name}
+            type="button"
+            onClick={() => setSelectedStudio(s.name)}
+            className={`rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+              selectedStudio === s.name
+                ? "border-primary bg-primary text-primary-foreground shadow-glow"
+                : "border-border bg-card text-muted-foreground hover:border-primary hover:text-foreground"
+            }`}
+          >
+            {s.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+        <form onSubmit={handleGenerate} className="rounded-2xl border border-border bg-card p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <p className="eyebrow">— Creative Brief</p>
+            <span className="font-mono text-xs text-primary">
+              Est. Cost: {estCredits} {estCredits === 1 ? "credit" : "credits"}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-border bg-background px-4 py-3 text-xs text-muted-foreground">
+            <strong>Trinity Brand DNA:</strong>{" "}
+            {extras?.brandDna
+              ? `${extras.brandDna.brand_name} · Tone: ${extras.brandDna.tone || "Default"}`
+              : "Not configured yet — set your Brand DNA in Account for consistent outputs."}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-mono text-muted-foreground">Quality Mode:</span>
+            {(["FAST", "PRO", "CINEMA"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setQualityMode(m)}
+                className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
+                  qualityMode === m
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border text-muted-foreground"
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
+          <input
+            placeholder="Deliverable title (e.g. Launch Reel Script v1)"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+          />
+          <textarea
+            required
+            rows={6}
+            placeholder={`Describe what you want ${selectedStudio} to produce…`}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm"
+          />
+
+          {runMut.isError && <p className="text-sm text-destructive">{runMut.error.message}</p>}
+
+          <button
+            type="submit"
+            disabled={runMut.isPending}
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-xs font-bold uppercase tracking-widest text-primary-foreground shadow-glow hover:bg-primary-glow disabled:opacity-60"
+          >
+            <Sparkles className="size-4" />
+            {runMut.isPending ? "Generating…" : `Generate (${estCredits} credits)`}
+          </button>
+        </form>
+
+        <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
+          <p className="eyebrow">— Latest Output</p>
+          {runMut.data ? (
+            <div className="space-y-3">
+              <p className="font-mono text-xs text-muted-foreground">
+                Model: {runMut.data.model} · Credits used: {runMut.data.creditsUsed}
+              </p>
+              <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-4 font-sans text-sm">
+                {runMut.data.outputText}
+              </pre>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Submit a brief on the left to generate a production-ready deliverable grounded in your
+              Trinity DNA.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <p className="eyebrow">— Private Asset Library ({extras?.assets.length ?? 0})</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {(extras?.assets ?? []).map((asset) => (
+            <article key={asset.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[11px] text-primary">{asset.studio}</p>
+                  <h2 className="font-display text-2xl">{asset.title}</h2>
+                </div>
+                <div className="flex gap-2">
+                  {asset.content_text && (
+                    <button
+                      type="button"
+                      aria-label="Download asset"
+                      onClick={() => {
+                        const blob = new Blob([asset.content_text ?? ""], { type: "text/plain" });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = `${asset.title.toLowerCase().replace(/\s+/g, "-")}.txt`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      }}
+                      className="rounded-full border border-border p-2 hover:border-primary"
+                    >
+                      <Download className="size-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Delete asset"
+                    onClick={() => deleteMut.mutate(asset.id)}
+                    className="rounded-full border border-border p-2 text-muted-foreground hover:border-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+              {asset.content_text && (
+                <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 font-sans text-xs text-muted-foreground">
+                  {asset.content_text}
+                </pre>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

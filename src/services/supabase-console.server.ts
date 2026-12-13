@@ -55,6 +55,14 @@ export async function requireWorkspaceMember(): Promise<AuthenticatedWorkspaceCo
     throw new Error("Unauthorized: invalid session");
   }
 
+  if (process.env["ENFORCE_OWNER_MFA"] === "true") {
+    const factors = userData.user.factors ?? [];
+    const hasVerifiedMfa = factors.some((f) => f.status === "verified");
+    if (!hasVerifiedMfa) {
+      throw new Error("MFA required: please enroll TOTP or passkey for owner console access");
+    }
+  }
+
   const { data: member, error: memberErr } = await db
     .from("workspace_members")
     .select("workspace_id, role")

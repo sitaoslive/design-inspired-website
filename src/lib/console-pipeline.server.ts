@@ -5,6 +5,7 @@ import {
 } from "@/services/supabase-console.server";
 import { createStripeCheckoutSession, listRecentStripePayments } from "@/services/stripe.server";
 import {
+  calculateEffectiveHourlyRateCents,
   calculateNetDealCents,
   WOW_REEL_UPGRADE_CREDIT_CENTS,
 } from "@/domain/pricing";
@@ -228,28 +229,38 @@ export async function getDashboardData(): Promise<{
   repliesTotal: number;
   dealsWonTotal: number;
   dailyMetrics: DailyMetricRow[];
-  revenueByOffer: Array<{ offer_code: string; revenue_cents: number; count: number }>;
+  revenueByOffer: Array<{
+    offer_code: string;
+    revenue_cents: number;
+    count: number;
+    effective_hourly_cents: number | null;
+  }>;
 }> {
   const ctx = await requireWorkspaceMember();
   const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
 
-  const [{ data: metrics, error }, { data: monthPayments }, { data: subs }] = await Promise.all([
-    ctx.db
-      .from("v_daily_metrics")
-      .select("*")
-      .eq("workspace_id", ctx.workspaceId)
-      .order("day", { ascending: true }),
-    ctx.db
-      .from("payments")
-      .select("offer_code, amount_usd_cents, refunded_usd_cents")
-      .eq("workspace_id", ctx.workspaceId)
-      .gte("paid_at", monthStart),
-    ctx.db
-      .from("subscriptions")
-      .select("offer_code, offers(price_usd_cents)")
-      .eq("workspace_id", ctx.workspaceId)
-      .eq("status", "active"),
-  ]);
+  const [{ data: metrics, error }, { data: monthPayments }, { data: subs }, { data: timeLogs }] =
+    await Promise.all([
+      ctx.db
+        .from("v_daily_metrics")
+        .select("*")
+        .eq("workspace_id", ctx.workspaceId)
+        .order("day", { ascending: true }),
+      ctx.db
+        .from("payments")
+        .select("offer_code, amount_usd_cents, refunded_usd_cents")
+        .eq("workspace_id", ctx.workspaceId)
+        .gte("paid_at", monthStart),
+      ctx.db
+        .from("subscriptions")
+        .select("offer_code, offers(price_usd_cents)")
+        .eq("workspace_id", ctx.workspaceId)
+        .eq("status", "active"),
+      ctx.db
+        .from("project_time_logs")
+        .select("duration_seconds, projects(offer_code)")
+        .eq("workspace_id", ctx.workspaceId),
+    ]);
 
   if (error) {
     if (isMissingTableError(error)) {
@@ -305,6 +316,17 @@ export async function getDashboardData(): Promise<{
     dealsWonTotal += d.deals_won;
   }
 
+  const secondsByOffer = new Map<string, number>();
+  for (const log of timeLogs ?? []) {
+    const p =
+      typeof log.projects === "object" && log.projects !== null && "offer_code" in log.projects
+        ? String(log.projects.offer_code)
+        : null;
+    if (p) {
+      secondsByOffer.set(p, (secondsByOffer.get(p) ?? 0) + Number(log.duration_seconds ?? 0));
+    }
+  }
+
   return {
     revenueThisMonthCents,
     mrrCents,
@@ -315,6 +337,10 @@ export async function getDashboardData(): Promise<{
     revenueByOffer: Array.from(offerAgg.entries()).map(([offer_code, stats]) => ({
       offer_code,
       ...stats,
+      effective_hourly_cents: calculateEffectiveHourlyRateCents(
+        stats.revenue_cents,
+        secondsByOffer.get(offer_code) ?? 0,
+      ),
     })),
   };
 }
@@ -397,4 +423,29 @@ export async function toggleProjectTimeLog(
     }
   }
   return { ok: true };
+}
+
+export async function generateProjectPortalLink(
+  projectId: string,
+  origin: string,
+): Promise<{ portalUrl: string }> {
+  const ctx = await requireWorkspaceMember();
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const rawToken = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawToken));
+  const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
+
+  const { error } = await ctx.db
+    .from("projects")
+    .update({
+      portal_token_hash: tokenHash,
+      portal_token_expires_at: expiresAt,
+    })
+    .eq("id", projectId)
+    .eq("workspace_id", ctx.workspaceId);
+
+  if (error) throw new Error(error.message);
+  return { portalUrl: `${origin}/portal/${rawToken}` };
 }

@@ -21,6 +21,8 @@ describe("Console & Portal routes", () => {
       "/console/pipeline",
       "/console/dashboard",
       "/console/brain",
+      "/console/models",
+      "/studio",
       "/portal/sample-token-1234567890",
       "/api/v1/webhooks/n8n",
       "/api/v1/webhooks/ghl",

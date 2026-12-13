@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { verifyHmac } from "@/lib/hmac";
 import { ghlWebhookSchema } from "@/lib/console-schemas";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { logEvent, newRequestId } from "@/lib/logger";
 import {
   appendConsoleEvent,
@@ -18,7 +18,8 @@ export const Route = createFileRoute("/api/v1/webhooks/ghl")({
       POST: async ({ request }: { request: Request }) => {
         const requestId = newRequestId();
         const ip = request.headers.get("x-forwarded-for") ?? "unknown";
-        if (!checkRateLimit(`ghl:${ip}`, 60).allowed) {
+        const db = getConsoleAdminClient();
+        if (!(await checkRateLimitEdge(db, `ghl:${ip}`, 60)).allowed) {
           return Response.json(
             { error: { code: "rate_limited", message: "Too many requests", request_id: requestId } },
             { status: 429 },
@@ -55,7 +56,6 @@ export const Route = createFileRoute("/api/v1/webhooks/ghl")({
         }
 
         const payload = parsed.data;
-        const db = getConsoleAdminClient();
 
         let claimed = false;
         try {

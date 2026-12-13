@@ -320,3 +320,25 @@ export async function disqualifyProspect(
   });
   return { ok: true };
 }
+
+export async function dispatchN8nResearchRun(input: {
+  segment: string;
+  query: string;
+  city?: string | undefined;
+  limit: number;
+}): Promise<{ jobId: string; dispatched: boolean; reason?: string | undefined }> {
+  const ctx = await requireWorkspaceMember();
+  const res = await dispatchN8nJob({
+    db: ctx.db,
+    workspaceId: ctx.workspaceId,
+    kind: "research.run",
+    idempotencyKey: `research:${ctx.workspaceId}:${Date.now()}`,
+    input: {
+      segment: input.segment,
+      query: input.query,
+      ...(input.city ? { city: input.city } : {}),
+      limit: input.limit,
+    },
+  });
+  return res;
+}

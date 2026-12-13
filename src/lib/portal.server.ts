@@ -1,4 +1,6 @@
+import { getRequest } from "@tanstack/react-start/server";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
+import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { moveProject } from "@/domain/transitions";
 
 async function sha256Hex(input: string): Promise<string> {
@@ -29,6 +31,12 @@ export async function getPortalProjectByToken(rawToken: string): Promise<{
   };
 }> {
   const db = getConsoleAdminClient();
+  const req = getRequest();
+  const ip = req?.headers.get("x-forwarded-for") ?? "unknown";
+  const rl = await checkRateLimitEdge(db, `portal:${ip}`, 10);
+  if (!rl.allowed) {
+    throw new Error("Too many portal lookup attempts. Please wait a minute.");
+  }
   const tokenHash = await sha256Hex(rawToken.trim());
 
   const { data: project, error } = await db
