@@ -1,6 +1,12 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
+import {
+  createProductionBible,
+  evaluateDeterministicAssetQuality,
+  regenerateSingleBibleScene,
+  type VisualIdentitySpec,
+} from "@/services/continuity.server";
 import { mapCustomerModeToRouting, type CustomerQualityMode } from "@/domain/ai-router";
 import { sendTelegramAlert } from "@/services/telegram.server";
 import { getStudioCreditCost } from "./studio-pricing";
@@ -179,13 +185,20 @@ export async function runCustomerStudioJob(input: {
       cacheKey: `studio:${userId}:${input.studio}:${input.qualityMode ?? "PRO"}:${input.prompt.trim().toLowerCase()}`,
     });
 
+    const quality = evaluateDeterministicAssetQuality({
+      studio: input.studio,
+      content: res.text,
+    });
+
     await db
       .from("studio_jobs")
       .update({
         status: "succeeded",
         model: res.modelId,
         provider: res.provider,
-        output_text: res.text,
+        output_text: quality.passed
+          ? res.text
+          : `${res.text}\n\n[Quality Check Note (score ${quality.score}): ${quality.issues.join("; ")}]`,
         updated_at: new Date().toISOString(),
       })
       .eq("id", jobId);
@@ -232,6 +245,40 @@ export async function runCustomerStudioJob(input: {
       .eq("id", jobId);
     throw err;
   }
+}
+
+export async function createCustomerProductionBible(input: {
+  title: string;
+  aspectRatio: string;
+  visualIdentity: VisualIdentitySpec;
+  brief: string;
+}) {
+  const userId = await requireCustomerUserId();
+  const db = getConsoleAdminClient();
+  return createProductionBible({
+    db,
+    userId,
+    title: input.title,
+    aspectRatio: input.aspectRatio,
+    visualIdentity: input.visualIdentity,
+    brief: input.brief,
+  });
+}
+
+export async function regenerateCustomerBibleScene(input: {
+  bibleId: string;
+  sceneNumber: number;
+  feedback: string;
+}) {
+  const userId = await requireCustomerUserId();
+  const db = getConsoleAdminClient();
+  return regenerateSingleBibleScene({
+    db,
+    userId,
+    bibleId: input.bibleId,
+    sceneNumber: input.sceneNumber,
+    feedback: input.feedback,
+  });
 }
 
 export async function deleteCustomerAsset(assetId: string): Promise<{ ok: boolean }> {

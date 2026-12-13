@@ -1,8 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
+  createCustomerProductionBible,
   deleteCustomerAsset,
   getCustomerWorkspaceExtras,
+  regenerateCustomerBibleScene,
   runCustomerStudioJob,
   saveBrandDna,
   submitSupportInquiry,
@@ -52,6 +54,38 @@ export const runCustomerStudioJobFn = createServerFn({ method: "POST" })
 export const deleteCustomerAssetFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ assetId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => deleteCustomerAsset(data.assetId));
+
+export const createCustomerBibleFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        title: z.string().trim().min(1).max(200),
+        aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
+        brief: z.string().trim().min(5).max(4000),
+        visualIdentity: z.object({
+          characterIdentity: z.string().max(500).default(""),
+          productIdentity: z.string().max(500).default(""),
+          environment: z.string().max(500).default(""),
+          lighting: z.string().max(300).default("Cinematic warm key light"),
+          colorGrading: z.string().max(300).default("Deep onyx and signature orange highlights"),
+          cameraLanguage: z.string().max(300).default("Slow anamorphic dolly"),
+        }),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => createCustomerProductionBible(data));
+
+export const regenerateCustomerSceneFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        bibleId: z.string().uuid(),
+        sceneNumber: z.number().int().min(1).max(20),
+        feedback: z.string().trim().min(2).max(1000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => regenerateCustomerBibleScene(data));
 
 export const submitSupportInquiryFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>

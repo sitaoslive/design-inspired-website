@@ -5,6 +5,7 @@ import {
   fetchNeokensModels,
   getNeokensConfig,
 } from "@/services/neokens.server";
+import { generateOptimisationProposals } from "@/services/self-improve.server";
 import type { RoutingMode } from "@/domain/ai-router";
 
 function parseRoutingMode(val: unknown): RoutingMode {
@@ -109,6 +110,7 @@ export async function getModelCommandCentreData() {
       cacheStats: { entries: 0, totalHits: 0, estimatedSavingsCents: 0 },
       costSummary: { todayCents: 0, monthCents: 0, totalCalls: 0, cacheHits: 0 },
       prompts: [],
+      proposals: [],
     };
   }
 
@@ -218,6 +220,7 @@ export async function getModelCommandCentreData() {
       task_category: String(p.task_category),
       system_instructions: String(p.system_instructions),
     })),
+    proposals: await generateOptimisationProposals(ctx.db, ctx.workspaceId),
   };
 }
 

@@ -415,6 +415,21 @@ function ModelCommandCentrePage() {
 
       {/* I. Execution History */}
       <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+        <p className="eyebrow">— Self-Improvement & Optimisation Proposals</p>
+        <div className="grid gap-3 md:grid-cols-3">
+          {(d?.proposals ?? []).map((prop) => (
+            <div key={prop.id} className="rounded-xl border border-border bg-background p-3 text-xs space-y-1">
+              <p className="font-mono uppercase text-primary">{prop.category}</p>
+              <p className="font-semibold">{prop.title}</p>
+              <p className="text-muted-foreground">{prop.evidence}</p>
+              <p className="pt-1 text-foreground/90">{prop.recommendation}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* I. Execution History */}
+      <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
         <p className="eyebrow">— Execution History (Last 50 Requests)</p>
         <div className="max-h-64 space-y-2 overflow-y-auto">
           {(d?.logs ?? []).length === 0 ? (

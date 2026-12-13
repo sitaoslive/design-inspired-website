@@ -11,6 +11,7 @@ import {
 } from "@/lib/studios.functions";
 import { studios } from "@/lib/site-content";
 import { getStudioCreditCost } from "@/lib/studio-pricing";
+import { CinemaBiblePanel } from "@/components/studio/CinemaBiblePanel";
 
 export const Route = createFileRoute("/_authenticated/studio")({
   validateSearch: z.object({ name: z.string().optional() }),
@@ -199,6 +200,8 @@ function InteractiveStudioPage() {
           )}
         </div>
       </div>
+
+      {selectedStudio === "Cinema Studio" && <CinemaBiblePanel />}
 
       <div className="space-y-4">
         <p className="eyebrow">— Private Asset Library ({extras?.assets.length ?? 0})</p>

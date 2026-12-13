@@ -4,6 +4,7 @@ import {
   requireWorkspaceMember,
 } from "@/services/supabase-console.server";
 import { dispatchN8nJob } from "@/services/n8n.server";
+import { runIncrementalResearch } from "@/services/research.server";
 import { moveProspect, type ProspectStatus } from "@/domain/transitions";
 import type { ConsoleHeaderSummary, ProspectRow } from "@/lib/console-types";
 import type { manualProspectInputSchema } from "@/lib/console-schemas";
@@ -328,6 +329,17 @@ export async function dispatchN8nResearchRun(input: {
   limit: number;
 }): Promise<{ jobId: string; dispatched: boolean; reason?: string | undefined }> {
   const ctx = await requireWorkspaceMember();
+  const inc = await runIncrementalResearch({
+    db: ctx.db,
+    workspaceId: ctx.workspaceId,
+    segment: input.segment,
+    query: input.query,
+    city: input.city,
+    limit: input.limit,
+  });
+  if (!inc.apifyRunTriggered && inc.source !== "apify") {
+    return { jobId: "cached", dispatched: false, reason: inc.message };
+  }
   const res = await dispatchN8nJob({
     db: ctx.db,
     workspaceId: ctx.workspaceId,
