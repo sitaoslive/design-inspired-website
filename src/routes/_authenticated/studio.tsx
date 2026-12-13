@@ -9,12 +9,16 @@ import {
   getCustomerWorkspaceExtrasFn,
   runCustomerStudioJobFn,
 } from "@/lib/studios.functions";
+import { listCustomerProjectsFn } from "@/lib/customer-projects.functions";
 import { studios } from "@/lib/site-content";
 import { getStudioCreditCost } from "@/lib/studio-pricing";
 import { CinemaBiblePanel } from "@/components/studio/CinemaBiblePanel";
 
 export const Route = createFileRoute("/_authenticated/studio")({
-  validateSearch: z.object({ name: z.string().optional() }),
+  validateSearch: z.object({
+    name: z.string().optional(),
+    projectId: z.string().uuid().optional(),
+  }),
   component: InteractiveStudioPage,
   head: () => ({
     meta: [{ title: "Interactive Studio — Trinity AI" }, { name: "robots", content: "noindex" }],
@@ -22,15 +26,24 @@ export const Route = createFileRoute("/_authenticated/studio")({
 });
 
 function InteractiveStudioPage() {
-  const { name } = Route.useSearch();
+  const { name, projectId: searchProjectId } = Route.useSearch();
   const qc = useQueryClient();
   const initialStudio =
     studios.find((s) => s.name === name)?.name ?? studios[1].name;
 
   const [selectedStudio, setSelectedStudio] = useState(initialStudio);
+  const [selectedProjectId, setSelectedProjectId] = useState(searchProjectId ?? "");
   const [qualityMode, setQualityMode] = useState<"FAST" | "PRO" | "CINEMA">("PRO");
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
+
+  const projectsQuery = useQuery({
+    queryKey: ["customer-projects"],
+    queryFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return listCustomerProjectsFn({ headers });
+    },
+  });
 
   const extrasQuery = useQuery({
     queryKey: ["customer-workspace-extras"],
@@ -49,6 +62,7 @@ function InteractiveStudioPage() {
           title: title.trim() || `${selectedStudio} Deliverable`,
           prompt,
           qualityMode,
+          ...(selectedProjectId ? { projectId: selectedProjectId } : {}),
         },
         headers,
       });
@@ -135,6 +149,27 @@ function InteractiveStudioPage() {
               ? `${extras.brandDna.brand_name} · Tone: ${extras.brandDna.tone || "Default"}`
               : "Not configured yet — set your Brand DNA in Account for consistent outputs."}
           </div>
+
+          {(projectsQuery.data?.projects ?? []).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="studio-project-select" className="text-xs font-mono text-muted-foreground">
+                Project:
+              </label>
+              <select
+                id="studio-project-select"
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs"
+              >
+                <option value="">Standalone Deliverable (No Project)</option>
+                {(projectsQuery.data?.projects ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title} ({p.brand_name})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-mono text-muted-foreground">Quality Mode:</span>

@@ -435,7 +435,7 @@ function Account() {
                         </button>
                         <Link
                           to="/studio"
-                          search={{ name: studioName }}
+                          search={{ name: studioName, projectId: proj.id }}
                           aria-label={`Open ${studioName}`}
                           className="ml-2 text-muted-foreground hover:text-primary"
                         >

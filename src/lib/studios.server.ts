@@ -164,6 +164,12 @@ export async function runCustomerStudioJob(input: {
     ? `Brand DNA:\n- Brand: ${extras.brandDna.brand_name}\n- Audience: ${extras.brandDna.audience}\n- Tone: ${extras.brandDna.tone}\n- Colors: ${extras.brandDna.colors}\n- Visual style: ${extras.brandDna.visual_style}`
     : "Brand DNA: Not configured yet.";
 
+  const reusableAssets = extras.assets
+    .slice(0, 3)
+    .map((a) => `- [${a.studio} · ${a.asset_type}] ${a.title}: ${(a.content_text ?? "").slice(0, 260)}`)
+    .join("\n");
+  const reuseContext = reusableAssets ? `\n\nPrior Approved/Generated Assets to Reuse:\n${reusableAssets}` : "";
+
   const { data: job, error: jobErr } = await db
     .from("studio_jobs")
     .insert({
@@ -189,7 +195,7 @@ export async function runCustomerStudioJob(input: {
       ...(input.projectId ? { projectId: input.projectId } : {}),
       taskCategory: input.studio === "Cinema Studio" ? "scriptwriting" : "creative_direction",
       routingMode: mapCustomerModeToRouting(input.qualityMode ?? "PRO"),
-      instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA.\n${dnaContext}`,
+      instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${dnaContext}${reuseContext}`,
       prompt: input.prompt,
       cacheKey: `studio:${userId}:${input.studio}:${input.qualityMode ?? "PRO"}:${input.prompt.trim().toLowerCase()}`,
     });
