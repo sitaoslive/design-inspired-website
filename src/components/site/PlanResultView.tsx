@@ -1,4 +1,5 @@
 import type { ProjectPlan } from "@/lib/plan-schema";
+import { studioMatchCopy } from "@/lib/site-content";
 import { CtaLink } from "./ui";
 
 export function PlanResultView({ plan, onReset }: { plan: ProjectPlan; onReset: () => void }) {
@@ -7,6 +8,12 @@ export function PlanResultView({ plan, onReset }: { plan: ProjectPlan; onReset: 
       <p className="eyebrow">Your tailored plan</p>
       <h2 className="mt-4 font-display text-5xl md:text-6xl">{plan.title}</h2>
       <p className="mt-5 text-lg text-muted-foreground">{plan.summary}</p>
+
+      <section aria-label={studioMatchCopy.resultLabel} className="mt-8 rounded-2xl border border-primary/50 bg-primary/10 p-6">
+        <p className="eyebrow">{studioMatchCopy.resultLabel}</p>
+        <h3 className="mt-3 font-display text-4xl text-primary">{plan.bestFit.studio}</h3>
+        <p className="mt-3 text-muted-foreground">{plan.bestFit.explanation}</p>
+      </section>
 
       <div className="mt-10 border-l-2 border-primary pl-6">
         <p className="eyebrow">Creative concept</p>

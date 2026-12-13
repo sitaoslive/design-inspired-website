@@ -1,7 +1,9 @@
 import { z } from "zod";
-import { studios } from "./site-content";
+import { studioMatchCopy, studios } from "./site-content";
 
 export const studioNames: readonly string[] = studios.map((s) => s.name);
+export const AUTO_STUDIO = studioMatchCopy.automaticChoice;
+const studioSchema = z.string().refine((s) => studioNames.includes(s), "Choose an available studio");
 export const MAX_FILES = 4;
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -17,7 +19,7 @@ export const referenceSchema = z.object({
 export const planInputSchema = z.object({
   brand: z.string().trim().min(2, "Tell us your brand or project name").max(120),
   goals: z.string().trim().min(20, "Describe your goals in at least 20 characters").max(3000),
-  studio: z.string().refine((s) => studioNames.includes(s), "Choose a studio"),
+  studio: z.string().refine((s) => s === AUTO_STUDIO || studioNames.includes(s), "Choose a studio"),
   references: z
     .array(referenceSchema)
     .max(MAX_FILES, `Up to ${MAX_FILES} files`)
@@ -26,6 +28,7 @@ export const planInputSchema = z.object({
 export type PlanInput = z.infer<typeof planInputSchema>;
 
 export const planSchema = z.object({
+  bestFit: z.object({ studio: studioSchema, explanation: z.string().trim().min(1) }),
   title: z.string(),
   summary: z.string(),
   concept: z.string(),
@@ -39,8 +42,12 @@ export type ProjectPlan = z.infer<typeof planSchema>;
 export const planJsonSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "summary", "concept", "recommendedStudios", "phases", "referenceInsights", "nextStep"],
+  required: ["bestFit", "title", "summary", "concept", "recommendedStudios", "phases", "referenceInsights", "nextStep"],
   properties: {
+    bestFit: {
+      type: "object", additionalProperties: false, required: ["studio", "explanation"],
+      properties: { studio: { type: "string", enum: studioNames }, explanation: { type: "string" } },
+    },
     title: { type: "string" },
     summary: { type: "string" },
     concept: { type: "string" },

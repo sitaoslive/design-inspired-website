@@ -50,3 +50,4 @@ Common findings:
 - Public site copy and lists live in src/lib/site-content.ts; pages read from it — one place to edit content.
 - Shared marketing UI lives in src/components/site/; header/footer wrap the Outlet in __root.tsx.
 - Plan prices are not in code; plan CTAs lead to contact until admin-editable pricing exists.
+- Studio matching extends the existing planner and validates the model's best-fit choice against the shared studio catalog, so recommendations cannot invent a studio.

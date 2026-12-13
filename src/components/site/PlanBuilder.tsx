@@ -3,8 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { FileText, Loader2, Sparkles, Upload, X } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { generatePlan } from "@/lib/plan.functions";
-import { IMAGE_TYPES, MAX_FILES, MAX_FILE_BYTES, TEXT_TYPES, planInputSchema, type PlanInput } from "@/lib/plan-schema";
-import { studios } from "@/lib/site-content";
+import { AUTO_STUDIO, IMAGE_TYPES, MAX_FILES, MAX_FILE_BYTES, TEXT_TYPES, planInputSchema, type PlanInput } from "@/lib/plan-schema";
+import { studioMatchCopy, studios } from "@/lib/site-content";
 import { PlanResultView } from "./PlanResultView";
 
 type Ref = PlanInput["references"][number];
@@ -91,7 +91,13 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
         </div>
         <div>
           <p className="eyebrow" id="studio-label">03 — Preferred AI studio</p>
+          <p className="mt-2 text-sm text-muted-foreground">{studioMatchCopy.help}</p>
           <div role="radiogroup" aria-labelledby="studio-label" className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <button type="button" role="radio" aria-checked={studio === AUTO_STUDIO} onClick={() => setStudio(AUTO_STUDIO)}
+              className={`rounded-2xl border p-4 text-left transition ${studio === AUTO_STUDIO ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/60"}`}>
+              <span className="text-xs uppercase tracking-widest text-muted-foreground">{studioMatchCopy.automaticTag}</span>
+              <span className={`mt-2 block font-semibold ${studio === AUTO_STUDIO ? "text-primary" : ""}`}>{AUTO_STUDIO}</span>
+            </button>
             {studios.map((s) => {
               const active = s.name === studio;
               return (

@@ -6,6 +6,15 @@ export const navLinks = [
   { to: "/faq", label: "FAQ" },
 ] as const;
 
+export const studioMatchCopy = {
+  automaticChoice: "Recommend for me",
+  automaticTag: "AI match",
+  help: "Not sure where to start? Let AI recommend the best fit for your brief.",
+  resultLabel: "Best-fit studio",
+  description: "Describe your creative project and get an AI studio recommendation with a tailored project plan.",
+  introduction: "Describe your creative project. AI will recommend your best-fit studio, explain why it suits your goals and create a tailored project plan. References are optional.",
+} as const;
+
 export const studios = [
   { name: "AI Creative Director", tag: "Strategy", text: "Turns a brief into a creative concept, a script and a shot list, grounded in your Trinity DNA." },
   { name: "Cinema Studio", tag: "Video", text: "Cinematic commercials, product films and brand stories planned scene by scene." },
