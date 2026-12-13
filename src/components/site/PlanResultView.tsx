@@ -1,8 +1,48 @@
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import type { ProjectPlan } from "@/lib/plan-schema";
 import { studioMatchCopy } from "@/lib/site-content";
+import { supabase } from "@/integrations/supabase/client";
+import { createCustomerProjectFn } from "@/lib/customer-projects.functions";
 import { CtaLink } from "./ui";
 
 export function PlanResultView({ plan, onReset }: { plan: ProjectPlan; onReset: () => void }) {
+  const navigate = useNavigate();
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+
+  async function saveToProjects() {
+    setSaving(true);
+    setSaveMsg(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) {
+        await navigate({ to: "/auth" });
+        return;
+      }
+      await createCustomerProjectFn({
+        data: {
+          title: plan.title,
+          brandName: plan.title,
+          bestFitStudio: plan.bestFit.studio,
+          goals: plan.summary,
+          recommendedStudios: plan.recommendedStudios.map((s) => s.studio),
+          planJson: {
+            concept: plan.concept,
+            phases: plan.phases,
+            nextStep: plan.nextStep,
+          },
+        },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      await navigate({ to: "/account" });
+    } catch (err) {
+      setSaveMsg(err instanceof Error ? err.message : "Could not save project");
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <article className="rounded-2xl border border-primary/60 bg-card p-8 shadow-glow md:p-12" aria-label="Your project plan">
       <p className="eyebrow">Your tailored plan</p>
@@ -58,8 +98,17 @@ export function PlanResultView({ plan, onReset }: { plan: ProjectPlan; onReset: 
         <p className="eyebrow">Next step</p>
         <p className="mt-2">{plan.nextStep}</p>
       </div>
+      {saveMsg && <p className="mt-4 text-sm text-destructive">{saveMsg}</p>}
       <div className="mt-8 flex flex-wrap gap-3">
-        <CtaLink to="/pricing">Choose a plan</CtaLink>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void saveToProjects()}
+          className="rounded-full bg-primary px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-glow hover:bg-primary-glow disabled:opacity-60"
+        >
+          {saving ? "Saving…" : "Save to My Projects"}
+        </button>
+        <CtaLink to="/pricing" variant="ghost">Choose a plan</CtaLink>
         <button onClick={onReset} className="rounded-full border border-border px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] hover:border-primary hover:text-primary">
           Start another plan
         </button>

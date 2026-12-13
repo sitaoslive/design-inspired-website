@@ -1,6 +1,7 @@
 import { GatewayError, PaymentRequiredError, RateLimitError, streamResponse } from "@lovable.dev/ai-gateway";
 import { IMAGE_TYPES, planJsonSchema, planSchema, type PlanInput, type ProjectPlan } from "./plan-schema";
 import { studios } from "./site-content";
+import { recordFunnelEvent } from "./funnel.server";
 
 export type PlanResult = { plan: ProjectPlan; error: null } | { plan: null; error: string };
 
@@ -38,6 +39,10 @@ export async function createPlan(input: PlanInput): Promise<PlanResult> {
     }
     const parsed = planSchema.safeParse(JSON.parse(text));
     if (!parsed.success) return { plan: null, error: "The plan came back incomplete. Please try again." };
+    void recordFunnelEvent({
+      eventType: "plan_generated",
+      metadata: { studio: parsed.data.bestFit.studio },
+    });
     return { plan: parsed.data, error: null };
   } catch (err) {
     console.error("plan generation failed", err);

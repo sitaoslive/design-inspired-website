@@ -17,7 +17,14 @@ const values = [
 function About() {
   return (
     <>
-      <PageHero eyebrow="About Trinity" title="Born in an agency." accent="Built for everyone." text="Trinity AI comes from Trinity AD, a creative agency that tells stories for brands. We built the platform we wanted for ourselves, then opened it to the world." />
+      <PageHero
+        eyebrow="About Trinity"
+        title="Born in an agency."
+        accent="Built for everyone."
+        text="Trinity AI comes from Trinity AD, a creative agency that tells stories for brands. We built the platform we wanted for ourselves, then opened it to the world."
+        image={{ url: founder.url, alt: "Creative director portrait on set" }}
+        timecode="03:45:11:02"
+      />
       <section className="mx-auto grid max-w-7xl gap-16 px-5 py-24 md:grid-cols-2 md:items-center">
         <img src={founder.url} alt="Creative director portrait" loading="lazy" className="aspect-[4/5] w-full rounded-2xl border border-border object-cover grayscale" />
         <div>

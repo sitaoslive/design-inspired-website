@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Play } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Play } from "lucide-react";
 import header from "@/assets/header.jpg.asset.json";
 import { Reveal } from "@/components/site/Reveal";
 import { studioImages } from "@/components/site/studio-images";
@@ -9,7 +10,8 @@ import car from "@/assets/car.jpg.asset.json";
 import web from "@/assets/web.jpg.asset.json";
 import founder from "@/assets/founder.jpg.asset.json";
 import { CtaLink, SectionHead } from "@/components/site/ui";
-import { industries, plans, steps, studios, faqs } from "@/lib/site-content";
+import { industries, steps, studios, faqs } from "@/lib/site-content";
+import { formatPrice, plansQuery } from "@/lib/plans";
 import { FaqList } from "@/components/site/FaqList";
 import { FinalCta } from "@/components/site/FinalCta";
 
@@ -29,7 +31,16 @@ export const Route = createFileRoute("/")({
 
 const marquee = ["Cinema", "Images", "Websites", "Campaigns", "Social", "Sound", "3D", "Brand DNA"];
 
+const fallbackHomePlans = [
+  { slug: "spark", name: "Spark", monthly_price_cents: 4900, tagline: "Creators and small brands getting started", featured: false },
+  { slug: "director", name: "Director", monthly_price_cents: 9900, tagline: "Growing brands producing every week", featured: true },
+  { slug: "studio", name: "Studio", monthly_price_cents: 19900, tagline: "Marketing teams and multi-brand companies", featured: false },
+];
+
 function Index() {
+  const { data: loadedPlans } = useQuery(plansQuery);
+  const homePlans = loadedPlans && loadedPlans.length > 0 ? loadedPlans : fallbackHomePlans;
+
   return (
     <>
       {/* Hero */}
@@ -196,13 +207,43 @@ function Index() {
       <section className="mx-auto max-w-7xl px-5 py-28">
         <SectionHead eyebrow="Subscription plans" title="Pick your level" accent="of wow." />
         <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {plans.map((p) => (
-            <Link key={p.name} to="/pricing" className={`rounded-sm border p-7 transition hover:-translate-y-1 ${"featured" in p ? "border-primary bg-card shadow-glow" : "border-border bg-card"}`}>
-              <p className="eyebrow">{"featured" in p ? "Most popular" : "Plan"}</p>
-              <h3 className="mt-4 font-display text-4xl">{p.name}</h3>
-              <p className="mt-3 text-sm text-muted-foreground">{p.for}</p>
+          {homePlans.map((p) => (
+            <Link
+              key={p.slug}
+              to="/auth"
+              search={{ plan: p.slug }}
+              className={`group flex flex-col justify-between rounded-sm border p-7 transition hover:-translate-y-1 ${p.featured ? "border-primary bg-card shadow-glow" : "border-border bg-card hover:border-primary"}`}
+            >
+              <div>
+                <p className="eyebrow">{p.featured ? "Most popular" : "Plan"}</p>
+                <h3 className="mt-4 font-display text-4xl">{p.name}</h3>
+                <p className="mt-2 font-display text-2xl text-primary">
+                  {formatPrice(p.monthly_price_cents)}
+                  <span className="ml-1 font-sans text-xs text-muted-foreground">/ mo</span>
+                </p>
+                <p className="mt-3 text-sm text-muted-foreground">{p.tagline}</p>
+              </div>
+              <span className="mt-6 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary">
+                Choose {p.name} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
+              </span>
             </Link>
           ))}
+          <Link
+            to="/contact"
+            className="group flex flex-col justify-between rounded-sm border border-border bg-card p-7 transition hover:-translate-y-1 hover:border-primary"
+          >
+            <div>
+              <p className="eyebrow">Enterprise</p>
+              <h3 className="mt-4 font-display text-4xl">Enterprise</h3>
+              <p className="mt-2 font-display text-2xl text-primary">Custom</p>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Agencies & global organisations with dedicated strategist and SLA.
+              </p>
+            </div>
+            <span className="mt-6 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary">
+              Talk to us <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
+            </span>
+          </Link>
         </div>
       </section>
 

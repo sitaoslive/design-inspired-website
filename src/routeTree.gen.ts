@@ -22,6 +22,17 @@ import { Route as StartRouteImport } from './routes/start'
 import { Route as StudiosRouteImport } from './routes/studios'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedConsoleRouteRouteImport } from './routes/_authenticated/console/route'
+import { Route as PortalTokenRouteImport } from './routes/portal/$token'
+import { Route as AuthenticatedConsoleIndexRouteImport } from './routes/_authenticated/console/index'
+import { Route as AuthenticatedConsoleBrainRouteImport } from './routes/_authenticated/console/brain'
+import { Route as AuthenticatedConsoleDashboardRouteImport } from './routes/_authenticated/console/dashboard'
+import { Route as AuthenticatedConsolePipelineRouteImport } from './routes/_authenticated/console/pipeline'
+import { Route as AuthenticatedConsoleProspectsRouteImport } from './routes/_authenticated/console/prospects'
+import { Route as AuthenticatedConsoleQueueRouteImport } from './routes/_authenticated/console/queue'
+import { Route as ApiV1WebhooksGhlRouteImport } from './routes/api/v1/webhooks/ghl'
+import { Route as ApiV1WebhooksN8nRouteImport } from './routes/api/v1/webhooks/n8n'
+import { Route as ApiV1WebhooksStripeRouteImport } from './routes/api/v1/webhooks/stripe'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -87,6 +98,68 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedConsoleRouteRoute =
+  AuthenticatedConsoleRouteRouteImport.update({
+    id: '/console',
+    path: '/console',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const PortalTokenRoute = PortalTokenRouteImport.update({
+  id: '/portal/$token',
+  path: '/portal/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedConsoleIndexRoute =
+  AuthenticatedConsoleIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedConsoleRouteRoute,
+  } as any)
+const AuthenticatedConsoleBrainRoute =
+  AuthenticatedConsoleBrainRouteImport.update({
+    id: '/brain',
+    path: '/brain',
+    getParentRoute: () => AuthenticatedConsoleRouteRoute,
+  } as any)
+const AuthenticatedConsoleDashboardRoute =
+  AuthenticatedConsoleDashboardRouteImport.update({
+    id: '/dashboard',
+    path: '/dashboard',
+    getParentRoute: () => AuthenticatedConsoleRouteRoute,
+  } as any)
+const AuthenticatedConsolePipelineRoute =
+  AuthenticatedConsolePipelineRouteImport.update({
+    id: '/pipeline',
+    path: '/pipeline',
+    getParentRoute: () => AuthenticatedConsoleRouteRoute,
+  } as any)
+const AuthenticatedConsoleProspectsRoute =
+  AuthenticatedConsoleProspectsRouteImport.update({
+    id: '/prospects',
+    path: '/prospects',
+    getParentRoute: () => AuthenticatedConsoleRouteRoute,
+  } as any)
+const AuthenticatedConsoleQueueRoute =
+  AuthenticatedConsoleQueueRouteImport.update({
+    id: '/queue',
+    path: '/queue',
+    getParentRoute: () => AuthenticatedConsoleRouteRoute,
+  } as any)
+const ApiV1WebhooksGhlRoute = ApiV1WebhooksGhlRouteImport.update({
+  id: '/api/v1/webhooks/ghl',
+  path: '/api/v1/webhooks/ghl',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1WebhooksN8nRoute = ApiV1WebhooksN8nRouteImport.update({
+  id: '/api/v1/webhooks/n8n',
+  path: '/api/v1/webhooks/n8n',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1WebhooksStripeRoute = ApiV1WebhooksStripeRouteImport.update({
+  id: '/api/v1/webhooks/stripe',
+  path: '/api/v1/webhooks/stripe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -100,7 +173,18 @@ export interface FileRoutesByFullPath {
   '/start': typeof StartRoute
   '/studios': typeof StudiosRoute
   '/terms': typeof TermsRoute
+  '/console': typeof AuthenticatedConsoleRouteRouteWithChildren
   '/account': typeof AuthenticatedAccountRoute
+  '/portal/$token': typeof PortalTokenRoute
+  '/console/brain': typeof AuthenticatedConsoleBrainRoute
+  '/console/dashboard': typeof AuthenticatedConsoleDashboardRoute
+  '/console/pipeline': typeof AuthenticatedConsolePipelineRoute
+  '/console/prospects': typeof AuthenticatedConsoleProspectsRoute
+  '/console/queue': typeof AuthenticatedConsoleQueueRoute
+  '/console/': typeof AuthenticatedConsoleIndexRoute
+  '/api/v1/webhooks/ghl': typeof ApiV1WebhooksGhlRoute
+  '/api/v1/webhooks/n8n': typeof ApiV1WebhooksN8nRoute
+  '/api/v1/webhooks/stripe': typeof ApiV1WebhooksStripeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -115,6 +199,16 @@ export interface FileRoutesByTo {
   '/studios': typeof StudiosRoute
   '/terms': typeof TermsRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/portal/$token': typeof PortalTokenRoute
+  '/console/brain': typeof AuthenticatedConsoleBrainRoute
+  '/console/dashboard': typeof AuthenticatedConsoleDashboardRoute
+  '/console/pipeline': typeof AuthenticatedConsolePipelineRoute
+  '/console/prospects': typeof AuthenticatedConsoleProspectsRoute
+  '/console/queue': typeof AuthenticatedConsoleQueueRoute
+  '/console': typeof AuthenticatedConsoleIndexRoute
+  '/api/v1/webhooks/ghl': typeof ApiV1WebhooksGhlRoute
+  '/api/v1/webhooks/n8n': typeof ApiV1WebhooksN8nRoute
+  '/api/v1/webhooks/stripe': typeof ApiV1WebhooksStripeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -130,7 +224,18 @@ export interface FileRoutesById {
   '/start': typeof StartRoute
   '/studios': typeof StudiosRoute
   '/terms': typeof TermsRoute
+  '/_authenticated/console': typeof AuthenticatedConsoleRouteRouteWithChildren
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/portal/$token': typeof PortalTokenRoute
+  '/_authenticated/console/brain': typeof AuthenticatedConsoleBrainRoute
+  '/_authenticated/console/dashboard': typeof AuthenticatedConsoleDashboardRoute
+  '/_authenticated/console/pipeline': typeof AuthenticatedConsolePipelineRoute
+  '/_authenticated/console/prospects': typeof AuthenticatedConsoleProspectsRoute
+  '/_authenticated/console/queue': typeof AuthenticatedConsoleQueueRoute
+  '/_authenticated/console/': typeof AuthenticatedConsoleIndexRoute
+  '/api/v1/webhooks/ghl': typeof ApiV1WebhooksGhlRoute
+  '/api/v1/webhooks/n8n': typeof ApiV1WebhooksN8nRoute
+  '/api/v1/webhooks/stripe': typeof ApiV1WebhooksStripeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -146,7 +251,18 @@ export interface FileRouteTypes {
     | '/start'
     | '/studios'
     | '/terms'
+    | '/console'
     | '/account'
+    | '/portal/$token'
+    | '/console/brain'
+    | '/console/dashboard'
+    | '/console/pipeline'
+    | '/console/prospects'
+    | '/console/queue'
+    | '/console/'
+    | '/api/v1/webhooks/ghl'
+    | '/api/v1/webhooks/n8n'
+    | '/api/v1/webhooks/stripe'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -161,6 +277,16 @@ export interface FileRouteTypes {
     | '/studios'
     | '/terms'
     | '/account'
+    | '/portal/$token'
+    | '/console/brain'
+    | '/console/dashboard'
+    | '/console/pipeline'
+    | '/console/prospects'
+    | '/console/queue'
+    | '/console'
+    | '/api/v1/webhooks/ghl'
+    | '/api/v1/webhooks/n8n'
+    | '/api/v1/webhooks/stripe'
   id:
     | '__root__'
     | '/'
@@ -175,7 +301,18 @@ export interface FileRouteTypes {
     | '/start'
     | '/studios'
     | '/terms'
+    | '/_authenticated/console'
     | '/_authenticated/account'
+    | '/portal/$token'
+    | '/_authenticated/console/brain'
+    | '/_authenticated/console/dashboard'
+    | '/_authenticated/console/pipeline'
+    | '/_authenticated/console/prospects'
+    | '/_authenticated/console/queue'
+    | '/_authenticated/console/'
+    | '/api/v1/webhooks/ghl'
+    | '/api/v1/webhooks/n8n'
+    | '/api/v1/webhooks/stripe'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -191,6 +328,10 @@ export interface RootRouteChildren {
   StartRoute: typeof StartRoute
   StudiosRoute: typeof StudiosRoute
   TermsRoute: typeof TermsRoute
+  PortalTokenRoute: typeof PortalTokenRoute
+  ApiV1WebhooksGhlRoute: typeof ApiV1WebhooksGhlRoute
+  ApiV1WebhooksN8nRoute: typeof ApiV1WebhooksN8nRoute
+  ApiV1WebhooksStripeRoute: typeof ApiV1WebhooksStripeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -286,14 +427,117 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/console': {
+      id: '/_authenticated/console'
+      path: '/console'
+      fullPath: '/console'
+      preLoaderRoute: typeof AuthenticatedConsoleRouteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/portal/$token': {
+      id: '/portal/$token'
+      path: '/portal/$token'
+      fullPath: '/portal/$token'
+      preLoaderRoute: typeof PortalTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/console/': {
+      id: '/_authenticated/console/'
+      path: '/'
+      fullPath: '/console/'
+      preLoaderRoute: typeof AuthenticatedConsoleIndexRouteImport
+      parentRoute: typeof AuthenticatedConsoleRouteRoute
+    }
+    '/_authenticated/console/brain': {
+      id: '/_authenticated/console/brain'
+      path: '/brain'
+      fullPath: '/console/brain'
+      preLoaderRoute: typeof AuthenticatedConsoleBrainRouteImport
+      parentRoute: typeof AuthenticatedConsoleRouteRoute
+    }
+    '/_authenticated/console/dashboard': {
+      id: '/_authenticated/console/dashboard'
+      path: '/dashboard'
+      fullPath: '/console/dashboard'
+      preLoaderRoute: typeof AuthenticatedConsoleDashboardRouteImport
+      parentRoute: typeof AuthenticatedConsoleRouteRoute
+    }
+    '/_authenticated/console/pipeline': {
+      id: '/_authenticated/console/pipeline'
+      path: '/pipeline'
+      fullPath: '/console/pipeline'
+      preLoaderRoute: typeof AuthenticatedConsolePipelineRouteImport
+      parentRoute: typeof AuthenticatedConsoleRouteRoute
+    }
+    '/_authenticated/console/prospects': {
+      id: '/_authenticated/console/prospects'
+      path: '/prospects'
+      fullPath: '/console/prospects'
+      preLoaderRoute: typeof AuthenticatedConsoleProspectsRouteImport
+      parentRoute: typeof AuthenticatedConsoleRouteRoute
+    }
+    '/_authenticated/console/queue': {
+      id: '/_authenticated/console/queue'
+      path: '/queue'
+      fullPath: '/console/queue'
+      preLoaderRoute: typeof AuthenticatedConsoleQueueRouteImport
+      parentRoute: typeof AuthenticatedConsoleRouteRoute
+    }
+    '/api/v1/webhooks/ghl': {
+      id: '/api/v1/webhooks/ghl'
+      path: '/api/v1/webhooks/ghl'
+      fullPath: '/api/v1/webhooks/ghl'
+      preLoaderRoute: typeof ApiV1WebhooksGhlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/webhooks/n8n': {
+      id: '/api/v1/webhooks/n8n'
+      path: '/api/v1/webhooks/n8n'
+      fullPath: '/api/v1/webhooks/n8n'
+      preLoaderRoute: typeof ApiV1WebhooksN8nRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/webhooks/stripe': {
+      id: '/api/v1/webhooks/stripe'
+      path: '/api/v1/webhooks/stripe'
+      fullPath: '/api/v1/webhooks/stripe'
+      preLoaderRoute: typeof ApiV1WebhooksStripeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface AuthenticatedConsoleRouteRouteChildren {
+  AuthenticatedConsoleBrainRoute: typeof AuthenticatedConsoleBrainRoute
+  AuthenticatedConsoleDashboardRoute: typeof AuthenticatedConsoleDashboardRoute
+  AuthenticatedConsolePipelineRoute: typeof AuthenticatedConsolePipelineRoute
+  AuthenticatedConsoleProspectsRoute: typeof AuthenticatedConsoleProspectsRoute
+  AuthenticatedConsoleQueueRoute: typeof AuthenticatedConsoleQueueRoute
+  AuthenticatedConsoleIndexRoute: typeof AuthenticatedConsoleIndexRoute
+}
+
+const AuthenticatedConsoleRouteRouteChildren: AuthenticatedConsoleRouteRouteChildren =
+  {
+    AuthenticatedConsoleBrainRoute: AuthenticatedConsoleBrainRoute,
+    AuthenticatedConsoleDashboardRoute: AuthenticatedConsoleDashboardRoute,
+    AuthenticatedConsolePipelineRoute: AuthenticatedConsolePipelineRoute,
+    AuthenticatedConsoleProspectsRoute: AuthenticatedConsoleProspectsRoute,
+    AuthenticatedConsoleQueueRoute: AuthenticatedConsoleQueueRoute,
+    AuthenticatedConsoleIndexRoute: AuthenticatedConsoleIndexRoute,
+  }
+
+const AuthenticatedConsoleRouteRouteWithChildren =
+  AuthenticatedConsoleRouteRoute._addFileChildren(
+    AuthenticatedConsoleRouteRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedConsoleRouteRoute: typeof AuthenticatedConsoleRouteRouteWithChildren
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedConsoleRouteRoute: AuthenticatedConsoleRouteRouteWithChildren,
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
 }
 
@@ -313,6 +557,10 @@ const rootRouteChildren: RootRouteChildren = {
   StartRoute: StartRoute,
   StudiosRoute: StudiosRoute,
   TermsRoute: TermsRoute,
+  PortalTokenRoute: PortalTokenRoute,
+  ApiV1WebhooksGhlRoute: ApiV1WebhooksGhlRoute,
+  ApiV1WebhooksN8nRoute: ApiV1WebhooksN8nRoute,
+  ApiV1WebhooksStripeRoute: ApiV1WebhooksStripeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

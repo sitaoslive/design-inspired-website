@@ -1,0 +1,138 @@
+import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, BarChart3, Brain, Kanban, ListChecks, Users } from "lucide-react";
+import { getConsoleAuthHeaders } from "@/lib/console-client";
+import { fetchConsoleHeaderFn } from "@/lib/console.functions";
+
+export const Route = createFileRoute("/_authenticated/console")({
+  component: ConsoleShell,
+  head: () => ({
+    meta: [
+      { title: "Trinity Studio Console — Owner Command Centre" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+});
+
+const consoleTabs = [
+  { to: "/console/queue", label: "Queue", icon: ListChecks },
+  { to: "/console/prospects", label: "Prospects", icon: Users },
+  { to: "/console/pipeline", label: "Pipeline", icon: Kanban },
+  { to: "/console/dashboard", label: "Dashboard", icon: BarChart3 },
+  { to: "/console/brain", label: "CEO & Brain", icon: Brain },
+] as const;
+
+function ConsoleShell() {
+  const headerQuery = useQuery({
+    queryKey: ["console-header"],
+    queryFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return fetchConsoleHeaderFn({ headers });
+    },
+    refetchInterval: 30_000,
+  });
+
+  const summary = headerQuery.data;
+
+  return (
+    <div className="min-h-screen bg-background pb-24 pt-24">
+      <div className="mx-auto max-w-7xl px-5">
+        <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="eyebrow">— Owner Command Centre</p>
+            <h1 className="mt-1 font-display text-3xl tracking-tight">
+              {summary?.workspaceName ?? "Trinity AI Studio"}{" "}
+              <span className="text-primary">Console</span>
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 font-mono text-xs uppercase tracking-wider">
+            <span className="rounded-full border border-border bg-background px-4 py-2">
+              Demos today:{" "}
+              <strong className="text-primary">
+                {summary?.demosApprovedToday ?? 0}/{summary?.dailyDemoQuota ?? 5}
+              </strong>
+            </span>
+            <span className="rounded-full border border-border bg-background px-4 py-2">
+              Sends:{" "}
+              <strong>
+                {summary?.sendsToday ?? 0}/{summary?.dailySendCap ?? 20}
+              </strong>
+            </span>
+            <span
+              className={`rounded-full border px-4 py-2 ${
+                (summary?.repliesWaiting ?? 0) > 0
+                  ? "border-destructive bg-destructive/15 text-destructive"
+                  : "border-border bg-background text-muted-foreground"
+              }`}
+            >
+              Replies waiting: <strong>{summary?.repliesWaiting ?? 0}</strong>
+            </span>
+          </div>
+        </div>
+
+        {(summary?.repliesWaiting ?? 0) > 0 && (
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            <div className="flex items-center gap-2 font-medium">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span>
+                {summary?.repliesWaiting} prospect{" "}
+                {summary?.repliesWaiting === 1 ? "reply is" : "replies are"} waiting. Target
+                response time: under 1 hour.
+              </span>
+            </div>
+            <Link
+              to="/console/pipeline"
+              className="rounded-full bg-destructive px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-destructive-foreground"
+            >
+              Open Pipeline
+            </Link>
+          </div>
+        )}
+
+        {summary?.setupRequired && (
+          <div className="mt-4 rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm">
+            <p className="font-semibold text-primary">Database Setup Required</p>
+            <p className="mt-1 text-muted-foreground">
+              Apply <code>docs/sql/0001_core.sql</code> and <code>docs/sql/0002_guardrails.sql</code>{" "}
+              in Supabase / Lovable, then seed your workspace in <code>workspaces</code> and{" "}
+              <code>workspace_members</code>.
+            </p>
+          </div>
+        )}
+
+        {headerQuery.isError && (
+          <div className="mt-4 rounded-xl border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {headerQuery.error.message}
+          </div>
+        )}
+
+        <nav
+          className="mt-6 flex flex-wrap gap-2 border-b border-border pb-4"
+          aria-label="Console navigation"
+        >
+          {consoleTabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-bold uppercase tracking-widest text-muted-foreground transition hover:border-primary hover:text-foreground"
+                activeProps={{
+                  className:
+                    "inline-flex items-center gap-2 rounded-full border border-primary bg-primary px-4 py-2 text-xs font-bold uppercase tracking-widest text-primary-foreground shadow-glow",
+                }}
+              >
+                <Icon className="size-3.5" />
+                {tab.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="mt-6">
+          <Outlet />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,400 @@
+import {
+  appendConsoleEvent,
+  isMissingTableError,
+  requireWorkspaceMember,
+} from "@/services/supabase-console.server";
+import { createStripeCheckoutSession, listRecentStripePayments } from "@/services/stripe.server";
+import {
+  calculateNetDealCents,
+  WOW_REEL_UPGRADE_CREDIT_CENTS,
+} from "@/domain/pricing";
+import { moveDeal, moveProspect, type LostReason, type ProspectStatus } from "@/domain/transitions";
+import type { DailyMetricRow, DealRow, OfferRow, ProjectRow } from "@/lib/console-types";
+
+export async function getPipelineData(): Promise<{
+  offers: OfferRow[];
+  repliedProspects: Array<{ id: string; company_name: string; domain: string; updated_at: string }>;
+  deals: Array<DealRow & { company_name: string }>;
+  projects: Array<ProjectRow & { client_name: string }>;
+}> {
+  const ctx = await requireWorkspaceMember();
+  const [{ data: offers, error }, { data: replied }, { data: deals }, { data: projects }] =
+    await Promise.all([
+      ctx.db.from("offers").select("*").eq("active", true).order("price_usd_cents"),
+      ctx.db
+        .from("prospects")
+        .select("id, company_name, domain, updated_at")
+        .eq("workspace_id", ctx.workspaceId)
+        .eq("status", "replied")
+        .order("updated_at", { ascending: true }),
+      ctx.db
+        .from("deals")
+        .select("*, prospects(company_name)")
+        .eq("workspace_id", ctx.workspaceId)
+        .in("stage", ["proposal_sent", "checkout_sent", "won"])
+        .order("updated_at", { ascending: false }),
+      ctx.db
+        .from("projects")
+        .select("*, clients(name)")
+        .eq("workspace_id", ctx.workspaceId)
+        .in("status", ["onboarding", "in_production", "in_review", "revision", "delivered"])
+        .order("updated_at", { ascending: false }),
+    ]);
+
+  if (error) {
+    if (isMissingTableError(error)) {
+      return { offers: [], repliedProspects: [], deals: [], projects: [] };
+    }
+    throw new Error(error.message);
+  }
+
+  return {
+    offers: (offers ?? []).filter((o): o is OfferRow => Boolean(o && typeof o.code === "string")),
+    repliedProspects: (replied ?? []).map((r) => ({
+      id: String(r.id),
+      company_name: String(r.company_name),
+      domain: String(r.domain),
+      updated_at: String(r.updated_at),
+    })),
+    deals: (deals ?? []).map((d) => {
+      const p =
+        typeof d.prospects === "object" && d.prospects !== null && "company_name" in d.prospects
+          ? String(d.prospects.company_name)
+          : "Unknown";
+      return {
+        id: String(d.id),
+        workspace_id: String(d.workspace_id),
+        prospect_id: String(d.prospect_id),
+        offer_code: String(d.offer_code),
+        amount_usd_cents: Number(d.amount_usd_cents),
+        credit_usd_cents: Number(d.credit_usd_cents),
+        stage: d.stage,
+        stripe_checkout_session_id: d.stripe_checkout_session_id
+          ? String(d.stripe_checkout_session_id)
+          : null,
+        checkout_url: d.checkout_url ? String(d.checkout_url) : null,
+        lost_reason: d.lost_reason ? String(d.lost_reason) : null,
+        won_at: d.won_at ? String(d.won_at) : null,
+        created_at: String(d.created_at),
+        updated_at: String(d.updated_at),
+        company_name: p,
+      };
+    }),
+    projects: (projects ?? []).map((pr) => {
+      const c =
+        typeof pr.clients === "object" && pr.clients !== null && "name" in pr.clients
+          ? String(pr.clients.name)
+          : "Client";
+      return {
+        id: String(pr.id),
+        workspace_id: String(pr.workspace_id),
+        client_id: String(pr.client_id),
+        deal_id: pr.deal_id ? String(pr.deal_id) : null,
+        subscription_id: pr.subscription_id ? String(pr.subscription_id) : null,
+        offer_code: String(pr.offer_code),
+        status: pr.status,
+        due_on: pr.due_on ? String(pr.due_on) : null,
+        revision_rounds_included: Number(pr.revision_rounds_included),
+        revision_rounds_used: Number(pr.revision_rounds_used),
+        portal_token_hash: pr.portal_token_hash ? String(pr.portal_token_hash) : null,
+        portal_token_expires_at: pr.portal_token_expires_at
+          ? String(pr.portal_token_expires_at)
+          : null,
+        created_at: String(pr.created_at),
+        updated_at: String(pr.updated_at),
+        client_name: c,
+      };
+    }),
+  };
+}
+
+export async function createProposalAndCheckout(input: {
+  prospectId: string;
+  offerCode: string;
+  applyWowCredit: boolean;
+  origin: string;
+}): Promise<{ dealId: string; checkoutUrl: string | null }> {
+  const ctx = await requireWorkspaceMember();
+
+  const [{ data: offer }, { data: prospect }, { data: channel }] = await Promise.all([
+    ctx.db.from("offers").select("*").eq("code", input.offerCode).single(),
+    ctx.db
+      .from("prospects")
+      .select("id, status, company_name")
+      .eq("id", input.prospectId)
+      .eq("workspace_id", ctx.workspaceId)
+      .single(),
+    ctx.db
+      .from("contact_channels")
+      .select("value")
+      .eq("prospect_id", input.prospectId)
+      .eq("kind", "email")
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (!offer || !prospect) throw new Error("Offer or prospect not found");
+
+  const priceCents = Number(offer.price_usd_cents);
+  const creditCents =
+    input.applyWowCredit && input.offerCode === "campaign_pack"
+      ? WOW_REEL_UPGRADE_CREDIT_CENTS
+      : 0;
+  calculateNetDealCents(priceCents, creditCents);
+
+  const { data: deal, error: dealErr } = await ctx.db
+    .from("deals")
+    .insert({
+      workspace_id: ctx.workspaceId,
+      prospect_id: input.prospectId,
+      offer_code: input.offerCode,
+      amount_usd_cents: priceCents,
+      credit_usd_cents: creditCents,
+      stage: "proposal_sent",
+    })
+    .select("id")
+    .single();
+
+  if (dealErr || !deal) throw new Error(dealErr?.message ?? "Failed to create deal");
+  const dealId = String(deal.id);
+
+  let checkoutUrl: string | null = null;
+  if (typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0) {
+    const session = await createStripeCheckoutSession({
+      stripePriceId: offer.stripe_price_id,
+      workspaceId: ctx.workspaceId,
+      dealId,
+      offerCode: input.offerCode,
+      customerEmail: typeof channel?.value === "string" ? channel.value : undefined,
+      successUrl: `${input.origin}/console/pipeline?paid=1`,
+      cancelUrl: `${input.origin}/console/pipeline?canceled=1`,
+      creditUsdCents: creditCents,
+      billing: offer.billing === "monthly" ? "monthly" : "one_time",
+    });
+
+    checkoutUrl = session.url;
+    await ctx.db
+      .from("deals")
+      .update({
+        stage: moveDeal("proposal_sent", "checkout_sent"),
+        stripe_checkout_session_id: session.sessionId,
+        checkout_url: session.url,
+      })
+      .eq("id", dealId);
+  }
+
+  const currentStatus: ProspectStatus = prospect.status;
+  const nextStatus = moveProspect(currentStatus, "proposal_sent", { now: new Date() });
+  await ctx.db.from("prospects").update({ status: nextStatus }).eq("id", input.prospectId);
+
+  await appendConsoleEvent(ctx.db, {
+    workspaceId: ctx.workspaceId,
+    actor: `user:${ctx.userId}`,
+    entity: "deal",
+    entityId: dealId,
+    type: "deal.proposal_sent",
+    payload: { offer_code: input.offerCode, has_checkout: Boolean(checkoutUrl) },
+  });
+
+  return { dealId, checkoutUrl };
+}
+
+export async function markProspectLost(
+  prospectId: string,
+  reason: LostReason,
+): Promise<{ ok: boolean }> {
+  const ctx = await requireWorkspaceMember();
+  const { data: prospect } = await ctx.db
+    .from("prospects")
+    .select("status")
+    .eq("id", prospectId)
+    .eq("workspace_id", ctx.workspaceId)
+    .single();
+
+  if (!prospect) throw new Error("Prospect not found");
+  const next = moveProspect(prospect.status, "lost", { lostReason: reason, now: new Date() });
+  await ctx.db
+    .from("prospects")
+    .update({ status: next, lost_reason: reason })
+    .eq("id", prospectId);
+
+  return { ok: true };
+}
+
+export async function getDashboardData(): Promise<{
+  revenueThisMonthCents: number;
+  mrrCents: number;
+  demosSentTotal: number;
+  repliesTotal: number;
+  dealsWonTotal: number;
+  dailyMetrics: DailyMetricRow[];
+  revenueByOffer: Array<{ offer_code: string; revenue_cents: number; count: number }>;
+}> {
+  const ctx = await requireWorkspaceMember();
+  const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
+
+  const [{ data: metrics, error }, { data: monthPayments }, { data: subs }] = await Promise.all([
+    ctx.db
+      .from("v_daily_metrics")
+      .select("*")
+      .eq("workspace_id", ctx.workspaceId)
+      .order("day", { ascending: true }),
+    ctx.db
+      .from("payments")
+      .select("offer_code, amount_usd_cents, refunded_usd_cents")
+      .eq("workspace_id", ctx.workspaceId)
+      .gte("paid_at", monthStart),
+    ctx.db
+      .from("subscriptions")
+      .select("offer_code, offers(price_usd_cents)")
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("status", "active"),
+  ]);
+
+  if (error) {
+    if (isMissingTableError(error)) {
+      return {
+        revenueThisMonthCents: 0,
+        mrrCents: 0,
+        demosSentTotal: 0,
+        repliesTotal: 0,
+        dealsWonTotal: 0,
+        dailyMetrics: [],
+        revenueByOffer: [],
+      };
+    }
+    throw new Error(error.message);
+  }
+
+  let revenueThisMonthCents = 0;
+  const offerAgg = new Map<string, { revenue_cents: number; count: number }>();
+
+  for (const p of monthPayments ?? []) {
+    const net = Number(p.amount_usd_cents ?? 0) - Number(p.refunded_usd_cents ?? 0);
+    revenueThisMonthCents += net;
+    const code = String(p.offer_code);
+    const prev = offerAgg.get(code) ?? { revenue_cents: 0, count: 0 };
+    offerAgg.set(code, { revenue_cents: prev.revenue_cents + net, count: prev.count + 1 });
+  }
+
+  let mrrCents = 0;
+  for (const s of subs ?? []) {
+    const o =
+      typeof s.offers === "object" && s.offers !== null && "price_usd_cents" in s.offers
+        ? Number(s.offers.price_usd_cents)
+        : 0;
+    mrrCents += o;
+  }
+
+  const dailyMetrics: DailyMetricRow[] = (metrics ?? []).map((m) => ({
+    workspace_id: String(m.workspace_id),
+    day: String(m.day),
+    demos_approved: Number(m.demos_approved ?? 0),
+    messages_sent: Number(m.messages_sent ?? 0),
+    replies: Number(m.replies ?? 0),
+    deals_won: Number(m.deals_won ?? 0),
+    revenue_usd_cents: Number(m.revenue_usd_cents ?? 0),
+  }));
+
+  let demosSentTotal = 0;
+  let repliesTotal = 0;
+  let dealsWonTotal = 0;
+  for (const d of dailyMetrics) {
+    demosSentTotal += d.messages_sent;
+    repliesTotal += d.replies;
+    dealsWonTotal += d.deals_won;
+  }
+
+  return {
+    revenueThisMonthCents,
+    mrrCents,
+    demosSentTotal,
+    repliesTotal,
+    dealsWonTotal,
+    dailyMetrics,
+    revenueByOffer: Array.from(offerAgg.entries()).map(([offer_code, stats]) => ({
+      offer_code,
+      ...stats,
+    })),
+  };
+}
+
+export async function runPaymentsReconciliation(): Promise<{ checked: number; inserted: number }> {
+  const ctx = await requireWorkspaceMember();
+  const since = Math.floor(Date.now() / 1000) - 48 * 3600;
+  const recent = await listRecentStripePayments(since);
+  let inserted = 0;
+
+  for (const pi of recent) {
+    const { data: existing } = await ctx.db
+      .from("payments")
+      .select("id")
+      .eq("stripe_payment_intent_id", pi.id)
+      .maybeSingle();
+    if (existing) continue;
+
+    if (pi.metadata["workspace_id"] === ctx.workspaceId && pi.metadata["offer_code"] && pi.customerEmail) {
+      const { data: client } = await ctx.db
+        .from("clients")
+        .upsert(
+          {
+            workspace_id: ctx.workspaceId,
+            name: pi.customerEmail,
+            email: pi.customerEmail.toLowerCase(),
+          },
+          { onConflict: "workspace_id,email" },
+        )
+        .select("id")
+        .single();
+
+      if (client) {
+        await ctx.db.from("payments").insert({
+          workspace_id: ctx.workspaceId,
+          client_id: String(client.id),
+          deal_id: pi.metadata["deal_id"] || null,
+          offer_code: pi.metadata["offer_code"],
+          stripe_payment_intent_id: pi.id,
+          amount_usd_cents: pi.amount,
+          paid_at: new Date(pi.created * 1000).toISOString(),
+        });
+        inserted += 1;
+      }
+    }
+  }
+
+  return { checked: recent.length, inserted };
+}
+
+export async function toggleProjectTimeLog(
+  projectId: string,
+  action: "start" | "stop",
+): Promise<{ ok: boolean }> {
+  const ctx = await requireWorkspaceMember();
+  if (action === "start") {
+    const { error } = await ctx.db.from("project_time_logs").insert({
+      workspace_id: ctx.workspaceId,
+      project_id: projectId,
+      user_id: ctx.userId,
+    });
+    if (error) throw new Error(error.message);
+  } else {
+    const { data: openLog } = await ctx.db
+      .from("project_time_logs")
+      .select("id")
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("project_id", projectId)
+      .eq("user_id", ctx.userId)
+      .is("ended_at", null)
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (openLog) {
+      await ctx.db
+        .from("project_time_logs")
+        .update({ ended_at: new Date().toISOString() })
+        .eq("id", String(openLog.id));
+    }
+  }
+  return { ok: true };
+}

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import director from "@/assets/director.jpg.asset.json";
 import { PageHero } from "@/components/site/ui";
 import { FinalCta } from "@/components/site/FinalCta";
 import { studios } from "@/lib/site-content";
@@ -11,7 +12,14 @@ export const Route = createFileRoute("/studios")({
 function Studios() {
   return (
     <>
-      <PageHero eyebrow="AI Studios" title="Every discipline." accent="One studio floor." text="Each studio is a specialist. Together they work like a full agency, briefed by the AI Creative Director and guided by your Trinity DNA." />
+      <PageHero
+        eyebrow="AI Studios"
+        title="Every discipline."
+        accent="One studio floor."
+        text="Each studio is a specialist. Together they work like a full agency, briefed by the AI Creative Director and guided by your Trinity DNA."
+        image={{ url: director.url, alt: "AI Creative Director studio floor" }}
+        timecode="01:12:04:08"
+      />
       <section className="mx-auto max-w-7xl px-5 py-20">
         <div className="divide-y divide-border border-y border-border">
           {studios.map((s, i) => (

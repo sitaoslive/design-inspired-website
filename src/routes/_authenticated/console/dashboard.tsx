@@ -1,0 +1,163 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle } from "lucide-react";
+import { getConsoleAuthHeaders } from "@/lib/console-client";
+import { getDashboardFn } from "@/lib/console.functions";
+import { getSaasFunnelSummaryFn } from "@/lib/customer-projects.functions";
+import { formatUsdFromCents, MONTHLY_REVENUE_TARGET_CENTS } from "@/domain/pricing";
+
+export const Route = createFileRoute("/_authenticated/console/dashboard")({
+  component: ConsoleDashboardPage,
+});
+
+function ConsoleDashboardPage() {
+  const query = useQuery({
+    queryKey: ["console-dashboard"],
+    queryFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return getDashboardFn({ headers });
+    },
+  });
+
+  const funnelQuery = useQuery({
+    queryKey: ["console-saas-funnel"],
+    queryFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return getSaasFunnelSummaryFn({ headers });
+    },
+  });
+
+  const funnel = funnelQuery.data;
+
+  const data = query.data;
+  const demosSent = data?.demosSentTotal ?? 0;
+  const replies = data?.repliesTotal ?? 0;
+  const won = data?.dealsWonTotal ?? 0;
+
+  const replyRate = demosSent > 0 ? (replies / demosSent) * 100 : 0;
+  const replyToPaidRate = replies > 0 ? (won / replies) * 100 : 0;
+  const showLowReplyCallout = demosSent >= 50 && replyRate < 5;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 md:grid-cols-5">
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <p className="eyebrow">— Revenue (Month)</p>
+          <p className="mt-2 font-display text-3xl text-primary">
+            {formatUsdFromCents(data?.revenueThisMonthCents ?? 0)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Target: {formatUsdFromCents(MONTHLY_REVENUE_TARGET_CENTS)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <p className="eyebrow">— Active MRR</p>
+          <p className="mt-2 font-display text-3xl">{formatUsdFromCents(data?.mrrCents ?? 0)}</p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <p className="eyebrow">— Demos Sent (90d)</p>
+          <p className="mt-2 font-display text-3xl">{demosSent}</p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <p className="eyebrow">— Reply Rate</p>
+          <p className="mt-2 font-display text-3xl">{replyRate.toFixed(1)}%</p>
+        </div>
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <p className="eyebrow">— Reply-to-Paid</p>
+          <p className="mt-2 font-display text-3xl">{replyToPaidRate.toFixed(1)}%</p>
+        </div>
+      </div>
+
+      {showLowReplyCallout && (
+        <div className="flex items-center gap-3 rounded-xl border border-primary bg-primary/10 px-4 py-3 text-sm">
+          <AlertCircle className="size-4 text-primary" />
+          <span>Reply rate under 5% after 50 demos → change the demo format.</span>
+        </div>
+      )}
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <p className="eyebrow">— Revenue by Offer (This Month)</p>
+          <div className="mt-4 space-y-2">
+            {(data?.revenueByOffer ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No payments recorded this month yet.</p>
+            ) : (
+              data?.revenueByOffer.map((row) => (
+                <div
+                  key={row.offer_code}
+                  className="flex items-center justify-between rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+                >
+                  <span>
+                    {row.offer_code} ({row.count})
+                  </span>
+                  <strong className="text-primary">{formatUsdFromCents(row.revenue_cents)}</strong>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-5">
+          <p className="eyebrow">— Recent Daily Activity</p>
+          <div className="mt-4 max-h-64 space-y-2 overflow-y-auto">
+            {(data?.dailyMetrics ?? []).slice(-14).toReversed().map((d) => (
+              <div
+                key={d.day}
+                className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2 text-xs"
+              >
+                <span className="font-mono">{d.day}</span>
+                <span>
+                  Demos: {d.demos_approved} · Sent: {d.messages_sent} · Replies: {d.replies} · Won:{" "}
+                  {d.deals_won}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Customer SaaS Funnel & Plan Analytics */}
+      <div className="rounded-2xl border border-border bg-card p-5 space-y-5">
+        <div>
+          <p className="eyebrow">— Customer SaaS Funnel & Plan Analytics</p>
+          <h3 className="mt-1 font-display text-2xl">Planner, Sign-Ups & Plan Switches</h3>
+        </div>
+        <div className="grid gap-4 md:grid-cols-4">
+          <div className="rounded-xl border border-border bg-background p-4">
+            <p className="eyebrow">Planner Visitors</p>
+            <p className="mt-2 font-display text-3xl text-primary">
+              {funnel?.plannerVisits ?? 0}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border bg-background p-4">
+            <p className="eyebrow">Plans Generated</p>
+            <p className="mt-2 font-display text-3xl">{funnel?.plansGenerated ?? 0}</p>
+          </div>
+          <div className="rounded-xl border border-border bg-background p-4">
+            <p className="eyebrow">Plan Switches</p>
+            <p className="mt-2 font-display text-3xl">{funnel?.planSwitches ?? 0}</p>
+          </div>
+          <div className="rounded-xl border border-border bg-background p-4">
+            <p className="eyebrow">Active Plan Users</p>
+            <p className="mt-2 font-display text-3xl">
+              {(funnel?.activeSelectionsByPlan["spark"] ?? 0) +
+                (funnel?.activeSelectionsByPlan["director"] ?? 0) +
+                (funnel?.activeSelectionsByPlan["studio"] ?? 0)}
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {(["spark", "director", "studio"] as const).map((slug) => (
+            <div key={slug} className="rounded-xl border border-border bg-background p-4">
+              <p className="eyebrow">{slug} plan</p>
+              <p className="mt-2 text-sm">
+                Sign-ups: <strong className="text-primary">{funnel?.signupsByPlan[slug] ?? 0}</strong>{" "}
+                · Current active: <strong>{funnel?.activeSelectionsByPlan[slug] ?? 0}</strong>
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

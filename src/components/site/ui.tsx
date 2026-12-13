@@ -27,10 +27,44 @@ export function SectionHead({ eyebrow, title, accent, text }: { eyebrow: string;
   );
 }
 
-export function PageHero({ eyebrow, title, accent, text }: { eyebrow: string; title: string; accent?: string | undefined; text: string }) {
+export function PageHero({
+  eyebrow,
+  title,
+  accent,
+  text,
+  image,
+  timecode,
+}: {
+  eyebrow: string;
+  title: string;
+  accent?: string | undefined;
+  text: string;
+  image?: { url: string; alt: string } | undefined;
+  timecode?: string | undefined;
+}) {
   return (
-    <section className="relative overflow-hidden border-b border-border pt-36 pb-20">
+    <section className="relative overflow-hidden border-b border-border pt-40 pb-24">
+      {image && (
+        <div className="absolute inset-0 overflow-hidden">
+          <img
+            src={image.url}
+            alt={image.alt}
+            className="size-full object-cover opacity-35 animate-kenburns"
+            fetchPriority="high"
+          />
+          <div className="absolute inset-0 bg-linear-to-t from-background via-background/70 to-background/40" />
+        </div>
+      )}
+      <div className="absolute inset-0 vignette" />
+      <div className="absolute inset-0 light-sweep" />
+      <div className="absolute inset-0 film-grain" />
+      <div className="absolute inset-x-0 top-0 h-6 bg-background/90" aria-hidden />
       <div className="pointer-events-none absolute -top-40 right-0 size-[500px] rounded-full bg-primary/15 blur-3xl" />
+      {timecode && (
+        <div className="absolute right-5 top-24 hidden items-center gap-2 font-mono text-xs uppercase tracking-widest text-muted-foreground md:flex">
+          <span className="size-2 rounded-full bg-primary animate-blink" /> REC · {timecode}
+        </div>
+      )}
       <div className="relative mx-auto max-w-7xl px-5">
         <SectionHead eyebrow={eyebrow} title={title} accent={accent} text={text} />
       </div>

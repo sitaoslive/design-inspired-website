@@ -1,0 +1,174 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import {
+  brainEntryInputSchema,
+  goalCreateInputSchema,
+  lostReasonSchema,
+  manualProspectInputSchema,
+  messageEditSchema,
+  proposalCreateSchema,
+  revisionRequestInputSchema,
+} from "./console-schemas";
+import {
+  createManualProspect,
+  disqualifyProspect,
+  getConsoleHeaderSummary,
+  getProspectDetail,
+  listProspects,
+  queueProspectDemoNow,
+  suppressDomainManual,
+} from "./console-prospects.server";
+import {
+  approveAndSendQueueMessage,
+  editDraftMessage,
+  listQueueItems,
+  regenerateQueueDemo,
+  retryFailedJob,
+  skipQueueMessage,
+  triggerDailyQuotaPlanner,
+} from "./console-queue.server";
+import {
+  createProposalAndCheckout,
+  getDashboardData,
+  getPipelineData,
+  markProspectLost,
+  runPaymentsReconciliation,
+  toggleProjectTimeLog,
+} from "./console-pipeline.server";
+import {
+  createBrainEntry,
+  createStudioGoal,
+  generateTrinityCeoBriefing,
+  getBrainAndGoalsData,
+} from "./console-brain.server";
+import {
+  approvePortalDeliverable,
+  getPortalProjectByToken,
+  submitPortalRevisionRequest,
+} from "./portal.server";
+
+export const fetchConsoleHeaderFn = createServerFn({ method: "GET" }).handler(async () =>
+  getConsoleHeaderSummary(),
+);
+
+export const listProspectsFn = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z
+      .object({
+        status: z.string().optional(),
+        segment: z.string().optional(),
+        city: z.string().optional(),
+        minScore: z.number().optional(),
+      })
+      .optional()
+      .parse(d),
+  )
+  .handler(async ({ data }) => listProspects(data));
+
+export const getProspectDetailFn = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ prospectId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => getProspectDetail(data.prospectId));
+
+export const createManualProspectFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => manualProspectInputSchema.parse(d))
+  .handler(async ({ data }) => createManualProspect(data));
+
+export const queueProspectDemoNowFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ prospectId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => queueProspectDemoNow(data.prospectId));
+
+export const suppressDomainFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ domain: z.string().min(3).max(255) }).parse(d))
+  .handler(async ({ data }) => suppressDomainManual(data.domain));
+
+export const disqualifyProspectFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ prospectId: z.string().uuid(), reason: z.string().min(1).max(200) }).parse(d),
+  )
+  .handler(async ({ data }) => disqualifyProspect(data.prospectId, data.reason));
+
+export const listQueueFn = createServerFn({ method: "GET" }).handler(async () => listQueueItems());
+
+export const editDraftMessageFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => messageEditSchema.parse(d))
+  .handler(async ({ data }) => editDraftMessage(data));
+
+export const approveQueueMessageFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ messageId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => approveAndSendQueueMessage(data.messageId));
+
+export const skipQueueMessageFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ messageId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => skipQueueMessage(data.messageId));
+
+export const regenerateQueueDemoFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ messageId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => regenerateQueueDemo(data.messageId));
+
+export const runDailyPlannerFn = createServerFn({ method: "POST" }).handler(async () =>
+  triggerDailyQuotaPlanner(),
+);
+
+export const retryFailedJobFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ jobId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => retryFailedJob(data.jobId));
+
+export const getPipelineFn = createServerFn({ method: "GET" }).handler(async () =>
+  getPipelineData(),
+);
+
+export const createProposalCheckoutFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    proposalCreateSchema.extend({ origin: z.string().url() }).parse(d),
+  )
+  .handler(async ({ data }) => createProposalAndCheckout(data));
+
+export const markProspectLostFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ prospectId: z.string().uuid(), reason: lostReasonSchema }).parse(d),
+  )
+  .handler(async ({ data }) => markProspectLost(data.prospectId, data.reason));
+
+export const getDashboardFn = createServerFn({ method: "GET" }).handler(async () =>
+  getDashboardData(),
+);
+
+export const reconcilePaymentsFn = createServerFn({ method: "POST" }).handler(async () =>
+  runPaymentsReconciliation(),
+);
+
+export const toggleProjectTimerFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ projectId: z.string().uuid(), action: z.enum(["start", "stop"]) }).parse(d),
+  )
+  .handler(async ({ data }) => toggleProjectTimeLog(data.projectId, data.action));
+
+export const getBrainAndGoalsFn = createServerFn({ method: "GET" }).handler(async () =>
+  getBrainAndGoalsData(),
+);
+
+export const createBrainEntryFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => brainEntryInputSchema.parse(d))
+  .handler(async ({ data }) => createBrainEntry(data));
+
+export const createStudioGoalFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => goalCreateInputSchema.parse(d))
+  .handler(async ({ data }) => createStudioGoal(data));
+
+export const runCeoBriefingFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ prompt: z.string().min(1).max(2000) }).parse(d))
+  .handler(async ({ data }) => generateTrinityCeoBriefing(data.prompt));
+
+export const getPortalProjectFn = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ token: z.string().min(16).max(256) }).parse(d))
+  .handler(async ({ data }) => getPortalProjectByToken(data.token));
+
+export const approvePortalDeliverableFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ token: z.string().min(16).max(256), deliverableId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }) => approvePortalDeliverable(data.token, data.deliverableId));
+
+export const submitPortalRevisionFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => revisionRequestInputSchema.parse(d))
+  .handler(async ({ data }) => submitPortalRevisionRequest(data));

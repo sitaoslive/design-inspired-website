@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import sound from "@/assets/sound.jpg.asset.json";
 import { CtaLink, PageHero } from "@/components/site/ui";
 
 export const Route = createFileRoute("/contact")({
@@ -15,7 +16,14 @@ const topics = [
 function Contact() {
   return (
     <>
-      <PageHero eyebrow="Contact" title="Let's make something" accent="impossible to ignore." text="Accounts are opening soon. Choose what you'd like to talk about and our team will get you started." />
+      <PageHero
+        eyebrow="Contact"
+        title="Let's make something"
+        accent="impossible to ignore."
+        text="Accounts are opening soon. Choose what you'd like to talk about and our team will get you started."
+        image={{ url: sound.url, alt: "Trinity sound and creative studio" }}
+        timecode="04:20:00:18"
+      />
       <section className="mx-auto grid max-w-7xl gap-4 px-5 py-20 md:grid-cols-3">
         {topics.map(([t, d]) => (
           <article key={t} className="rounded-2xl border border-border bg-card p-8">

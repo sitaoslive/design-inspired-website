@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice, plansQuery, savePlanSelection } from "@/lib/plans";
+import { trackFunnelEventFn } from "@/lib/customer-projects.functions";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ plan: z.string().optional() }),
@@ -30,6 +31,13 @@ function AuthPage() {
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/account`, ...(chosen ? { data: { plan: chosen.slug } } : {}) } });
         if (error) { setMsg(error.message); return; }
+        void trackFunnelEventFn({
+          data: {
+            eventType: "signup",
+            ...(data.user?.id ? { userId: data.user.id } : {}),
+            ...(chosen?.slug ? { planSlug: chosen.slug } : {}),
+          },
+        });
         if (!data.session) { setCheckEmail(true); return; }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });

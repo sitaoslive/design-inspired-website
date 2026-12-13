@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { trackFunnelEventFn } from "./customer-projects.functions";
 
 export function formatPrice(cents: number | null): string {
   if (cents === null) return "Custom";
@@ -31,4 +32,5 @@ export async function savePlanSelection(planSlug: string): Promise<void> {
   if (!u.user) throw new Error("Please sign in first");
   const { error } = await supabase.from("plan_selections").upsert({ user_id: u.user.id, plan_slug: planSlug, updated_at: new Date().toISOString() });
   if (error) throw new Error("Could not save your plan");
+  void trackFunnelEventFn({ data: { eventType: "plan_switch", userId: u.user.id, planSlug } });
 }
