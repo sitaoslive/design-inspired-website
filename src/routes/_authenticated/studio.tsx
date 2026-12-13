@@ -7,6 +7,7 @@ import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
   deleteCustomerAssetFn,
   getCustomerWorkspaceExtrasFn,
+  pollStudioMediaJobFn,
   runCustomerStudioJobFn,
 } from "@/lib/studios.functions";
 import { listCustomerProjectsFn } from "@/lib/customer-projects.functions";
@@ -41,6 +42,9 @@ function InteractiveStudioPage() {
   const [qualityMode, setQualityMode] = useState<"FAST" | "PRO" | "CINEMA">(quality ?? "PRO");
   const [title, setTitle] = useState(prefillTitle ?? "");
   const [prompt, setPrompt] = useState(prefillPrompt ?? "");
+  const [mediaStatus, setMediaStatus] = useState<{ status: string; mediaUrl: string | null } | null>(
+    null,
+  );
 
   const projectsQuery = useQuery({
     queryKey: ["customer-projects"],
@@ -75,8 +79,17 @@ function InteractiveStudioPage() {
     onSuccess: async () => {
       setTitle("");
       setPrompt("");
+      setMediaStatus(null);
       await qc.invalidateQueries({ queryKey: ["customer-workspace-extras"] });
     },
+  });
+
+  const pollMut = useMutation({
+    mutationFn: async (job: { provider: "ltx_studio" | "fal_ai"; jobId: string; modelId: string }) => {
+      const headers = await getConsoleAuthHeaders();
+      return pollStudioMediaJobFn({ data: job, headers });
+    },
+    onSuccess: (res) => setMediaStatus(res),
   });
 
   const deleteMut = useMutation({
@@ -149,11 +162,18 @@ function InteractiveStudioPage() {
             </span>
           </div>
 
-          <div className="rounded-xl border border-border bg-background px-4 py-3 text-xs text-muted-foreground">
-            <strong>Trinity Brand DNA:</strong>{" "}
-            {extras?.brandDna
-              ? `${extras.brandDna.brand_name} · Tone: ${extras.brandDna.tone || "Default"}`
-              : "Not configured yet — set your Brand DNA in Account for consistent outputs."}
+          <div className="rounded-xl border border-border bg-background px-4 py-3 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>Trinity Brand DNA:</strong>{" "}
+              {extras?.brandDna
+                ? `${extras.brandDna.brand_name} · Tone: ${extras.brandDna.tone || "Default"}`
+                : "Not configured yet — set your Brand DNA in Account for consistent outputs."}
+            </span>
+            {extras?.entitlement && (
+              <span className="font-mono text-[10px] uppercase text-primary">
+                Plan: {extras.entitlement.planSlug} · {extras.entitlement.deliveryModel}
+              </span>
+            )}
           </div>
 
           {(projectsQuery.data?.projects ?? []).length > 0 && (
@@ -265,6 +285,42 @@ function InteractiveStudioPage() {
               <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-4 font-sans text-sm">
                 {runMut.data.outputText}
               </pre>
+              {runMut.data.externalJob && (
+                <div className="rounded-xl border border-primary/40 bg-background p-3 text-xs space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-primary">
+                      Async Provider Job ({runMut.data.externalJob.provider}):{" "}
+                      {mediaStatus?.status ?? runMut.data.externalJob.status}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={pollMut.isPending}
+                      onClick={() => {
+                        if (runMut.data?.externalJob) {
+                          pollMut.mutate(runMut.data.externalJob);
+                        }
+                      }}
+                      className="rounded-full border border-primary px-3 py-1 text-[11px] font-bold uppercase text-primary"
+                    >
+                      {pollMut.isPending ? "Checking…" : "Check Render Status"}
+                    </button>
+                  </div>
+                  {mediaStatus?.mediaUrl && runMut.data.externalJob.provider === "fal_ai" && (
+                    <img
+                      src={mediaStatus.mediaUrl}
+                      alt="Generated studio output"
+                      className="max-h-64 rounded-lg border border-border object-contain"
+                    />
+                  )}
+                  {mediaStatus?.mediaUrl && runMut.data.externalJob.provider === "ltx_studio" && (
+                    <video
+                      controls
+                      src={mediaStatus.mediaUrl}
+                      className="max-h-64 w-full rounded-lg border border-border"
+                    />
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 <span className="font-mono text-[10px] uppercase text-muted-foreground mr-1">
                   Refine next pass:

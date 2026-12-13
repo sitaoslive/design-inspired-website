@@ -8,6 +8,18 @@ import {
   type VisualIdentitySpec,
 } from "@/services/continuity.server";
 import { mapCustomerModeToRouting, type CustomerQualityMode } from "@/domain/ai-router";
+import {
+  assertStudioEntitlement,
+  resolvePlanEntitlement,
+  type CustomerEntitlement,
+} from "@/domain/entitlements";
+import {
+  getFalRequestResult,
+  getFalRequestStatus,
+  getLtxGenerationStatus,
+  runFalModel,
+  runLtxStudioRender,
+} from "@/services/external-adapters.server";
 import { sendTelegramAlert } from "@/services/telegram.server";
 import { sanitizeUntrustedScrapedText } from "@/services/research.server";
 import { getStudioCreditCost } from "./studio-pricing";
@@ -55,6 +67,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   brandDna: BrandDnaRow | null;
   creditsBalance: number;
   assets: StudioAssetRow[];
+  entitlement: CustomerEntitlement;
 }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
@@ -72,8 +85,11 @@ export async function getCustomerWorkspaceExtras(): Promise<{
         .limit(50),
     ]);
 
+  const planSlug = typeof planSel?.plan_slug === "string" ? planSel.plan_slug : "spark";
+  const entitlement = resolvePlanEntitlement(planSlug);
+
   if (dnaErr && isMissingTableError(dnaErr)) {
-    return { brandDna: null, creditsBalance: 10, assets: [] };
+    return { brandDna: null, creditsBalance: 10, assets: [], entitlement };
   }
 
   const ledgerRows = ledger ?? [];
@@ -114,7 +130,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
     created_at: String(a.created_at),
   }));
 
-  return { brandDna, creditsBalance, assets: mappedAssets };
+  return { brandDna, creditsBalance, assets: mappedAssets, entitlement };
 }
 
 export async function saveBrandDna(input: BrandDnaRow): Promise<{ ok: boolean }> {
@@ -134,6 +150,13 @@ export async function saveBrandDna(input: BrandDnaRow): Promise<{ ok: boolean }>
   return { ok: true };
 }
 
+export interface ExternalMediaJobRef {
+  provider: "ltx_studio" | "fal_ai";
+  jobId: string;
+  modelId: string;
+  status: string;
+}
+
 export async function runCustomerStudioJob(input: {
   studio: string;
   title: string;
@@ -149,12 +172,17 @@ export async function runCustomerStudioJob(input: {
   qualityScore: number;
   qualityPassed: boolean;
   qualityIssues: string[];
+  externalJob?: ExternalMediaJobRef;
 }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
   const creditsCost = getStudioCreditCost(input.studio);
 
   const extras = await getCustomerWorkspaceExtras();
+  const entitlementCheck = assertStudioEntitlement(extras.entitlement, input.studio);
+  if (!entitlementCheck.allowed) {
+    throw new Error(entitlementCheck.reason);
+  }
   if (extras.creditsBalance < creditsCost) {
     throw new Error(
       `Insufficient credits (${extras.creditsBalance} remaining, ${creditsCost} required). Upgrade your plan in Account.`,
@@ -249,6 +277,47 @@ export async function runCustomerStudioJob(input: {
       studio: input.studio,
     });
 
+    let externalJob: ExternalMediaJobRef | undefined;
+    if (input.studio === "Cinema Studio" && process.env["LTX_STUDIO_API_KEY"]) {
+      try {
+        const ltxRes: unknown = await runLtxStudioRender({
+          prompt: res.text.slice(0, 600),
+          aspect_ratio: "16:9",
+        });
+        if (typeof ltxRes === "object" && ltxRes !== null && "id" in ltxRes && typeof ltxRes.id === "string") {
+          externalJob = {
+            provider: "ltx_studio",
+            jobId: ltxRes.id,
+            modelId: "ltx-video",
+            status: "queued",
+          };
+        }
+      } catch {
+        // Keep creative direction deliverable even if async render submission fails
+      }
+    } else if (input.studio === "Image Studio" && process.env["FAL_KEY"]) {
+      try {
+        const falRes: unknown = await runFalModel("fal-ai/flux/schnell", {
+          prompt: res.text.slice(0, 500),
+        });
+        if (
+          typeof falRes === "object" &&
+          falRes !== null &&
+          "request_id" in falRes &&
+          typeof falRes.request_id === "string"
+        ) {
+          externalJob = {
+            provider: "fal_ai",
+            jobId: falRes.request_id,
+            modelId: "fal-ai/flux/schnell",
+            status: "queued",
+          };
+        }
+      } catch {
+        // Keep creative direction deliverable even if async render submission fails
+      }
+    }
+
     return {
       jobId,
       assetId: asset ? String(asset.id) : jobId,
@@ -258,6 +327,7 @@ export async function runCustomerStudioJob(input: {
       qualityScore: quality.score,
       qualityPassed: quality.passed,
       qualityIssues: quality.issues,
+      ...(externalJob ? { externalJob } : {}),
     };
   } catch (err) {
     await db
@@ -458,5 +528,87 @@ export async function extractBrandDnaFromWebsite(websiteUrl: string): Promise<
         : "Editorial, high-contrast, cinematic",
     references_notes: `Extracted from ${safeUrl.toString()} (${sourceStatus})`,
     sourceStatus,
+  };
+}
+
+export async function pollStudioMediaJob(input: {
+  provider: "ltx_studio" | "fal_ai";
+  jobId: string;
+  modelId: string;
+}): Promise<{ status: string; mediaUrl: string | null }> {
+  await requireCustomerUserId();
+
+  if (input.provider === "ltx_studio") {
+    const raw: unknown = await getLtxGenerationStatus(input.jobId);
+    const status =
+      typeof raw === "object" && raw !== null && "status" in raw && typeof raw.status === "string"
+        ? raw.status
+        : "processing";
+    const mediaUrl =
+      typeof raw === "object" && raw !== null && "video_url" in raw && typeof raw.video_url === "string"
+        ? raw.video_url
+        : null;
+    return { status, mediaUrl };
+  }
+
+  const st: unknown = await getFalRequestStatus(input.modelId, input.jobId);
+  const status =
+    typeof st === "object" && st !== null && "status" in st && typeof st.status === "string"
+      ? st.status
+      : "IN_PROGRESS";
+  if (status === "COMPLETED") {
+    const res: unknown = await getFalRequestResult(input.modelId, input.jobId);
+    if (
+      typeof res === "object" &&
+      res !== null &&
+      "images" in res &&
+      Array.isArray(res.images) &&
+      res.images[0] &&
+      typeof res.images[0] === "object" &&
+      "url" in res.images[0] &&
+      typeof res.images[0].url === "string"
+    ) {
+      return { status: "COMPLETED", mediaUrl: res.images[0].url };
+    }
+  }
+  return { status, mediaUrl: null };
+}
+
+const ALLOWED_BRAND_MIME = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
+
+export async function uploadBrandMaterial(input: {
+  fileName: string;
+  mimeType: string;
+  base64Data: string;
+}): Promise<{ ok: boolean; path: string; note: string }> {
+  const userId = await requireCustomerUserId();
+  if (!ALLOWED_BRAND_MIME.has(input.mimeType)) {
+    throw new Error("Unsupported file type. Upload PNG, JPG, WEBP, or PDF.");
+  }
+  const bytes = Buffer.from(input.base64Data, "base64");
+  if (bytes.byteLength === 0 || bytes.byteLength > 5 * 1024 * 1024) {
+    throw new Error("File size must be between 1 byte and 5 MB.");
+  }
+
+  const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
+  const storagePath = `${userId}/${Date.now()}_${safeName}`;
+  const db = getConsoleAdminClient();
+
+  const { error } = await db.storage
+    .from("brand-materials")
+    .upload(storagePath, bytes, { contentType: input.mimeType, upsert: false });
+
+  if (error) {
+    return {
+      ok: false,
+      path: storagePath,
+      note: `Recorded locally (${safeName}); provision private 'brand-materials' bucket in Supabase Storage to persist binary files (${error.message}).`,
+    };
+  }
+
+  return {
+    ok: true,
+    path: storagePath,
+    note: `Uploaded ${safeName} to private Brand DNA storage.`,
   };
 }

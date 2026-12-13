@@ -16,6 +16,7 @@ import {
   extractBrandDnaFromWebsiteFn,
   getCustomerWorkspaceExtrasFn,
   saveBrandDnaFn,
+  uploadBrandMaterialFn,
 } from "@/lib/studios.functions";
 import { studios } from "@/lib/site-content";
 import type { StudioStageStatus } from "@/lib/customer-projects.server";
@@ -149,6 +150,26 @@ function Account() {
           : `Inferred from domain (${res.industry}) — review and click Save Brand DNA.`,
       );
     },
+    onError: (err) => setDnaSavedMsg(err.message),
+  });
+
+  const uploadMaterialMut = useMutation({
+    mutationFn: async (file: File) => {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let binary = "";
+      for (const b of bytes) binary += String.fromCharCode(b);
+      const headers = await getConsoleAuthHeaders();
+      return uploadBrandMaterialFn({
+        data: {
+          fileName: file.name,
+          mimeType: file.type,
+          base64Data: btoa(binary),
+        },
+        headers,
+      });
+    },
+    onSuccess: (res) => setDnaSavedMsg(res.note),
     onError: (err) => setDnaSavedMsg(err.message),
   });
 
@@ -348,14 +369,30 @@ function Account() {
           onChange={(e) => setDnaStyle(e.target.value)}
           className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
         />
-        <button
-          type="button"
-          disabled={!dnaBrand.trim() || dnaMut.isPending}
-          onClick={() => dnaMut.mutate()}
-          className="rounded-full border border-primary px-5 py-2 text-xs font-bold uppercase tracking-widest text-primary hover:bg-primary hover:text-primary-foreground"
-        >
-          {dnaMut.isPending ? "Saving…" : "Save Brand DNA"}
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            disabled={!dnaBrand.trim() || dnaMut.isPending}
+            onClick={() => dnaMut.mutate()}
+            className="rounded-full border border-primary px-5 py-2 text-xs font-bold uppercase tracking-widest text-primary hover:bg-primary hover:text-primary-foreground"
+          >
+            {dnaMut.isPending ? "Saving…" : "Save Brand DNA"}
+          </button>
+          <label className="cursor-pointer rounded-full border border-border px-4 py-2 text-xs text-muted-foreground hover:border-primary hover:text-primary">
+            {uploadMaterialMut.isPending
+              ? "Uploading…"
+              : "Method C: Upload Logo / Brand PDF (≤5MB)"}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) uploadMaterialMut.mutate(file);
+              }}
+            />
+          </label>
+        </div>
       </div>
 
       {/* Customer Project Plans & Studio Progress */}

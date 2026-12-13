@@ -5,10 +5,12 @@ import {
   deleteCustomerAsset,
   extractBrandDnaFromWebsite,
   getCustomerWorkspaceExtras,
+  pollStudioMediaJob,
   regenerateCustomerBibleScene,
   runCustomerStudioJob,
   saveBrandDna,
   submitSupportInquiry,
+  uploadBrandMaterial,
 } from "./studios.server";
 
 export const getCustomerWorkspaceExtrasFn = createServerFn({ method: "GET" }).handler(async () =>
@@ -104,3 +106,27 @@ export const submitSupportInquiryFn = createServerFn({ method: "POST" })
 export const extractBrandDnaFromWebsiteFn = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ websiteUrl: z.string().url().max(400) }).parse(d))
   .handler(async ({ data }) => extractBrandDnaFromWebsite(data.websiteUrl));
+
+export const pollStudioMediaJobFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        provider: z.enum(["ltx_studio", "fal_ai"]),
+        jobId: z.string().min(1).max(200),
+        modelId: z.string().min(1).max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => pollStudioMediaJob(data));
+
+export const uploadBrandMaterialFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        fileName: z.string().min(1).max(120),
+        mimeType: z.string().min(1).max(80),
+        base64Data: z.string().min(1).max(7_500_000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }) => uploadBrandMaterial(data));

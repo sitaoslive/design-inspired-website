@@ -11,6 +11,7 @@ import {
 } from "@/domain/service-catalogue";
 import { analyzeRevenueGap } from "@/domain/revenue-agent";
 import { getRecipesForStudio } from "@/domain/creative-recipes";
+import { assertStudioEntitlement, resolvePlanEntitlement } from "@/domain/entitlements";
 
 describe("Trinity One — Personalisation, Universal Routing & SSRF Guards", () => {
   it("matches industry templates dynamically for restaurants, hotels, real estate, and fashion", () => {
@@ -68,5 +69,17 @@ describe("Trinity One — Personalisation, Universal Routing & SSRF Guards", () 
     expect(rev.recoveryActions.length).toBeGreaterThanOrEqual(2);
 
     expect(getRecipesForStudio("Cinema Studio").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("enforces server-side studio entitlements per plan and delivery model", () => {
+    const spark = resolvePlanEntitlement("spark");
+    expect(assertStudioEntitlement(spark, "Image Studio").allowed).toBe(true);
+    expect(assertStudioEntitlement(spark, "Cinema Studio").allowed).toBe(false);
+
+    const director = resolvePlanEntitlement("director");
+    expect(assertStudioEntitlement(director, "Cinema Studio").allowed).toBe(true);
+
+    const managed = { ...director, deliveryModel: "managed" as const };
+    expect(assertStudioEntitlement(managed, "Image Studio").allowed).toBe(false);
   });
 });
