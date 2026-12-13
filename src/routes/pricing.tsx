@@ -17,7 +17,7 @@ function Pricing() {
         {plans.map((p) => {
           const featured = "featured" in p;
           return (
-            <article key={p.name} className={`flex flex-col rounded-sm border bg-card p-8 ${featured ? "border-primary shadow-glow" : "border-border"}`}>
+            <article key={p.name} className={`flex flex-col rounded-2xl border bg-card p-8 ${featured ? "border-primary shadow-glow" : "border-border"}`}>
               <p className="eyebrow">{featured ? "Most popular" : "Plan"}</p>
               <h2 className="mt-4 font-display text-5xl">{p.name}</h2>
               <p className="mt-3 text-sm text-muted-foreground">{p.for}</p>

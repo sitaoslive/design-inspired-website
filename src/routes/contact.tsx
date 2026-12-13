@@ -18,7 +18,7 @@ function Contact() {
       <PageHero eyebrow="Contact" title="Let's make something" accent="impossible to ignore." text="Accounts are opening soon. Choose what you'd like to talk about and our team will get you started." />
       <section className="mx-auto grid max-w-7xl gap-4 px-5 py-20 md:grid-cols-3">
         {topics.map(([t, d]) => (
-          <article key={t} className="rounded-sm border border-border bg-card p-8">
+          <article key={t} className="rounded-2xl border border-border bg-card p-8">
             <h2 className="font-display text-4xl">{t}</h2>
             <p className="mt-3 text-muted-foreground">{d}</p>
           </article>

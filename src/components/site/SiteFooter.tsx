@@ -7,7 +7,7 @@ export function SiteFooter() {
     <footer className="border-t border-border bg-secondary">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div>
-          <p className="font-display text-5xl">Trinity<span className="text-primary">.</span>AI</p>
+          <p className="font-logo text-5xl">Trinity <span className="text-primary">AI</span></p>
           <p className="mt-4 max-w-sm text-sm text-muted-foreground">Your imagination. Our intelligence. Limitless possibilities. A Trinity AD company.</p>
         </div>
         <FooterCol title="Platform" links={[["/studios", "AI Studios"], ["/industries", "Industries"], ["/pricing", "Pricing"]]} />

@@ -14,7 +14,7 @@ function Industries() {
       <PageHero eyebrow="Industry intelligence" title="Your market." accent="Mastered." text="Trinity AI understands what works in your category: the visual codes, the audiences and the formats that sell." />
       <section className="mx-auto grid max-w-7xl gap-4 px-5 py-20 md:grid-cols-2">
         {industries.map((ind, i) => (
-          <article key={ind.name} className="rounded-sm border border-border bg-card p-10 transition hover:border-primary">
+          <article key={ind.name} className="rounded-2xl border border-border bg-card p-10 transition hover:border-primary">
             <span className="eyebrow">0{i + 1}</span>
             <h2 className="mt-6 font-display text-5xl">{ind.name}</h2>
             <p className="mt-4 text-muted-foreground">{ind.text}</p>

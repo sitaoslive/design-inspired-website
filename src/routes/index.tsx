@@ -32,11 +32,12 @@ function Index() {
     <>
       {/* Hero */}
       <section className="relative flex min-h-[100svh] items-end overflow-hidden pb-16 pt-32">
-        <img src={hero.url} alt="Director behind a cinema camera on a night film set" className="absolute inset-0 size-full object-cover opacity-60" fetchPriority="high" />
-        <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-background/10" />
+        <img src={hero.url} alt="Director behind a cinema camera on a night film set" className="absolute inset-0 size-full object-cover opacity-70 grayscale contrast-125" fetchPriority="high" />
+        <div className="absolute inset-0 bg-linear-to-t from-background via-background/40 to-background/20" />
+        <div className="absolute inset-0 film-grain" />
         <div className="relative mx-auto w-full max-w-7xl px-5">
           <p className="eyebrow">— AI creative production by Trinity AD</p>
-          <h1 className="mt-5 font-display text-[clamp(3.5rem,11vw,10rem)]">
+          <h1 className="mt-5 font-display text-[clamp(3rem,9vw,8.5rem)]">
             Your imagination.<br />Our <span className="text-primary">intelligence.</span><br />Limitless possibilities.
           </h1>
           <div className="mt-8 grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
@@ -52,10 +53,10 @@ function Index() {
       </section>
 
       {/* Marquee */}
-      <div className="overflow-hidden border-y border-border bg-primary py-4 text-primary-foreground">
+      <div className="overflow-hidden border-y border-border py-6 text-muted-foreground">
         <div className="flex w-max animate-marquee gap-12">
           {[...marquee, ...marquee].map((m, i) => (
-            <span key={i} className="font-display text-3xl">{m} ✦</span>
+            <span key={i} className="font-display text-2xl">{m} <span className="text-primary">✦</span></span>
           ))}
         </div>
       </div>
@@ -65,12 +66,12 @@ function Index() {
         <div className="grid gap-12 md:grid-cols-2 md:items-center">
           <SectionHead eyebrow="The platform" title="Ordinary products." accent="Impossible to ignore." text="One platform that thinks like a world-class agency and produces like a full studio. Strategy, cinema, imagery, web and campaigns, all from a single brief." />
           <div className="grid grid-cols-2 gap-4">
-            <figure className="overflow-hidden rounded-sm border border-border">
-              <img src={product.url} alt="Coffee bag product shot with orange light" loading="lazy" className="aspect-[4/5] w-full object-cover" />
+            <figure className="overflow-hidden rounded-2xl border border-border">
+              <img src={product.url} alt="Coffee bag product shot with orange light" loading="lazy" className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/5] w-full object-cover" />
               <figcaption className="p-3 text-xs uppercase tracking-widest text-muted-foreground">Product · Rebrand</figcaption>
             </figure>
-            <figure className="mt-12 overflow-hidden rounded-sm border border-border">
-              <img src={car.url} alt="Black sports car with orange light streaks" loading="lazy" className="aspect-[4/5] w-full object-cover" />
+            <figure className="mt-12 overflow-hidden rounded-2xl border border-border">
+              <img src={car.url} alt="Black sports car with orange light streaks" loading="lazy" className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/5] w-full object-cover" />
               <figcaption className="p-3 text-xs uppercase tracking-widest text-muted-foreground">Automotive · Film</figcaption>
             </figure>
           </div>
@@ -81,7 +82,7 @@ function Index() {
       <section className="border-t border-border bg-secondary py-28">
         <div className="mx-auto max-w-7xl px-5">
           <SectionHead eyebrow="AI creative studios" title="Eight studios." accent="One intelligence." />
-          <div className="mt-14 grid gap-px overflow-hidden rounded-sm border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
             {studios.map((s, i) => (
               <article key={s.name} className="group bg-card p-7 transition-colors hover:bg-accent">
                 <div className="flex items-center justify-between">
@@ -99,8 +100,8 @@ function Index() {
       {/* Cinema showcase */}
       <section className="mx-auto max-w-7xl px-5 py-28">
         <SectionHead eyebrow="Cinema Studio" title="Tell the" accent="whole story." text="From script to final cut: commercials, product films and brand stories planned shot by shot." />
-        <div className="relative mt-12 overflow-hidden rounded-sm border border-border">
-          <img src={perfume.url} alt="Botanical perfume bottles among dark leaves" loading="lazy" className="aspect-[16/9] w-full object-cover" />
+        <div className="relative mt-12 overflow-hidden rounded-2xl border border-border">
+          <img src={perfume.url} alt="Botanical perfume bottles among dark leaves" loading="lazy" className="grayscale transition duration-700 hover:grayscale-0 aspect-[16/9] w-full object-cover" />
           <div className="absolute inset-0 bg-linear-to-t from-background/90 to-transparent" />
           <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between gap-4 p-6 md:p-10">
             <div className="min-w-0">
@@ -117,7 +118,7 @@ function Index() {
       {/* Website showcase */}
       <section className="border-y border-border bg-secondary py-28">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 md:grid-cols-2 md:items-center">
-          <img src={web.url} alt="Bright architectural interior used as a website hero" loading="lazy" className="aspect-[4/3] w-full rounded-sm border border-border object-cover" />
+          <img src={web.url} alt="Bright architectural interior used as a website hero" loading="lazy" className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/3] w-full rounded-2xl border border-border object-cover" />
           <div>
             <SectionHead eyebrow="Website Studio" title="Make your website" accent="interactive." text="Websites that move like your films: immersive storytelling, built to convert, designed around your Trinity DNA." />
             <div className="mt-8"><CtaLink to="/studios" variant="ghost">See all studios</CtaLink></div>
@@ -130,7 +131,7 @@ function Index() {
         <SectionHead eyebrow="Industry solutions" title="Built for" accent="your world." />
         <div className="mt-12 grid gap-4 md:grid-cols-3">
           {industries.map((ind) => (
-            <div key={ind.name} className="rounded-sm border border-border bg-card p-7 transition hover:border-primary">
+            <div key={ind.name} className="rounded-2xl border border-border bg-card p-7 transition hover:border-primary">
               <h3 className="font-display text-2xl">{ind.name}</h3>
               <p className="mt-3 text-sm text-muted-foreground">{ind.text}</p>
             </div>
@@ -141,7 +142,7 @@ function Index() {
       {/* DNA + How it works */}
       <section className="border-t border-border bg-secondary py-28">
         <div className="mx-auto grid max-w-7xl gap-16 px-5 md:grid-cols-2">
-          <div className="relative overflow-hidden rounded-sm border border-border">
+          <div className="relative overflow-hidden rounded-2xl border border-border">
             <img src={founder.url} alt="Creative director portrait in black and white" loading="lazy" className="aspect-[4/5] w-full object-cover grayscale" />
             <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-background p-8">
               <p className="eyebrow">Trinity DNA</p>

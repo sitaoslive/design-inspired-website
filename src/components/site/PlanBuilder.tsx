@@ -12,8 +12,12 @@ type Ref = PlanInput["references"][number];
 function readFile(file: File): Promise<Ref> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve({ name: file.name, type: file.type || "text/plain", content: String(reader.result) });
-    reader.onerror = () => reject(new Error(`Couldn't read ${file.name}`));
+    reader.addEventListener("load", () => {
+      const result = reader.result;
+      if (typeof result === "string") resolve({ name: file.name, type: file.type || "text/plain", content: result });
+      else reject(new Error(`Couldn't read ${file.name}`));
+    });
+    reader.addEventListener("error", () => reject(new Error(`Couldn't read ${file.name}`)));
     if (IMAGE_TYPES.includes(file.type)) reader.readAsDataURL(file);
     else reader.readAsText(file);
   });
@@ -44,6 +48,10 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
     try {
       const read = await Promise.all(accepted.slice(0, Math.max(0, room)).map(readFile));
       setRefs((r) => [...r, ...read]);
+      if (read.length > 0) {
+        const images = read.filter((f) => IMAGE_TYPES.includes(f.type)).length;
+        window.__lovableEvents?.track?.("project.planner_reference_uploaded", { file_count: read.length, image_count: images, text_count: read.length - images });
+      }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Couldn't read that file.");
     }
@@ -54,7 +62,14 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
     const parsed = planInputSchema.safeParse({ brand, goals, studio, references: refs });
     if (!parsed.success) { setFormError(parsed.error.issues[0]?.message ?? "Check the form."); return; }
     setFormError(null);
-    mutation.mutate(parsed.data);
+    window.__lovableEvents?.track?.("project.planner_started", { studio: parsed.data.studio, reference_count: parsed.data.references.length });
+    mutation.mutate(parsed.data, {
+      onSuccess: (res) => {
+        if (res.plan) {
+          window.__lovableEvents?.track?.("project.planner_completed", { studio: parsed.data.studio, reference_count: parsed.data.references.length, phase_count: res.plan.phases.length });
+        }
+      },
+    });
   }
 
   const result = mutation.data;
@@ -72,7 +87,7 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
         </div>
         <div>
           <label htmlFor="goals" className="eyebrow">02 — What do you want to achieve?</label>
-          <textarea id="goals" value={goals} onChange={(e) => setGoals(e.target.value)} rows={5} placeholder="Launch our new single-origin range with a cinematic product film and social campaign aimed at young urban coffee lovers…" className="mt-3 w-full rounded-sm border border-border bg-card p-4 outline-hidden focus:border-primary" />
+          <textarea id="goals" value={goals} onChange={(e) => setGoals(e.target.value)} rows={5} placeholder="Launch our new single-origin range with a cinematic product film and social campaign aimed at young urban coffee lovers…" className="mt-3 w-full rounded-2xl border border-border bg-card p-4 outline-hidden focus:border-primary" />
         </div>
         <div>
           <p className="eyebrow" id="studio-label">03 — Preferred AI studio</p>
@@ -81,7 +96,7 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
               const active = s.name === studio;
               return (
                 <button type="button" role="radio" aria-checked={active} key={s.name} onClick={() => setStudio(s.name)}
-                  className={`rounded-sm border p-4 text-left transition ${active ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/60"}`}>
+                  className={`rounded-2xl border p-4 text-left transition ${active ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/60"}`}>
                   <span className="text-xs uppercase tracking-widest text-muted-foreground">{s.tag}</span>
                   <span className={`mt-2 block font-semibold ${active ? "text-primary" : ""}`}>{s.name}</span>
                 </button>
@@ -92,7 +107,7 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
         <div>
           <p className="eyebrow">04 — Reference materials (optional)</p>
           <p className="mt-2 text-sm text-muted-foreground">Mood images, product photos, brand guidelines or a brief. Up to {MAX_FILES} files, 4 MB each.</p>
-          <label className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-sm border border-dashed border-border p-8 text-center transition hover:border-primary">
+          <label className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-2xl border border-dashed border-border p-8 text-center transition hover:border-primary">
             <Upload className="size-6 text-primary" />
             <span className="font-semibold">Upload references</span>
             <span className="text-xs text-muted-foreground">PNG, JPG, WEBP, TXT, MD</span>
@@ -101,7 +116,7 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
           {refs.length > 0 && (
             <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
               {refs.map((r, i) => (
-                <li key={`${r.name}-${i}`} className="relative overflow-hidden rounded-sm border border-border bg-card">
+                <li key={`${r.name}-${i}`} className="relative overflow-hidden rounded-2xl border border-border bg-card">
                   {IMAGE_TYPES.includes(r.type) ? (
                     <img src={r.content} alt={r.name} className="aspect-square w-full object-cover" />
                   ) : (
@@ -118,9 +133,9 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
         </div>
       </fieldset>
 
-      {(formError ?? serverError) && <p role="alert" className="rounded-sm border border-destructive/60 bg-destructive/10 p-4 text-sm">{formError ?? serverError}</p>}
+      {(formError ?? serverError) && <p role="alert" className="rounded-2xl border border-destructive/60 bg-destructive/10 p-4 text-sm">{formError ?? serverError}</p>}
 
-      <button type="submit" disabled={busy} className="inline-flex items-center gap-3 rounded-sm bg-primary px-8 py-4 text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-glow transition hover:bg-primary-glow disabled:opacity-70">
+      <button type="submit" disabled={busy} className="inline-flex items-center gap-3 rounded-full bg-primary px-8 py-4 text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-glow transition hover:bg-primary-glow disabled:opacity-70">
         {busy ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />}
         {busy ? "Your Creative Director is planning…" : "Create my project plan"}
       </button>

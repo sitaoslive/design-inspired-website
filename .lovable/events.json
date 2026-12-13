@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "events": {
+    "project.planner_completed": {
+      "event_schema_version": 1,
+      "description": "The AI returned a project plan to the visitor.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "phase_count": {
+            "type": "integer"
+          },
+          "reference_count": {
+            "type": "integer"
+          },
+          "studio": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio",
+          "reference_count",
+          "phase_count"
+        ],
+        "type": "object"
+      }
+    },
+    "project.planner_reference_uploaded": {
+      "event_schema_version": 1,
+      "description": "A visitor added reference files to the project planner.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "file_count": {
+            "type": "integer"
+          },
+          "image_count": {
+            "type": "integer"
+          },
+          "text_count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_count",
+          "image_count",
+          "text_count"
+        ],
+        "type": "object"
+      }
+    },
+    "project.planner_started": {
+      "event_schema_version": 1,
+      "description": "A visitor submitted a valid project planner brief.",
+      "privacy": {
+        "contains_pii": false,
+        "purpose": "product_analytics"
+      },
+      "properties_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "reference_count": {
+            "type": "integer"
+          },
+          "studio": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio",
+          "reference_count"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}

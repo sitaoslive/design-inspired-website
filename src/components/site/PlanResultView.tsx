@@ -3,7 +3,7 @@ import { CtaLink } from "./ui";
 
 export function PlanResultView({ plan, onReset }: { plan: ProjectPlan; onReset: () => void }) {
   return (
-    <article className="rounded-sm border border-primary/60 bg-card p-8 shadow-glow md:p-12" aria-label="Your project plan">
+    <article className="rounded-2xl border border-primary/60 bg-card p-8 shadow-glow md:p-12" aria-label="Your project plan">
       <p className="eyebrow">Your tailored plan</p>
       <h2 className="mt-4 font-display text-5xl md:text-6xl">{plan.title}</h2>
       <p className="mt-5 text-lg text-muted-foreground">{plan.summary}</p>
@@ -16,7 +16,7 @@ export function PlanResultView({ plan, onReset }: { plan: ProjectPlan; onReset: 
       <h3 className="mt-12 font-display text-3xl">Studios on your project</h3>
       <ul className="mt-4 grid gap-3 md:grid-cols-2">
         {plan.recommendedStudios.map((s) => (
-          <li key={s.studio} className="rounded-sm border border-border p-5">
+          <li key={s.studio} className="rounded-2xl border border-border p-5">
             <p className="font-semibold text-primary">{s.studio}</p>
             <p className="mt-1 text-sm text-muted-foreground">{s.role}</p>
           </li>
@@ -47,13 +47,13 @@ export function PlanResultView({ plan, onReset }: { plan: ProjectPlan; onReset: 
         </>
       )}
 
-      <div className="mt-12 rounded-sm bg-secondary p-6">
+      <div className="mt-12 rounded-xl bg-secondary p-6">
         <p className="eyebrow">Next step</p>
         <p className="mt-2">{plan.nextStep}</p>
       </div>
       <div className="mt-8 flex flex-wrap gap-3">
         <CtaLink to="/pricing">Choose a plan</CtaLink>
-        <button onClick={onReset} className="rounded-sm border border-border px-6 py-3.5 text-xs font-bold uppercase tracking-[0.2em] hover:border-primary hover:text-primary">
+        <button onClick={onReset} className="rounded-full border border-border px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] hover:border-primary hover:text-primary">
           Start another plan
         </button>
       </div>
