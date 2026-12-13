@@ -44,6 +44,17 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+function resolveSupabaseConnectOrigins(): string[] {
+  const raw = process.env["VITE_SUPABASE_URL"] || process.env["SUPABASE_URL"] || "";
+  if (!raw) return [];
+  try {
+    const parsed = new URL(raw);
+    return [parsed.origin, `wss://${parsed.host}`];
+  } catch {
+    return [];
+  }
+}
+
 function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "DENY");
@@ -53,9 +64,18 @@ function withSecurityHeaders(response: Response): Response {
     headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
   if (!headers.has("Content-Security-Policy")) {
+    const extraConnect = resolveSupabaseConnectOrigins().join(" ");
+    const connectSrc = [
+      "'self'",
+      "https://*.supabase.co",
+      "wss://*.supabase.co",
+      extraConnect,
+    ]
+      .filter(Boolean)
+      .join(" ");
     headers.set(
       "Content-Security-Policy",
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none';",
+      `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src ${connectSrc}; frame-ancestors 'none';`,
     );
   }
   return new Response(response.body, {
