@@ -6,6 +6,14 @@ import {
   evaluateDeterministicAssetQuality,
 } from "@/services/continuity.server";
 import { sanitizeUntrustedScrapedText } from "@/services/research.server";
+import {
+  getIntegrationsHealth,
+  listGmailThreads,
+  notifyFramerCms,
+  runApifyActor,
+  runFalModel,
+  runLtxStudioRender,
+} from "@/services/external-adapters.server";
 
 describe("NEXUS Capability Registry, Task Planning & Security Policies", () => {
   it("A/B. always starts with deterministic Tier 0 memory/cache lookup before external calls", () => {
@@ -65,5 +73,18 @@ describe("NEXUS Capability Registry, Task Planning & Security Policies", () => {
 
     const clean = sanitizeUntrustedScrapedText("<script>alert(1)</script>Brand info");
     expect(clean).toBe("Brand info");
+  });
+
+  it("reports all 10 integration health states and fails closed when credentials are missing", async () => {
+    const health = getIntegrationsHealth();
+    expect(health).toHaveLength(10);
+    expect(health.some((h) => h.provider === "neokens")).toBe(true);
+    expect(health.some((h) => h.provider === "gmail")).toBe(true);
+
+    await expect(listGmailThreads()).rejects.toThrow("Missing GMAIL_ACCESS_TOKEN");
+    await expect(runLtxStudioRender({ prompt: "test" })).rejects.toThrow("Missing LTX_STUDIO_API_KEY");
+    await expect(runApifyActor("actor", {})).rejects.toThrow("Missing APIFY_API_TOKEN");
+    await expect(runFalModel("model", {})).rejects.toThrow("Missing FAL_KEY");
+    await expect(notifyFramerCms({ test: true })).rejects.toThrow("Missing FRAMER_WEBHOOK_URL");
   });
 });

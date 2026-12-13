@@ -1,13 +1,27 @@
-// Server-only adapters for Apify, fal.ai, LTX Studio, Gmail, and Framer.
-// Each adapter checks its required environment credentials and uses standard fetch.
+// Server-only adapters for Apify, fal.ai, LTX Studio, Gmail, Framer, and integration health.
+// Each adapter checks its required environment credentials, enforces timeouts, and uses standard fetch.
+
+import { getNeokensConfig } from "./neokens.server";
+import { sanitizeUntrustedScrapedText } from "./research.server";
 
 export interface AdapterHealth {
-  provider: "apify" | "fal_ai" | "ltx_studio" | "gmail" | "framer" | "ghl" | "n8n" | "stripe" | "telegram";
+  provider:
+    | "neokens"
+    | "apify"
+    | "fal_ai"
+    | "ltx_studio"
+    | "gmail"
+    | "framer"
+    | "ghl"
+    | "n8n"
+    | "stripe"
+    | "telegram";
   configured: boolean;
   missingEnv: string[];
 }
 
 export function getIntegrationsHealth(): AdapterHealth[] {
+  const neokens = getNeokensConfig();
   const checks: Array<{
     provider: AdapterHealth["provider"];
     keys: string[];
@@ -23,21 +37,42 @@ export function getIntegrationsHealth(): AdapterHealth[] {
     { provider: "telegram", keys: ["ALERT_TELEGRAM_BOT_TOKEN", "ALERT_TELEGRAM_CHAT_ID"] },
   ];
 
-  return checks.map((c) => {
-    const missingEnv = c.keys.filter((k) => !process.env[k]);
-    return {
-      provider: c.provider,
-      configured: missingEnv.length === 0,
-      missingEnv,
-    };
-  });
+  return [
+    {
+      provider: "neokens",
+      configured: neokens.configured,
+      missingEnv: neokens.configured ? [] : ["NEOKENS_API_KEY"],
+    },
+    ...checks.map((c) => {
+      const missingEnv = c.keys.filter((k) => !process.env[k]);
+      return {
+        provider: c.provider,
+        configured: missingEnv.length === 0,
+        missingEnv,
+      };
+    }),
+  ];
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 15_000,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function runApifyActor(actorId: string, input: Record<string, unknown>): Promise<unknown> {
   const token = process.env["APIFY_API_TOKEN"];
   if (!token) throw new Error("Missing APIFY_API_TOKEN");
 
-  const res = await fetch(
+  const res = await fetchWithTimeout(
     `https://api.apify.com/v2/acts/${encodeURIComponent(actorId)}/runs?token=${encodeURIComponent(token)}`,
     {
       method: "POST",
@@ -49,11 +84,41 @@ export async function runApifyActor(actorId: string, input: Record<string, unkno
   return res.json();
 }
 
+export async function getApifyRunStatus(runId: string): Promise<unknown> {
+  const token = process.env["APIFY_API_TOKEN"];
+  if (!token) throw new Error("Missing APIFY_API_TOKEN");
+
+  const res = await fetchWithTimeout(
+    `https://api.apify.com/v2/actor-runs/${encodeURIComponent(runId)}?token=${encodeURIComponent(token)}`,
+    { method: "GET" },
+  );
+  if (!res.ok) throw new Error(`apify_status_http_${res.status}`);
+  return res.json();
+}
+
+export async function getApifyDatasetItems(
+  datasetId: string,
+  opts?: { limit?: number; offset?: number },
+): Promise<unknown[]> {
+  const token = process.env["APIFY_API_TOKEN"];
+  if (!token) throw new Error("Missing APIFY_API_TOKEN");
+
+  const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 500);
+  const offset = Math.max(opts?.offset ?? 0, 0);
+  const res = await fetchWithTimeout(
+    `https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?token=${encodeURIComponent(token)}&limit=${limit}&offset=${offset}`,
+    { method: "GET" },
+  );
+  if (!res.ok) throw new Error(`apify_dataset_http_${res.status}`);
+  const data: unknown = await res.json();
+  return Array.isArray(data) ? data : [];
+}
+
 export async function runFalModel(modelId: string, input: Record<string, unknown>): Promise<unknown> {
   const key = process.env["FAL_KEY"];
   if (!key) throw new Error("Missing FAL_KEY");
 
-  const res = await fetch(`https://queue.fal.run/${modelId}`, {
+  const res = await fetchWithTimeout(`https://queue.fal.run/${modelId}`, {
     method: "POST",
     headers: {
       Authorization: `Key ${key}`,
@@ -65,12 +130,42 @@ export async function runFalModel(modelId: string, input: Record<string, unknown
   return res.json();
 }
 
+export async function getFalRequestStatus(modelId: string, requestId: string): Promise<unknown> {
+  const key = process.env["FAL_KEY"];
+  if (!key) throw new Error("Missing FAL_KEY");
+
+  const res = await fetchWithTimeout(
+    `https://queue.fal.run/${modelId}/requests/${encodeURIComponent(requestId)}/status`,
+    {
+      method: "GET",
+      headers: { Authorization: `Key ${key}` },
+    },
+  );
+  if (!res.ok) throw new Error(`fal_status_http_${res.status}`);
+  return res.json();
+}
+
+export async function getFalRequestResult(modelId: string, requestId: string): Promise<unknown> {
+  const key = process.env["FAL_KEY"];
+  if (!key) throw new Error("Missing FAL_KEY");
+
+  const res = await fetchWithTimeout(
+    `https://queue.fal.run/${modelId}/requests/${encodeURIComponent(requestId)}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Key ${key}` },
+    },
+  );
+  if (!res.ok) throw new Error(`fal_result_http_${res.status}`);
+  return res.json();
+}
+
 export async function runLtxStudioRender(input: Record<string, unknown>): Promise<unknown> {
   const key = process.env["LTX_STUDIO_API_KEY"];
   const endpoint = process.env["LTX_STUDIO_ENDPOINT"] || "https://api.ltx.studio/v1/generations";
   if (!key) throw new Error("Missing LTX_STUDIO_API_KEY");
 
-  const res = await fetch(endpoint, {
+  const res = await fetchWithTimeout(endpoint, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
@@ -82,15 +177,104 @@ export async function runLtxStudioRender(input: Record<string, unknown>): Promis
   return res.json();
 }
 
+export async function getLtxGenerationStatus(generationId: string): Promise<unknown> {
+  const key = process.env["LTX_STUDIO_API_KEY"];
+  const endpoint = process.env["LTX_STUDIO_ENDPOINT"] || "https://api.ltx.studio/v1/generations";
+  if (!key) throw new Error("Missing LTX_STUDIO_API_KEY");
+
+  const res = await fetchWithTimeout(`${endpoint}/${encodeURIComponent(generationId)}`, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${key}` },
+  });
+  if (!res.ok) throw new Error(`ltx_status_http_${res.status}`);
+  return res.json();
+}
+
 export async function notifyFramerCms(payload: Record<string, unknown>): Promise<{ ok: boolean }> {
   const url = process.env["FRAMER_WEBHOOK_URL"];
   if (!url) throw new Error("Missing FRAMER_WEBHOOK_URL");
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(`framer_http_${res.status}`);
   return { ok: true };
+}
+
+export interface GmailThreadSummary {
+  id: string;
+  snippet: string;
+}
+
+export async function listGmailThreads(
+  query = "in:inbox",
+  maxResults = 10,
+): Promise<{ threads: GmailThreadSummary[] }> {
+  const token = process.env["GMAIL_ACCESS_TOKEN"];
+  if (!token) throw new Error("Missing GMAIL_ACCESS_TOKEN");
+
+  const capped = Math.min(Math.max(maxResults, 1), 25);
+  const res = await fetchWithTimeout(
+    `https://gmail.googleapis.com/gmail/v1/users/me/threads?q=${encodeURIComponent(query)}&maxResults=${capped}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok) throw new Error(`gmail_http_${res.status}`);
+
+  const json: unknown = await res.json();
+  const rawList =
+    typeof json === "object" && json !== null && "threads" in json && Array.isArray(json.threads)
+      ? json.threads
+      : [];
+
+  const threads: GmailThreadSummary[] = [];
+  for (const item of rawList) {
+    if (typeof item === "object" && item !== null && "id" in item && typeof item.id === "string") {
+      const snippet =
+        "snippet" in item && typeof item.snippet === "string"
+          ? sanitizeUntrustedScrapedText(item.snippet)
+          : "";
+      threads.push({ id: item.id, snippet });
+    }
+  }
+  return { threads };
+}
+
+export async function createGmailDraft(params: {
+  to: string;
+  subject: string;
+  body: string;
+}): Promise<{ id: string }> {
+  const token = process.env["GMAIL_ACCESS_TOKEN"];
+  if (!token) throw new Error("Missing GMAIL_ACCESS_TOKEN");
+
+  const rawMime = [
+    `To: ${params.to}`,
+    `Subject: ${params.subject}`,
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    params.body,
+  ].join("\r\n");
+  const encoded = Buffer.from(rawMime, "utf8").toString("base64url");
+
+  const res = await fetchWithTimeout("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ message: { raw: encoded } }),
+  });
+  if (!res.ok) throw new Error(`gmail_draft_http_${res.status}`);
+
+  const json: unknown = await res.json();
+  const id =
+    typeof json === "object" && json !== null && "id" in json && typeof json.id === "string"
+      ? json.id
+      : "draft_created";
+  return { id };
 }

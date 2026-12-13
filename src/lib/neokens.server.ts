@@ -6,6 +6,7 @@ import {
   getNeokensConfig,
 } from "@/services/neokens.server";
 import { generateOptimisationProposals } from "@/services/self-improve.server";
+import { getIntegrationsHealth } from "@/services/external-adapters.server";
 import type { RoutingMode } from "@/domain/ai-router";
 
 function parseRoutingMode(val: unknown): RoutingMode {
@@ -111,6 +112,7 @@ export async function getModelCommandCentreData() {
       costSummary: { todayCents: 0, monthCents: 0, totalCalls: 0, cacheHits: 0 },
       prompts: [],
       proposals: [],
+      integrations: getIntegrationsHealth(),
     };
   }
 
@@ -221,6 +223,7 @@ export async function getModelCommandCentreData() {
       system_instructions: String(p.system_instructions),
     })),
     proposals: await generateOptimisationProposals(ctx.db, ctx.workspaceId),
+    integrations: getIntegrationsHealth(),
   };
 }
 
@@ -318,6 +321,16 @@ export async function updateNeokensRoutingAndBudget(input: {
     updated_at: new Date().toISOString(),
   });
   return { ok: true };
+}
+
+export async function setEmergencySpendingStop(enabled: boolean) {
+  const ctx = await requireWorkspaceMember();
+  await ctx.db.from("neokens_gateway_config").upsert({
+    workspace_id: ctx.workspaceId,
+    daily_limit_cents: enabled ? 0 : 5000,
+    updated_at: new Date().toISOString(),
+  });
+  return { ok: true, emergencyStopActive: enabled };
 }
 
 export async function clearWorkspaceAiCache() {

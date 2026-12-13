@@ -1,7 +1,13 @@
 import { isMissingTableError, requireWorkspaceMember } from "@/services/supabase-console.server";
-import { runNexusOrchestration, type MuseInteractionMode } from "@/services/nexus.server";
-import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
-import { UNIVERSAL_CAPABILITY_REGISTRY } from "@/domain/capability-registry";
+import {
+  executeNexusCapabilityNodes,
+  runNexusOrchestration,
+  type MuseInteractionMode,
+} from "@/services/nexus.server";
+import {
+  UNIVERSAL_CAPABILITY_REGISTRY,
+  type PlannedTaskStep,
+} from "@/domain/capability-registry";
 
 export async function getMuseWorkspaceState(conversationId?: string) {
   const ctx = await requireWorkspaceMember();
@@ -239,39 +245,66 @@ export async function decideNexusTaskGraph(
     return { status: "cancelled", summary: "Task cancelled and budget reservation released." };
   }
 
-  const ai = await executeIntelligentTask({
+  const rawPlan =
+    typeof graph.plan_summary === "object" &&
+    graph.plan_summary !== null &&
+    "steps" in graph.plan_summary &&
+    Array.isArray(graph.plan_summary.steps)
+      ? graph.plan_summary.steps
+      : [];
+
+  const steps: PlannedTaskStep[] = rawPlan
+    .filter((s: unknown): s is Record<string, unknown> => typeof s === "object" && s !== null)
+    .map((s: Record<string, unknown>, idx: number) => ({
+      stepOrder: typeof s["stepOrder"] === "number" ? s["stepOrder"] : idx + 1,
+      capabilityId:
+        typeof s["capabilityId"] === "string" ? s["capabilityId"] : "neokens_inference",
+      assignedAgent:
+        typeof s["assignedAgent"] === "string" ? s["assignedAgent"] : "trinity_ceo",
+      tier:
+        s["tier"] === 0 || s["tier"] === 1 || s["tier"] === 2 || s["tier"] === 3 || s["tier"] === 4
+          ? s["tier"]
+          : 2,
+      requiresApproval: Boolean(s["requiresApproval"]),
+      estimatedCostCents:
+        typeof s["estimatedCostCents"] === "number" ? s["estimatedCostCents"] : 0,
+      description:
+        typeof s["description"] === "string" ? s["description"] : String(graph.objective),
+    }));
+
+  const exec = await executeNexusCapabilityNodes({
     db: ctx.db,
     workspaceId: ctx.workspaceId,
     userId: ctx.userId,
-    agentId: "trinity_ceo",
-    taskCategory: "strategic_reasoning",
-    routingMode: "balanced",
-    instructions:
-      "The owner approved this NEXUS execution plan. Provide a concise execution summary and next operational step.",
-    prompt: `Approved Objective: ${String(graph.objective)}`,
+    graphId,
+    objective: String(graph.objective),
+    businessContext: "Approved by owner in MUSE Command Centre.",
+    steps,
   });
+
+  const hasBlocked = exec.reports.some((r) => r.status === "blocked");
+  const hasFailed = exec.reports.some((r) => r.status === "failed");
+  const finalStatus = hasFailed ? "failed" : hasBlocked ? "blocked" : "completed";
+  const summary = exec.reports
+    .map((r) => `Step ${r.stepOrder} [${r.capabilityId} · ${r.status}]: ${r.summary}`)
+    .join("\n\n");
 
   await ctx.db
     .from("nexus_task_graphs")
     .update({
-      status: "completed",
+      status: finalStatus,
       approved_by: ctx.userId,
       approved_at: new Date().toISOString(),
-      actual_cost_cents: ai.estimatedCostCents ?? 0,
-      result_summary: ai.text,
+      actual_cost_cents: exec.totalCostCents,
+      result_summary: summary,
       updated_at: new Date().toISOString(),
     })
     .eq("id", graphId);
 
   await ctx.db
-    .from("nexus_task_nodes")
-    .update({ status: "completed" })
-    .eq("graph_id", graphId);
-
-  await ctx.db
     .from("budget_reservations")
-    .update({ status: "reconciled", actual_cents: ai.estimatedCostCents ?? 0 })
+    .update({ status: "reconciled", actual_cents: exec.totalCostCents })
     .eq("graph_id", graphId);
 
-  return { status: "completed", summary: ai.text };
+  return { status: finalStatus, summary };
 }

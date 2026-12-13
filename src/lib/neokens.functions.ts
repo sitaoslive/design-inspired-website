@@ -5,6 +5,7 @@ import {
   disconnectNeokensGateway,
   getModelCommandCentreData,
   runNeokensWizardSmokeTest,
+  setEmergencySpendingStop,
   testAndSyncNeokens,
   updateNeokensRoutingAndBudget,
 } from "./neokens.server";
@@ -44,3 +45,7 @@ export const updateNeokensRoutingFn = createServerFn({ method: "POST" })
 export const clearWorkspaceAiCacheFn = createServerFn({ method: "POST" }).handler(async () =>
   clearWorkspaceAiCache(),
 );
+
+export const setEmergencyStopFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ enabled: z.boolean() }).parse(d))
+  .handler(async ({ data }) => setEmergencySpendingStop(data.enabled));

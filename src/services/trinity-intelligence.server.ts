@@ -168,7 +168,8 @@ export async function executeIntelligentTask(
     for (const row of todayLogs ?? []) {
       spentToday += Number(row.actual_cost_usd_cents ?? row.estimated_cost_usd_cents ?? 0);
     }
-    if (dailyLimit > 0 && spentToday >= dailyLimit) {
+    if (dailyLimit === 0 || (dailyLimit > 0 && spentToday >= dailyLimit)) {
+      const code = dailyLimit === 0 ? "emergency_spending_stop_active" : "daily_budget_limit_reached";
       await params.db.from("ai_execution_logs").insert({
         request_id: requestId,
         workspace_id: params.workspaceId,
@@ -178,9 +179,13 @@ export async function executeIntelligentTask(
         provider: "none",
         model_id: "none",
         status: "budget_blocked",
-        error_code: "daily_budget_limit_reached",
+        error_code: code,
       });
-      throw new Error("Daily AI budget limit reached. Adjust budget in Model Command Centre.");
+      throw new Error(
+        dailyLimit === 0
+          ? "Emergency Spending Stop is active (daily limit is $0.00). Restore budget in Model Command Centre."
+          : "Daily AI budget limit reached. Adjust budget in Model Command Centre.",
+      );
     }
   }
 

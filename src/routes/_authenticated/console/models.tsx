@@ -7,6 +7,7 @@ import {
   Database,
   KeyRound,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Trash2,
   Zap,
@@ -17,6 +18,7 @@ import {
   disconnectNeokensFn,
   getModelCommandCentreFn,
   runNeokensSmokeTestFn,
+  setEmergencyStopFn,
   testAndSyncNeokensFn,
   updateNeokensRoutingFn,
 } from "@/lib/neokens.functions";
@@ -109,6 +111,21 @@ function ModelCommandCentrePage() {
     },
   });
 
+  const stopMut = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      const headers = await getConsoleAuthHeaders();
+      return setEmergencyStopFn({ data: { enabled }, headers });
+    },
+    onSuccess: async (res) => {
+      setStatusMsg(
+        res.emergencyStopActive
+          ? "Emergency Spending Stop ACTIVATED — paid AI execution paused."
+          : "Emergency Spending Stop cleared — daily budget restored to $50.00.",
+      );
+      await invalidate();
+    },
+  });
+
   const routingMut = useMutation({
     mutationFn: async () => {
       const headers = await getConsoleAuthHeaders();
@@ -116,7 +133,9 @@ function ModelCommandCentrePage() {
         data: {
           defaultRoutingMode: routingMode,
           ...(manualModelId.trim() ? { manualModelId: manualModelId.trim() } : {}),
-          dailyLimitCents: Number(dailyLimit) || 5000,
+          dailyLimitCents: Number.isFinite(Number(dailyLimit))
+            ? Math.max(0, Math.round(Number(dailyLimit)))
+            : 5000,
           weeklyLimitCents: Number(weeklyLimit) || 25000,
           monthlyLimitCents: Number(monthlyLimit) || 100000,
         },
@@ -410,6 +429,54 @@ function ModelCommandCentrePage() {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* J. Unified Integrations Health & Emergency Spending Stop */}
+      <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="eyebrow">— Unified Integrations &amp; Safety Controls</p>
+            <h3 className="font-display text-xl">Provider Health &amp; Emergency Spending Stop</h3>
+          </div>
+          <button
+            type="button"
+            disabled={stopMut.isPending}
+            onClick={() => stopMut.mutate(d?.connection.dailyLimitCents !== 0)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider ${
+              d?.connection.dailyLimitCents === 0
+                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                : "bg-destructive/20 text-destructive border border-destructive/40"
+            }`}
+          >
+            <ShieldAlert className="size-3.5" />
+            {d?.connection.dailyLimitCents === 0
+              ? "Clear Emergency Stop ($50/day)"
+              : "Trigger Emergency Spending Stop"}
+          </button>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {(d?.integrations ?? []).map((item) => (
+            <div
+              key={item.provider}
+              className="rounded-xl border border-border bg-background p-3 text-xs space-y-1"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono uppercase">{item.provider}</span>
+                <span
+                  className={item.configured ? "text-emerald-400 font-semibold" : "text-primary font-semibold"}
+                >
+                  {item.configured ? "READY" : "CONFIG"}
+                </span>
+              </div>
+              {!item.configured && item.missingEnv.length > 0 && (
+                <p className="font-mono text-[10px] text-muted-foreground break-all">
+                  {item.missingEnv.join(", ")}
+                </p>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 
