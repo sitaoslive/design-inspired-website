@@ -18,6 +18,9 @@ export const Route = createFileRoute("/_authenticated/studio")({
   validateSearch: z.object({
     name: z.string().optional(),
     projectId: z.string().uuid().optional(),
+    prefillTitle: z.string().optional(),
+    prefillPrompt: z.string().optional(),
+    quality: z.enum(["FAST", "PRO", "CINEMA"]).optional(),
   }),
   component: InteractiveStudioPage,
   head: () => ({
@@ -26,16 +29,17 @@ export const Route = createFileRoute("/_authenticated/studio")({
 });
 
 function InteractiveStudioPage() {
-  const { name, projectId: searchProjectId } = Route.useSearch();
+  const { name, projectId: searchProjectId, prefillTitle, prefillPrompt, quality } =
+    Route.useSearch();
   const qc = useQueryClient();
   const initialStudio =
     studios.find((s) => s.name === name)?.name ?? studios[1].name;
 
   const [selectedStudio, setSelectedStudio] = useState(initialStudio);
   const [selectedProjectId, setSelectedProjectId] = useState(searchProjectId ?? "");
-  const [qualityMode, setQualityMode] = useState<"FAST" | "PRO" | "CINEMA">("PRO");
-  const [title, setTitle] = useState("");
-  const [prompt, setPrompt] = useState("");
+  const [qualityMode, setQualityMode] = useState<"FAST" | "PRO" | "CINEMA">(quality ?? "PRO");
+  const [title, setTitle] = useState(prefillTitle ?? "");
+  const [prompt, setPrompt] = useState(prefillPrompt ?? "");
 
   const projectsQuery = useQuery({
     queryKey: ["customer-projects"],
@@ -237,6 +241,30 @@ function InteractiveStudioPage() {
               <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-4 font-sans text-sm">
                 {runMut.data.outputText}
               </pre>
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="font-mono text-[10px] uppercase text-muted-foreground mr-1">
+                  Refine next pass:
+                </span>
+                {[
+                  "More cinematic",
+                  "More minimal",
+                  "More luxurious",
+                  "Keep product consistent",
+                ].map((pill) => (
+                  <button
+                    key={pill}
+                    type="button"
+                    onClick={() =>
+                      setPrompt((prev) =>
+                        prev.trim() ? `${prev.trim()} — Refinement: ${pill}` : `Refine previous output: ${pill}`,
+                      )
+                    }
+                    className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary hover:text-primary"
+                  >
+                    {pill}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">

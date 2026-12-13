@@ -12,10 +12,15 @@ import {
   listCustomerProjectsFn,
   updateCustomerStudioProgressFn,
 } from "@/lib/customer-projects.functions";
-import { getCustomerWorkspaceExtrasFn, saveBrandDnaFn } from "@/lib/studios.functions";
+import {
+  extractBrandDnaFromWebsiteFn,
+  getCustomerWorkspaceExtrasFn,
+  saveBrandDnaFn,
+} from "@/lib/studios.functions";
 import { studios } from "@/lib/site-content";
 import type { StudioStageStatus } from "@/lib/customer-projects.server";
 import { CustomerSupportPanel } from "@/components/studio/CustomerSupportPanel";
+import { UniversalCreateCard } from "@/components/studio/UniversalCreateCard";
 
 export const Route = createFileRoute("/_authenticated/account")({
   component: Account,
@@ -59,6 +64,7 @@ function Account() {
   const [dnaTone, setDnaTone] = useState("");
   const [dnaColors, setDnaColors] = useState("");
   const [dnaStyle, setDnaStyle] = useState("");
+  const [dnaWebsiteUrl, setDnaWebsiteUrl] = useState("");
   const [dnaSavedMsg, setDnaSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -119,6 +125,29 @@ function Account() {
       setDnaSavedMsg("Trinity Brand DNA saved.");
       await qc.invalidateQueries({ queryKey: ["customer-workspace-extras"] });
     },
+  });
+
+  const extractDnaMut = useMutation({
+    mutationFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return extractBrandDnaFromWebsiteFn({
+        data: { websiteUrl: dnaWebsiteUrl.trim() },
+        headers,
+      });
+    },
+    onSuccess: (res) => {
+      setDnaBrand(res.brand_name);
+      setDnaAudience(res.audience);
+      setDnaTone(res.tone);
+      setDnaColors(res.colors);
+      setDnaStyle(res.visual_style);
+      setDnaSavedMsg(
+        res.sourceStatus === "fetched"
+          ? `Extracted from website (${res.industry}) — review and click Save Brand DNA.`
+          : `Inferred from domain (${res.industry}) — review and click Save Brand DNA.`,
+      );
+    },
+    onError: (err) => setDnaSavedMsg(err.message),
   });
 
   const save = useMutation({
@@ -232,6 +261,8 @@ function Account() {
       </div>
       {save.isError && <p className="mt-4 text-sm text-destructive">{save.error.message}</p>}
 
+      <UniversalCreateCard brandIndustryHint={dnaStyle || dnaAudience} />
+
       {/* Trinity Brand DNA */}
       <div className="mt-16 rounded-2xl border border-border bg-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -240,6 +271,23 @@ function Account() {
             <h2 className="mt-1 font-display text-3xl">Your Brand Code</h2>
           </div>
           {dnaSavedMsg && <span className="text-xs text-primary">{dnaSavedMsg}</span>}
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="url"
+            placeholder="Method A: Enter your website URL (https://...) to auto-extract Brand DNA"
+            value={dnaWebsiteUrl}
+            onChange={(e) => setDnaWebsiteUrl(e.target.value)}
+            className="flex-1 rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+          />
+          <button
+            type="button"
+            disabled={!dnaWebsiteUrl.trim() || extractDnaMut.isPending}
+            onClick={() => extractDnaMut.mutate()}
+            className="rounded-full border border-primary/60 px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary hover:bg-primary/10 disabled:opacity-50"
+          >
+            {extractDnaMut.isPending ? "Extracting…" : "Auto-Fill from Website"}
+          </button>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <input

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   createCustomerProductionBible,
   deleteCustomerAsset,
+  extractBrandDnaFromWebsite,
   getCustomerWorkspaceExtras,
   regenerateCustomerBibleScene,
   runCustomerStudioJob,
@@ -99,3 +100,7 @@ export const submitSupportInquiryFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => submitSupportInquiry(data));
+
+export const extractBrandDnaFromWebsiteFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ websiteUrl: z.string().url().max(400) }).parse(d))
+  .handler(async ({ data }) => extractBrandDnaFromWebsite(data.websiteUrl));

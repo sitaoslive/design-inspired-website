@@ -9,6 +9,7 @@ import {
 } from "@/services/continuity.server";
 import { mapCustomerModeToRouting, type CustomerQualityMode } from "@/domain/ai-router";
 import { sendTelegramAlert } from "@/services/telegram.server";
+import { sanitizeUntrustedScrapedText } from "@/services/research.server";
 import { getStudioCreditCost } from "./studio-pricing";
 
 export interface BrandDnaRow {
@@ -342,4 +343,120 @@ export async function submitSupportInquiry(input: {
   } catch (err) {
     throw new Error(err instanceof Error ? err.message : "Could not submit inquiry", { cause: err });
   }
+}
+
+export function isSafePublicWebsiteUrl(rawUrl: string): URL {
+  const parsed = new URL(rawUrl.trim());
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error("Only http/https website URLs are supported.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.startsWith("127.") ||
+    host.startsWith("10.") ||
+    host.startsWith("192.168.") ||
+    host.startsWith("169.254.") ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+    host === "::1"
+  ) {
+    throw new Error("Private or local network URLs are not permitted.");
+  }
+  return parsed;
+}
+
+export async function extractBrandDnaFromWebsite(websiteUrl: string): Promise<
+  BrandDnaRow & { industry: string; sourceStatus: "fetched" | "domain_only" }
+> {
+  const userId = await requireCustomerUserId();
+  const safeUrl = isSafePublicWebsiteUrl(websiteUrl);
+  const db = getConsoleAdminClient();
+
+  let pageSnippet = "";
+  let sourceStatus: "fetched" | "domain_only" = "domain_only";
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(safeUrl.toString(), {
+        method: "GET",
+        signal: controller.signal,
+        headers: { "user-agent": "TrinityAI-BrandExtractor/1.0" },
+      });
+      if (res.ok) {
+        const html = (await res.text()).slice(0, 48_000);
+        const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+        const descMatch = /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i.exec(html);
+        const stripped = html
+          .replace(/<script[\s\S]*?<\/script>/gi, " ")
+          .replace(/<style[\s\S]*?<\/style>/gi, " ")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 1800);
+        pageSnippet = sanitizeUntrustedScrapedText(
+          `Title: ${titleMatch?.[1] ?? ""}\nMeta: ${descMatch?.[1] ?? ""}\nText: ${stripped}`,
+        );
+        sourceStatus = "fetched";
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    sourceStatus = "domain_only";
+  }
+
+  const ai = await executeIntelligentTask({
+    db,
+    userId,
+    taskCategory: "data_extraction",
+    routingMode: "economy",
+    instructions:
+      "Extract a concise Brand DNA JSON object with keys: brand_name, industry, audience, tone, colors, visual_style. Return ONLY valid JSON. Do not invent facts if absent; infer cleanly from the domain/title.",
+    prompt: `Website: ${safeUrl.toString()}\nContent:\n${pageSnippet || `Domain only: ${safeUrl.hostname}`}`,
+  });
+
+  let parsed: Record<string, unknown> = {};
+  try {
+    const jsonMatch = /\{[\s\S]*\}/.exec(ai.text);
+    if (jsonMatch) {
+      const raw: unknown = JSON.parse(jsonMatch[0]);
+      if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
+        parsed = Object.fromEntries(Object.entries(raw));
+      }
+    }
+  } catch {
+    parsed = {};
+  }
+
+  return {
+    brand_name:
+      typeof parsed["brand_name"] === "string" && parsed["brand_name"].trim()
+        ? parsed["brand_name"].trim()
+        : safeUrl.hostname.replace(/^www\./, ""),
+    industry:
+      typeof parsed["industry"] === "string" && parsed["industry"].trim()
+        ? parsed["industry"].trim()
+        : "E-commerce & Brand",
+    audience:
+      typeof parsed["audience"] === "string" && parsed["audience"].trim()
+        ? parsed["audience"].trim()
+        : "Modern digital buyers",
+    tone:
+      typeof parsed["tone"] === "string" && parsed["tone"].trim()
+        ? parsed["tone"].trim()
+        : "Confident, refined, conversion-focused",
+    colors:
+      typeof parsed["colors"] === "string" && parsed["colors"].trim()
+        ? parsed["colors"].trim()
+        : "Near-black obsidian, crisp white, warm accent",
+    visual_style:
+      typeof parsed["visual_style"] === "string" && parsed["visual_style"].trim()
+        ? parsed["visual_style"].trim()
+        : "Editorial, high-contrast, cinematic",
+    references_notes: `Extracted from ${safeUrl.toString()} (${sourceStatus})`,
+    sourceStatus,
+  };
 }
