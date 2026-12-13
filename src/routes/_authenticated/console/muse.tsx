@@ -1,0 +1,225 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { Check, MessageSquarePlus, Send, ShieldAlert, Sparkles, X } from "lucide-react";
+import { getConsoleAuthHeaders } from "@/lib/console-client";
+import {
+  decideNexusGraphFn,
+  getMuseStateFn,
+  sendMuseMessageFn,
+} from "@/lib/muse.functions";
+import type { MuseInteractionMode } from "@/services/nexus.server";
+import { formatUsdFromCents } from "@/domain/pricing";
+
+export const Route = createFileRoute("/_authenticated/console/muse")({
+  component: MuseAssistantPage,
+});
+
+function MuseAssistantPage() {
+  const qc = useQueryClient();
+  const [selectedConvId, setSelectedConvId] = useState<string | undefined>(undefined);
+  const [mode, setMode] = useState<MuseInteractionMode>("ASK");
+  const [input, setInput] = useState("");
+
+  const stateQuery = useQuery({
+    queryKey: ["console-muse", selectedConvId],
+    queryFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return getMuseStateFn({
+        data: selectedConvId ? { conversationId: selectedConvId } : undefined,
+        headers,
+      });
+    },
+  });
+
+  const sendMut = useMutation({
+    mutationFn: async () => {
+      const headers = await getConsoleAuthHeaders();
+      return sendMuseMessageFn({
+        data: {
+          mode,
+          message: input,
+          ...(selectedConvId ? { conversationId: selectedConvId } : {}),
+        },
+        headers,
+      });
+    },
+    onSuccess: async (res) => {
+      setInput("");
+      setSelectedConvId(res.conversationId);
+      await qc.invalidateQueries({ queryKey: ["console-muse"] });
+    },
+  });
+
+  const decideMut = useMutation({
+    mutationFn: async (vars: { graphId: string; decision: "approve" | "cancel" }) => {
+      const headers = await getConsoleAuthHeaders();
+      return decideNexusGraphFn({ data: vars, headers });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
+  });
+
+  function handleSend(e: FormEvent) {
+    e.preventDefault();
+    if (!input.trim()) return;
+    sendMut.mutate();
+  }
+
+  const state = stateQuery.data;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="eyebrow">— Personal Executive Assistant</p>
+          <h2 className="mt-1 font-display text-3xl">
+            MUSE <span className="text-primary">× NEXUS</span>
+          </h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(["ASK", "PLAN", "EXECUTE"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-widest transition ${
+                mode === m
+                  ? "border-primary bg-primary text-primary-foreground shadow-glow"
+                  : "border-border bg-card text-muted-foreground hover:border-primary"
+              }`}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[240px_1fr_320px]">
+        {/* Conversations */}
+        <div className="rounded-2xl border border-border bg-card p-3 space-y-2">
+          <button
+            type="button"
+            onClick={() => setSelectedConvId(undefined)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary/50 py-2 text-xs font-bold uppercase text-primary"
+          >
+            <MessageSquarePlus className="size-3.5" /> New Thread
+          </button>
+          {(state?.conversations ?? []).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setSelectedConvId(c.id)}
+              className={`w-full truncate rounded-xl border px-3 py-2 text-left text-xs ${
+                (selectedConvId ?? state?.activeConversationId) === c.id
+                  ? "border-primary bg-primary/10"
+                  : "border-border hover:border-primary/50"
+              }`}
+            >
+              {c.title}
+            </button>
+          ))}
+        </div>
+
+        {/* Conversation Feed */}
+        <div className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 min-h-[460px]">
+          <div className="space-y-3 overflow-y-auto max-h-[420px] pr-1">
+            {(state?.messages ?? []).length === 0 ? (
+              <div className="py-12 text-center text-sm text-muted-foreground">
+                <Sparkles className="mx-auto mb-3 size-6 text-primary" />
+                Ask MUSE about revenue, priorities, or switch to <strong>PLAN</strong> /{" "}
+                <strong>EXECUTE</strong> to orchestrate NEXUS workflows.
+              </div>
+            ) : (
+              state?.messages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`rounded-xl border p-3 text-sm ${
+                    msg.role === "owner"
+                      ? "ml-8 border-primary/40 bg-primary/10"
+                      : "mr-8 border-border bg-background"
+                  }`}
+                >
+                  <p className="mb-1 font-mono text-[10px] uppercase text-muted-foreground">
+                    {msg.role === "owner" ? "Owner" : "MUSE"} · {msg.mode}
+                  </p>
+                  <pre className="whitespace-pre-wrap font-sans">{msg.content}</pre>
+                </div>
+              ))
+            )}
+          </div>
+
+          <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-border pt-4">
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={`[${mode}] Ask MUSE or give an executive objective…`}
+              className="flex-1 rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={sendMut.isPending || !input.trim()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-primary-foreground"
+            >
+              <Send className="size-3.5" /> {sendMut.isPending ? "Running…" : mode}
+            </button>
+          </form>
+        </div>
+
+        {/* NEXUS Task Graphs & Capability Registry */}
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="size-4 text-primary" />
+              <p className="eyebrow">— NEXUS Task Graphs & Approvals</p>
+            </div>
+            {(state?.taskGraphs ?? []).length === 0 ? (
+              <p className="text-xs text-muted-foreground">No active task graphs.</p>
+            ) : (
+              state?.taskGraphs.map((g) => (
+                <div key={g.id} className="rounded-xl border border-border bg-background p-3 text-xs space-y-2">
+                  <p className="font-medium">{g.objective}</p>
+                  <p className="text-muted-foreground">
+                    Status: <strong className="text-primary">{g.status}</strong> · Est.{" "}
+                    {formatUsdFromCents(g.estimated_cost_cents)}
+                  </p>
+                  {g.status === "awaiting_approval" && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => decideMut.mutate({ graphId: g.id, decision: "approve" })}
+                        className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground"
+                      >
+                        <Check className="size-3" /> Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => decideMut.mutate({ graphId: g.id, decision: "cancel" })}
+                        className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-[11px]"
+                      >
+                        <X className="size-3" /> Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
+            <p className="eyebrow">— Capability Registry ({state?.capabilities.length ?? 0})</p>
+            <div className="max-h-48 space-y-1.5 overflow-y-auto">
+              {(state?.capabilities ?? []).map((c) => (
+                <div key={c.toolId} className="flex items-center justify-between text-[11px]">
+                  <span className="font-mono">{c.toolId}</span>
+                  <span className="text-muted-foreground">
+                    Tier {c.defaultTier} {c.requiresApproval ? "· Approval" : ""}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

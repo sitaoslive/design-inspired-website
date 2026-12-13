@@ -29,6 +29,7 @@ import { Route as AuthenticatedConsoleIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedConsoleBrainRouteImport } from './routes/_authenticated/console/brain'
 import { Route as AuthenticatedConsoleDashboardRouteImport } from './routes/_authenticated/console/dashboard'
 import { Route as AuthenticatedConsoleModelsRouteImport } from './routes/_authenticated/console/models'
+import { Route as AuthenticatedConsoleMuseRouteImport } from './routes/_authenticated/console/muse'
 import { Route as AuthenticatedConsolePipelineRouteImport } from './routes/_authenticated/console/pipeline'
 import { Route as AuthenticatedConsoleProspectsRouteImport } from './routes/_authenticated/console/prospects'
 import { Route as AuthenticatedConsoleQueueRouteImport } from './routes/_authenticated/console/queue'
@@ -140,6 +141,12 @@ const AuthenticatedConsoleModelsRoute =
     path: '/models',
     getParentRoute: () => AuthenticatedConsoleRouteRoute,
   } as any)
+const AuthenticatedConsoleMuseRoute =
+  AuthenticatedConsoleMuseRouteImport.update({
+    id: '/muse',
+    path: '/muse',
+    getParentRoute: () => AuthenticatedConsoleRouteRoute,
+  } as any)
 const AuthenticatedConsolePipelineRoute =
   AuthenticatedConsolePipelineRouteImport.update({
     id: '/pipeline',
@@ -193,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/console/brain': typeof AuthenticatedConsoleBrainRoute
   '/console/dashboard': typeof AuthenticatedConsoleDashboardRoute
   '/console/models': typeof AuthenticatedConsoleModelsRoute
+  '/console/muse': typeof AuthenticatedConsoleMuseRoute
   '/console/pipeline': typeof AuthenticatedConsolePipelineRoute
   '/console/prospects': typeof AuthenticatedConsoleProspectsRoute
   '/console/queue': typeof AuthenticatedConsoleQueueRoute
@@ -219,6 +227,7 @@ export interface FileRoutesByTo {
   '/console/brain': typeof AuthenticatedConsoleBrainRoute
   '/console/dashboard': typeof AuthenticatedConsoleDashboardRoute
   '/console/models': typeof AuthenticatedConsoleModelsRoute
+  '/console/muse': typeof AuthenticatedConsoleMuseRoute
   '/console/pipeline': typeof AuthenticatedConsolePipelineRoute
   '/console/prospects': typeof AuthenticatedConsoleProspectsRoute
   '/console/queue': typeof AuthenticatedConsoleQueueRoute
@@ -248,6 +257,7 @@ export interface FileRoutesById {
   '/_authenticated/console/brain': typeof AuthenticatedConsoleBrainRoute
   '/_authenticated/console/dashboard': typeof AuthenticatedConsoleDashboardRoute
   '/_authenticated/console/models': typeof AuthenticatedConsoleModelsRoute
+  '/_authenticated/console/muse': typeof AuthenticatedConsoleMuseRoute
   '/_authenticated/console/pipeline': typeof AuthenticatedConsolePipelineRoute
   '/_authenticated/console/prospects': typeof AuthenticatedConsoleProspectsRoute
   '/_authenticated/console/queue': typeof AuthenticatedConsoleQueueRoute
@@ -277,6 +287,7 @@ export interface FileRouteTypes {
     | '/console/brain'
     | '/console/dashboard'
     | '/console/models'
+    | '/console/muse'
     | '/console/pipeline'
     | '/console/prospects'
     | '/console/queue'
@@ -303,6 +314,7 @@ export interface FileRouteTypes {
     | '/console/brain'
     | '/console/dashboard'
     | '/console/models'
+    | '/console/muse'
     | '/console/pipeline'
     | '/console/prospects'
     | '/console/queue'
@@ -331,6 +343,7 @@ export interface FileRouteTypes {
     | '/_authenticated/console/brain'
     | '/_authenticated/console/dashboard'
     | '/_authenticated/console/models'
+    | '/_authenticated/console/muse'
     | '/_authenticated/console/pipeline'
     | '/_authenticated/console/prospects'
     | '/_authenticated/console/queue'
@@ -501,6 +514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConsoleModelsRouteImport
       parentRoute: typeof AuthenticatedConsoleRouteRoute
     }
+    '/_authenticated/console/muse': {
+      id: '/_authenticated/console/muse'
+      path: '/muse'
+      fullPath: '/console/muse'
+      preLoaderRoute: typeof AuthenticatedConsoleMuseRouteImport
+      parentRoute: typeof AuthenticatedConsoleRouteRoute
+    }
     '/_authenticated/console/pipeline': {
       id: '/_authenticated/console/pipeline'
       path: '/pipeline'
@@ -550,6 +570,7 @@ interface AuthenticatedConsoleRouteRouteChildren {
   AuthenticatedConsoleBrainRoute: typeof AuthenticatedConsoleBrainRoute
   AuthenticatedConsoleDashboardRoute: typeof AuthenticatedConsoleDashboardRoute
   AuthenticatedConsoleModelsRoute: typeof AuthenticatedConsoleModelsRoute
+  AuthenticatedConsoleMuseRoute: typeof AuthenticatedConsoleMuseRoute
   AuthenticatedConsolePipelineRoute: typeof AuthenticatedConsolePipelineRoute
   AuthenticatedConsoleProspectsRoute: typeof AuthenticatedConsoleProspectsRoute
   AuthenticatedConsoleQueueRoute: typeof AuthenticatedConsoleQueueRoute
@@ -561,6 +582,7 @@ const AuthenticatedConsoleRouteRouteChildren: AuthenticatedConsoleRouteRouteChil
     AuthenticatedConsoleBrainRoute: AuthenticatedConsoleBrainRoute,
     AuthenticatedConsoleDashboardRoute: AuthenticatedConsoleDashboardRoute,
     AuthenticatedConsoleModelsRoute: AuthenticatedConsoleModelsRoute,
+    AuthenticatedConsoleMuseRoute: AuthenticatedConsoleMuseRoute,
     AuthenticatedConsolePipelineRoute: AuthenticatedConsolePipelineRoute,
     AuthenticatedConsoleProspectsRoute: AuthenticatedConsoleProspectsRoute,
     AuthenticatedConsoleQueueRoute: AuthenticatedConsoleQueueRoute,
