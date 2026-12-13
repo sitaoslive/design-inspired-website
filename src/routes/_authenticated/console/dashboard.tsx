@@ -165,6 +165,34 @@ function ConsoleDashboardPage() {
           ))}
         </div>
       </div>
+
+      {/* Contact & Support Inquiries */}
+      <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+        <div>
+          <p className="eyebrow">— Customer Support &amp; Contact Inquiries</p>
+          <h3 className="mt-1 font-display text-2xl">
+            Recent Inquiries ({data?.supportInquiries.length ?? 0})
+          </h3>
+        </div>
+        {(data?.supportInquiries ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No support or contact inquiries recorded yet.</p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {data?.supportInquiries.map((inq) => (
+              <div key={inq.id} className="rounded-xl border border-border bg-background p-4 text-xs space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono uppercase text-primary">{inq.topic}</span>
+                  <span className="font-mono text-muted-foreground">{inq.created_at.slice(0, 10)}</span>
+                </div>
+                <p className="font-semibold text-sm">
+                  {inq.name} · <span className="text-muted-foreground">{inq.email}</span>
+                </p>
+                <p className="text-muted-foreground">{inq.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
