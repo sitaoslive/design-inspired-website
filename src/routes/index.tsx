@@ -44,7 +44,7 @@ function Index() {
               Meet the next generation of AI-powered creative production. Create breathtaking advertisements, cinematic videos, extraordinary websites and complete marketing campaigns from one intelligent platform.
             </p>
             <div className="flex flex-wrap gap-3">
-              <CtaLink to="/contact">Start creating</CtaLink>
+              <CtaLink to="/start">Start creating</CtaLink>
               <CtaLink to="/studios" variant="ghost">Explore Trinity</CtaLink>
             </div>
           </div>

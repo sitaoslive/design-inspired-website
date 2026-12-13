@@ -19,7 +19,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-3">
-          <Link to="/contact" className="hidden rounded-sm bg-primary px-4 py-2 text-xs font-bold uppercase tracking-widest text-primary-foreground transition hover:bg-primary-glow sm:inline-flex">
+          <Link to="/start" className="hidden rounded-sm bg-primary px-4 py-2 text-xs font-bold uppercase tracking-widest text-primary-foreground transition hover:bg-primary-glow sm:inline-flex">
             Start creating
           </Link>
           <button className="md:hidden" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
@@ -29,7 +29,7 @@ export function SiteHeader() {
       </div>
       {open && (
         <nav className="border-t border-border bg-background px-5 py-4 md:hidden" aria-label="Mobile">
-          {[...navLinks, { to: "/contact", label: "Contact" } as const].map((l) => (
+          {[...navLinks, { to: "/start", label: "Start creating" } as const, { to: "/contact", label: "Contact" } as const].map((l) => (
             <Link key={l.to} to={l.to} onClick={() => setOpen(false)} className="block py-3 font-display text-3xl">
               {l.label}
             </Link>
