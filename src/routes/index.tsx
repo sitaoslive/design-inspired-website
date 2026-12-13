@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
-import hero from "@/assets/hero.jpg.asset.json";
+import header from "@/assets/header.jpg.asset.json";
+import { Reveal } from "@/components/site/Reveal";
+import { studioImages } from "@/components/site/studio-images";
 import product from "@/assets/product.jpg.asset.json";
 import perfume from "@/assets/perfume.jpg.asset.json";
 import car from "@/assets/car.jpg.asset.json";
@@ -31,22 +33,33 @@ function Index() {
   return (
     <>
       {/* Hero */}
-      <section className="relative flex min-h-[100svh] items-end overflow-hidden pb-16 pt-32">
-        <img src={hero.url} alt="Director behind a cinema camera on a night film set" className="absolute inset-0 size-full object-cover opacity-70 grayscale contrast-125" fetchPriority="high" />
-        <div className="absolute inset-0 bg-linear-to-t from-background via-background/40 to-background/20" />
+      <section className="relative flex min-h-[100svh] items-end overflow-hidden pb-20 pt-32">
+        <div className="absolute inset-0 overflow-hidden">
+          <img src={header.url} alt="Cinematic night film set lit in orange" className="size-full object-cover opacity-80 animate-kenburns" fetchPriority="high" />
+        </div>
+        <div className="absolute inset-0 bg-linear-to-t from-background via-background/50 to-background/30" />
+        <div className="absolute inset-0 vignette" />
+        <div className="absolute inset-0 light-sweep" />
         <div className="absolute inset-0 film-grain" />
+        <div className="absolute inset-x-0 top-0 h-[6vh] bg-background" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 h-[6vh] bg-background" aria-hidden />
+        <div className="absolute right-5 top-24 hidden items-center gap-2 font-mono text-xs uppercase tracking-widest text-muted-foreground md:flex">
+          <span className="size-2 rounded-full bg-primary animate-blink" /> REC · 00:00:24:12
+        </div>
         <div className="relative mx-auto w-full max-w-7xl px-5">
-          <p className="eyebrow">— AI creative production by Trinity AD</p>
-          <h1 className="mt-5 font-display text-[clamp(3rem,9vw,8.5rem)]">
-            Your imagination.<br />Our <span className="text-primary">intelligence.</span><br />Limitless possibilities.
+          <p className="eyebrow animate-rise">— AI creative production by Trinity AD</p>
+          <h1 className="mt-5 font-display text-[clamp(3rem,9vw,8.5rem)] leading-[0.9]">
+            <span className="block animate-rise" style={{ animationDelay: "120ms" }}>Your imagination.</span>
+            <span className="block animate-rise" style={{ animationDelay: "260ms" }}>Our <span className="text-primary">intelligence.</span></span>
+            <span className="block animate-rise" style={{ animationDelay: "400ms" }}>Limitless possibilities.</span>
           </h1>
-          <div className="mt-8 grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
+          <div className="mt-10 grid gap-8 animate-rise md:grid-cols-[1fr_auto] md:items-end" style={{ animationDelay: "560ms" }}>
             <p className="max-w-xl text-lg text-muted-foreground">
-              Meet the next generation of AI-powered creative production. Create breathtaking advertisements, cinematic videos, extraordinary websites and complete marketing campaigns from one intelligent platform.
+              Describe your goal and Trinity's AI Creative Director turns it into a tailored production plan: ads, cinematic films, websites and full campaigns.
             </p>
             <div className="flex flex-wrap gap-3">
-              <CtaLink to="/start">Start creating</CtaLink>
-              <CtaLink to="/studios" variant="ghost">Explore Trinity</CtaLink>
+              <CtaLink to="/start">Start your project</CtaLink>
+              <CtaLink to="/studios" variant="ghost">Explore studios</CtaLink>
             </div>
           </div>
         </div>
@@ -82,16 +95,24 @@ function Index() {
       <section className="border-t border-border bg-secondary py-28">
         <div className="mx-auto max-w-7xl px-5">
           <SectionHead eyebrow="AI creative studios" title="Eight studios." accent="One intelligence." />
-          <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {studios.map((s, i) => (
-              <article key={s.name} className="group bg-card p-7 transition-colors hover:bg-accent">
-                <div className="flex items-center justify-between">
-                  <span className="eyebrow">{s.tag}</span>
-                  <span className="text-xs text-muted-foreground">0{i + 1}</span>
-                </div>
-                <h3 className="mt-10 font-display text-3xl transition-colors group-hover:text-primary">{s.name}</h3>
-                <p className="mt-3 text-sm text-muted-foreground">{s.text}</p>
-              </article>
+              <Reveal key={s.name} delay={(i % 4) * 80}>
+                <Link to="/start" search={{ studio: s.name }} className="group relative block aspect-[3/4] overflow-hidden rounded-2xl border border-border">
+                  <img src={studioImages[s.name] ?? header.url} alt={`${s.name} visual`} loading="lazy" className="absolute inset-0 size-full object-cover grayscale transition duration-700 group-hover:scale-105 group-hover:grayscale-0" />
+                  <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-transparent" />
+                  <div className="absolute inset-0 flex flex-col justify-between p-6">
+                    <div className="flex items-center justify-between">
+                      <span className="eyebrow">{s.tag}</span>
+                      <span className="font-mono text-xs text-muted-foreground">0{i + 1}</span>
+                    </div>
+                    <div>
+                      <h3 className="font-display text-3xl transition-colors group-hover:text-primary">{s.name}</h3>
+                      <p className="mt-2 max-h-0 overflow-hidden text-sm text-muted-foreground opacity-0 transition-all duration-500 group-hover:max-h-32 group-hover:opacity-100 group-focus-visible:max-h-32 group-focus-visible:opacity-100">{s.text}</p>
+                    </div>
+                  </div>
+                </Link>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -100,10 +121,14 @@ function Index() {
       {/* Cinema showcase */}
       <section className="mx-auto max-w-7xl px-5 py-28">
         <SectionHead eyebrow="Cinema Studio" title="Tell the" accent="whole story." text="From script to final cut: commercials, product films and brand stories planned shot by shot." />
-        <div className="relative mt-12 overflow-hidden rounded-2xl border border-border">
-          <img src={perfume.url} alt="Botanical perfume bottles among dark leaves" loading="lazy" className="grayscale transition duration-700 hover:grayscale-0 aspect-[16/9] w-full object-cover" />
+        <div className="relative mt-12 overflow-hidden rounded-2xl border border-border bg-black">
+          <div className="absolute inset-x-0 top-0 z-10 h-[8%] bg-background" aria-hidden />
+          <div className="absolute inset-x-0 bottom-0 z-10 h-[8%] bg-background" aria-hidden />
+          <img src={perfume.url} alt="Botanical perfume bottles among dark leaves" loading="lazy" className="aspect-[2.39/1] w-full object-cover transition duration-[2s] hover:scale-105" />
+          <div className="absolute inset-0 vignette" />
+          <div className="absolute left-6 top-[11%] z-20 font-mono text-[10px] uppercase tracking-widest text-muted-foreground md:left-10">SC 04 · TK 2 · 2.39:1</div>
           <div className="absolute inset-0 bg-linear-to-t from-background/90 to-transparent" />
-          <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between gap-4 p-6 md:p-10">
+          <div className="absolute bottom-[8%] left-0 right-0 z-20 flex items-end justify-between gap-4 p-6 md:p-10">
             <div className="min-w-0">
               <p className="eyebrow">Showcase</p>
               <p className="mt-2 font-display text-4xl md:text-6xl">Botanical refills</p>

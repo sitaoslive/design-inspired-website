@@ -12,25 +12,23 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
+    <div className="relative flex min-h-screen items-center overflow-hidden bg-background px-5">
+      <div className="absolute inset-0 vignette" />
+      <div className="absolute inset-0 film-grain" />
+      <div className="pointer-events-none absolute -right-40 top-1/4 size-[520px] rounded-full bg-primary/15 blur-3xl" />
+      <div className="relative mx-auto w-full max-w-7xl">
+        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground"><span className="text-primary">●</span> Scene missing · Take 404</p>
+        <h1 className="mt-6 font-display text-[clamp(5rem,18vw,16rem)] leading-[0.85]">Cut<span className="text-primary">.</span></h1>
+        <p className="mt-6 max-w-md text-lg text-muted-foreground">This page didn't make the final edit. It may have moved or never existed.</p>
+        <div className="mt-10 flex flex-wrap gap-3">
+          <Link to="/" className="rounded-full bg-primary px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-glow transition hover:bg-primary-glow">Back to home</Link>
+          <Link to="/start" className="rounded-full border border-border px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] transition hover:border-primary hover:text-primary">Start your project</Link>
         </div>
       </div>
     </div>
@@ -123,6 +121,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      void router.invalidate();
+      if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
+    });
+    return () => data.subscription.unsubscribe();
+  }, [router, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

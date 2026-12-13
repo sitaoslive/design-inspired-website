@@ -48,7 +48,7 @@ export const faqs = [
   { q: "Do I need any design or video experience?", a: "No. You describe what you want and the AI Creative Director turns it into a plan. Experienced teams can take full control of every scene and setting." },
   { q: "Who owns what I create?", a: "You do. Everything produced for your organisation belongs to your organisation." },
   { q: "Can Trinity AD's agency team work with us directly?", a: "Yes. Enterprise customers can work with the Trinity AD team, who use the same platform to run full-service productions." },
-  { q: "How does pricing work?", a: "Plans are billed monthly or annually and include creative credits. Extra credit packages are available whenever you need more. Talk to us for current pricing." },
+  { q: "How does pricing work?", a: "Plans are billed monthly or annually and include creative credits. Extra credit packages are available whenever you need more. Spark is $49, Director $99 and Studio $199 a month; Enterprise is custom." },
 ] as const;
 
 export const steps = [
