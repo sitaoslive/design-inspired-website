@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { studios } from "./site-content";
 
-export const studioNames = studios.map((s) => s.name);
+export const studioNames: readonly string[] = studios.map((s) => s.name);
 export const MAX_FILES = 4;
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
