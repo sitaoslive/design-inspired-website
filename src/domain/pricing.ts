@@ -2,7 +2,7 @@
 
 export const WOW_REEL_UPGRADE_CREDIT_CENTS = 49_700;
 export const WOW_REEL_UPGRADE_WINDOW_DAYS = 14;
-export const MONTHLY_REVENUE_TARGET_CENTS = 1_000_000; // $10,000 USD
+export const MONTHLY_REVENUE_TARGET_CENTS = 4_000_000; // $40,000 USD
 
 export interface OfferPriceInput {
   offerCode: string;

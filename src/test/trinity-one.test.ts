@@ -9,6 +9,8 @@ import {
   calculateServiceMarginPct,
   UNIVERSAL_SERVICE_CATALOGUE,
 } from "@/domain/service-catalogue";
+import { analyzeRevenueGap } from "@/domain/revenue-agent";
+import { getRecipesForStudio } from "@/domain/creative-recipes";
 
 describe("Trinity One — Personalisation, Universal Routing & SSRF Guards", () => {
   it("matches industry templates dynamically for restaurants, hotels, real estate, and fashion", () => {
@@ -51,5 +53,20 @@ describe("Trinity One — Personalisation, Universal Routing & SSRF Guards", () 
       projectCount: 0,
     });
     expect(alerts.map((a) => a.id)).toEqual(["low_credits", "missing_dna", "first_project"]);
+  });
+
+  it("calculates $40,000/mo revenue gap and returns studio creative recipes", () => {
+    const rev = analyzeRevenueGap({
+      collectedMonthCents: 1_000_000,
+      activeMrrCents: 350_000,
+      repliesWaiting: 2,
+      wowUpgradeEligibleCount: 1,
+    });
+    expect(rev.targetCents).toBe(4_000_000);
+    expect(rev.gapCents).toBe(3_000_000);
+    expect(rev.attainmentPct).toBe(25);
+    expect(rev.recoveryActions.length).toBeGreaterThanOrEqual(2);
+
+    expect(getRecipesForStudio("Cinema Studio").length).toBeGreaterThanOrEqual(2);
   });
 });

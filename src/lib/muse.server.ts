@@ -13,6 +13,7 @@ import {
   listGmailThreads,
   type GmailThreadSummary,
 } from "@/services/external-adapters.server";
+import { analyzeRevenueGap } from "@/domain/revenue-agent";
 
 export async function getMuseWorkspaceState(conversationId?: string) {
   const ctx = await requireWorkspaceMember();
@@ -180,8 +181,16 @@ export async function sendMuseMessage(input: {
     monthRevCents += Number(p.amount_usd_cents ?? 0) - Number(p.refunded_usd_cents ?? 0);
   }
 
+  const revGap = analyzeRevenueGap({
+    collectedMonthCents: monthRevCents,
+    activeMrrCents: 0,
+    repliesWaiting: repliedCount ?? 0,
+    wowUpgradeEligibleCount: 0,
+  });
+
   const businessContext = [
-    `Verified Financial Snapshot: Month revenue = $${(monthRevCents / 100).toFixed(2)}, Replies waiting = ${repliedCount ?? 0}`,
+    `Verified Financial Snapshot ($40,000 Target): Collected = $${(monthRevCents / 100).toFixed(2)} (${revGap.attainmentPct}%), Remaining Gap = $${(revGap.gapCents / 100).toFixed(2)}, Replies waiting = ${repliedCount ?? 0}`,
+    `Revenue Agent Recovery Focus: ${revGap.recoveryActions.join(" | ")}`,
     "Company Brain:",
     ...(brain ?? []).map((b) => `- [${b.category}] ${b.title}: ${String(b.content).slice(0, 200)}`),
     "Active Business Goals:",

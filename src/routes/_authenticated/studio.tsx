@@ -12,6 +12,7 @@ import {
 import { listCustomerProjectsFn } from "@/lib/customer-projects.functions";
 import { studios } from "@/lib/site-content";
 import { getStudioCreditCost } from "@/lib/studio-pricing";
+import { getRecipesForStudio } from "@/domain/creative-recipes";
 import { CinemaBiblePanel } from "@/components/studio/CinemaBiblePanel";
 
 export const Route = createFileRoute("/_authenticated/studio")({
@@ -94,6 +95,7 @@ function InteractiveStudioPage() {
   const extras = extrasQuery.data;
   const estCredits = getStudioCreditCost(selectedStudio);
   const studioMeta = studios.find((s) => s.name === selectedStudio);
+  const studioRecipes = getRecipesForStudio(selectedStudio);
 
   return (
     <section className="mx-auto max-w-6xl px-5 pb-28 pt-36 space-y-10">
@@ -172,6 +174,28 @@ function InteractiveStudioPage() {
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+
+          {studioRecipes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] uppercase text-muted-foreground mr-1">
+                Recipes:
+              </span>
+              {studioRecipes.map((rec) => (
+                <button
+                  key={rec.id}
+                  type="button"
+                  onClick={() => {
+                    setTitle(rec.title);
+                    setPrompt(rec.prompt);
+                    setQualityMode(rec.qualityMode);
+                  }}
+                  className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary hover:text-primary"
+                >
+                  {rec.title}
+                </button>
+              ))}
             </div>
           )}
 

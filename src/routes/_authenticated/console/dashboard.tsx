@@ -5,6 +5,7 @@ import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { getDashboardFn } from "@/lib/console.functions";
 import { getSaasFunnelSummaryFn } from "@/lib/customer-projects.functions";
 import { formatUsdFromCents, MONTHLY_REVENUE_TARGET_CENTS } from "@/domain/pricing";
+import { analyzeRevenueGap } from "@/domain/revenue-agent";
 
 export const Route = createFileRoute("/_authenticated/console/dashboard")({
   component: ConsoleDashboardPage,
@@ -37,6 +38,12 @@ function ConsoleDashboardPage() {
   const replyRate = demosSent > 0 ? (replies / demosSent) * 100 : 0;
   const replyToPaidRate = replies > 0 ? (won / replies) * 100 : 0;
   const showLowReplyCallout = demosSent >= 50 && replyRate < 5;
+  const revAgent = analyzeRevenueGap({
+    collectedMonthCents: data?.revenueThisMonthCents ?? 0,
+    activeMrrCents: data?.mrrCents ?? 0,
+    repliesWaiting: replies,
+    wowUpgradeEligibleCount: 0,
+  });
 
   return (
     <div className="space-y-6">
@@ -74,6 +81,37 @@ function ConsoleDashboardPage() {
           <span>Reply rate under 5% after 50 demos → change the demo format.</span>
         </div>
       )}
+
+      {/* Autonomous Revenue Agent ($40,000/mo Target) */}
+      <div className="rounded-2xl border border-primary/40 bg-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="eyebrow">— Autonomous Revenue Agent</p>
+            <h3 className="mt-1 font-display text-2xl">
+              $40,000 Monthly Target · Gap:{" "}
+              <span className="text-primary">{formatUsdFromCents(revAgent.gapCents)}</span>
+            </h3>
+          </div>
+          <span className="rounded-full border border-primary/50 bg-background px-4 py-1.5 font-mono text-xs text-primary">
+            Attainment: {revAgent.attainmentPct}%
+          </span>
+        </div>
+        <div className="grid gap-3 md:grid-cols-4">
+          {revAgent.recommendedMix.map((m) => (
+            <div key={m.code} className="rounded-xl border border-border bg-background p-3 text-xs">
+              <p className="font-semibold">{m.name}</p>
+              <p className="mt-1 font-mono text-primary">
+                {m.unitsNeeded} deals to close gap · {m.marginPct}% margin
+              </p>
+            </div>
+          ))}
+        </div>
+        <ul className="space-y-1 text-xs text-muted-foreground">
+          {revAgent.recoveryActions.map((act) => (
+            <li key={act}>• {act}</li>
+          ))}
+        </ul>
+      </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-5">
