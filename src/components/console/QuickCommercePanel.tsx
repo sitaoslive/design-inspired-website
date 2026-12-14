@@ -23,6 +23,7 @@ export function QuickCommercePanel() {
     </div><div className="space-y-2"><h3 className="font-semibold">Agency exception queue</h3>
     {data.jobs.filter(j => j.status === "failed" || j.status === "running").map(j => <p className="text-xs rounded border p-2" key={j.id}>{j.studio} · {j.status} · {j.error ?? "Check progress; do not replay uncertain submissions."}</p>)}
     <a href="/console/pipeline" className="text-sm text-primary underline">Open sales and payment pipeline</a></div>
+    <div className="rounded-xl border border-border p-4 space-y-2"><h3 className="font-semibold">Tracked quick product sales · {usd(data.quickRevenueCents)}</h3><p className="text-xs text-muted-foreground">Campaign-tagged purchases, not proof of causal lift. Refunds reduce totals.</p>{data.campaigns.map(c => <p className="text-xs" key={c.campaignId}>{c.campaignId} · {c.orders} paid orders · {usd(c.netCents)}</p>)}</div>
     <div className="space-y-2"><h3 className="font-semibold">Low-ticket products</h3><p className="text-xs text-muted-foreground">Proposed prices and cost assumptions require approval and matching Stripe prices. These are not live offers until configured.</p>
     <label className="text-xs">Customer budget in USD <input className="ml-2 bg-background border rounded p-1" type="number" min="0" value={budget} onChange={e => setBudget(e.target.value)} /></label>
     <div className="grid gap-3 sm:grid-cols-2">{data.products.map(p => {
