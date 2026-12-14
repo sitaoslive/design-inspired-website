@@ -384,10 +384,10 @@ export async function getDashboardData(): Promise<{
 
   const [
     { data: metrics, error },
-    { data: monthPayments },
-    { data: subs },
-    { data: timeLogs },
-    { data: inquiries },
+    { data: monthPayments, error: paymentsError },
+    { data: subs, error: subscriptionsError },
+    { data: timeLogs, error: timeLogsError },
+    { data: inquiries, error: inquiriesError },
   ] = await Promise.all([
     ctx.db
       .from("v_daily_metrics")
@@ -415,21 +415,7 @@ export async function getDashboardData(): Promise<{
       .limit(20),
   ]);
 
-  if (error) {
-    if (isMissingTableError(error)) {
-      return {
-        revenueThisMonthCents: 0,
-        mrrCents: 0,
-        demosSentTotal: 0,
-        repliesTotal: 0,
-        dealsWonTotal: 0,
-        dailyMetrics: [],
-        revenueByOffer: [],
-        supportInquiries: [],
-      };
-    }
-    throw new Error(error.message);
-  }
+  if (error || paymentsError || subscriptionsError || timeLogsError || inquiriesError) throw new Error("Workspace dashboard data is unavailable");
 
   let revenueThisMonthCents = 0;
   const offerAgg = new Map<string, { revenue_cents: number; count: number }>();
@@ -558,6 +544,8 @@ export async function toggleProjectTimeLog(
   action: "start" | "stop",
 ): Promise<{ ok: boolean }> {
   const ctx = await requireWorkspaceMember();
+  const { data: project, error: projectError } = await ctx.db.from("projects").select("id").eq("id",projectId).eq("workspace_id",ctx.workspaceId).maybeSingle();
+  if (projectError || !project) throw new Error("Project unavailable");
   if (action === "start") {
     const { error } = await ctx.db.from("project_time_logs").insert({
       workspace_id: ctx.workspaceId,
@@ -599,15 +587,15 @@ export async function generateProjectPortalLink(
   const tokenHash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
   const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
 
-  const { error } = await ctx.db
+  const { data, error } = await ctx.db
     .from("projects")
     .update({
       portal_token_hash: tokenHash,
       portal_token_expires_at: expiresAt,
     })
     .eq("id", projectId)
-    .eq("workspace_id", ctx.workspaceId);
+    .eq("workspace_id", ctx.workspaceId).select("id").maybeSingle();
 
-  if (error) throw new Error(error.message);
+  if (error || !data) throw new Error("Project unavailable");
   return { portalUrl: `${origin}/portal/${rawToken}` };
 }
