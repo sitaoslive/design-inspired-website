@@ -100,10 +100,19 @@ export async function listProspects(filters?: {
     throw new Error(error.message);
   }
 
-  const { data: scoreRows } = await ctx.db
-    .from("qualification_scores")
-    .select("prospect_id, total")
-    .eq("workspace_id", ctx.workspaceId);
+  const prospects: ProspectRow[] = (data ?? []).filter((p): p is ProspectRow =>
+    Boolean(p && typeof p.id === "string"),
+  );
+  const prospectIds = prospects.map((prospect) => prospect.id);
+  const { data: scoreRows, error: scoreError } = prospectIds.length > 0
+    ? await ctx.db
+        .from("qualification_scores")
+        .select("prospect_id, total")
+        .eq("workspace_id", ctx.workspaceId)
+        .in("prospect_id", prospectIds)
+    : { data: [], error: null };
+
+  if (scoreError) throw new Error("Could not load prospect scores");
 
   const scores: Record<string, number> = {};
   for (const row of scoreRows ?? []) {
@@ -111,10 +120,6 @@ export async function listProspects(filters?: {
       scores[row.prospect_id] = row.total;
     }
   }
-
-  const prospects: ProspectRow[] = (data ?? []).filter((p): p is ProspectRow =>
-    Boolean(p && typeof p.id === "string"),
-  );
 
   const minScore = filters?.minScore ?? 0;
   const filtered =
