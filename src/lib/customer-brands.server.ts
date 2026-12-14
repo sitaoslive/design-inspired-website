@@ -11,11 +11,17 @@ export async function requireBrandCustomer(){
  if(error||!data.user)throw new Error("Invalid session");
  return {db,userId:data.user.id};
 }
+function readString(value: unknown, fallback = ""): string {
+ return typeof value === "string" ? value : fallback;
+}
 export function mapCustomerBrand(row:Record<string,unknown>):CustomerBrand{
- const industry=String(row["industry"]??"other");
+ const id=readString(row["id"]);
+ const brandName=readString(row["brand_name"]);
+ if(!id||!brandName)throw new Error("Invalid saved brand profile");
+ const industry=readString(row["industry"],"other")||"other";
  const raw=row["discovery"];
  const answers=raw&&typeof raw==="object"&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter((entry):entry is [string,string]=>typeof entry[1]==="string")):{};
- return {id:String(row["id"]),brand_name:String(row["brand_name"]),audience:String(row["audience"]??""),tone:String(row["tone"]??""),colors:String(row["colors"]??""),visual_style:String(row["visual_style"]??""),references_notes:String(row["references_notes"]??""),industry,discovery:{industry,answers}};
+ return {id,brand_name:brandName,audience:readString(row["audience"]),tone:readString(row["tone"]),colors:readString(row["colors"]),visual_style:readString(row["visual_style"]),references_notes:readString(row["references_notes"]),industry,discovery:{industry,answers}};
 }
 export async function listCustomerBrands(){
  const {db,userId}=await requireBrandCustomer();
