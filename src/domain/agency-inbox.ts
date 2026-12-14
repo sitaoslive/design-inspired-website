@@ -6,7 +6,7 @@ export const inboundSchema = z.object({
   senderId: z.string().regex(/^\d{1,40}$/),
   accountId: z.string().regex(/^\d{1,40}$/),
   text: z.string().trim().min(1).max(4000),
-  receivedAt: z.string().datetime(),
+  receivedAt: z.string().datetime({ offset: true }),
 }).strict();
 export type AgencyInbound = z.infer<typeof inboundSchema>;
 export const replyDraftSchema = z.object({
