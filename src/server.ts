@@ -94,15 +94,27 @@ export default {
         const { handleMetaWebhook } = await import("./services/meta-channel.server");
         return withSecurityHeaders(await handleMetaWebhook(request));
       }
-      if (["/api/v1/internal/nexus-worker", "/api/v1/internal/deployment-readiness"].includes(new URL(request.url).pathname)) {
+      if (
+        ["/api/v1/internal/nexus-worker", "/api/v1/internal/deployment-readiness"].includes(
+          new URL(request.url).pathname,
+        )
+      ) {
         if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
         const { authenticateCronRequest } = await import("./integrations/supabase/cron-auth");
         const unauthorized = await authenticateCronRequest(request);
         if (unauthorized) return withSecurityHeaders(unauthorized);
         const { checkDeploymentReadiness } = await import("./services/deployment-readiness.server");
         const readiness = await checkDeploymentReadiness();
-        if (!readiness.ready || new URL(request.url).pathname === "/api/v1/internal/deployment-readiness")
-          return withSecurityHeaders(Response.json(readiness, { status: readiness.ready ? 200 : 503, headers: { "Cache-Control": "no-store" } }));
+        if (
+          !readiness.ready ||
+          new URL(request.url).pathname === "/api/v1/internal/deployment-readiness"
+        )
+          return withSecurityHeaders(
+            Response.json(readiness, {
+              status: readiness.ready ? 200 : 503,
+              headers: { "Cache-Control": "no-store" },
+            }),
+          );
         const { workerTickCompleted } = await import("./domain/deployment-readiness");
         const started = new Date().toISOString();
         // A failure in one subsystem must not starve the other queues.
@@ -138,10 +150,7 @@ export default {
           Response.json(
             { ...outcomes, heartbeatRecorded },
             {
-              status:
-                heartbeatRecorded && tasks.every(workerTickCompleted)
-                  ? 200
-                  : 503,
+              status: heartbeatRecorded && tasks.every(workerTickCompleted) ? 200 : 503,
               headers: { "Cache-Control": "no-store" },
             },
           ),

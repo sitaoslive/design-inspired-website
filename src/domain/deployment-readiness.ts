@@ -17,7 +17,11 @@ export function projectReference(raw: string | undefined): string | null {
   }
 }
 
-export function verifyDeploymentTarget(expected: string | undefined, server: string | undefined, client: string | undefined) {
+export function verifyDeploymentTarget(
+  expected: string | undefined,
+  server: string | undefined,
+  client: string | undefined,
+) {
   const serverRef = projectReference(server);
   const clientRef = projectReference(client);
   return {

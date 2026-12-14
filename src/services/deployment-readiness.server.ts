@@ -15,8 +15,7 @@ export async function checkDeploymentReadiness() {
   if (!target.ok)
     return { ready: false, target, database: "target_mismatch", tables: [], hq: false };
   const owner = process.env["TRINITY_PLATFORM_OWNER_USER_ID"];
-  if (!owner)
-    return { ready: false, target, database: "owner_missing", tables: [], hq: false };
+  if (!owner) return { ready: false, target, database: "owner_missing", tables: [], hq: false };
   try {
     const db = getConsoleAdminClient();
     const tables = await Promise.all(
@@ -41,7 +40,13 @@ export async function checkDeploymentReadiness() {
       : null;
     const hq = !binding.error && !membership?.error && membership?.data?.role === "owner";
     const ready = tables.every((table) => table.accessible) && hq;
-    return { ready, target, database: ready ? "schema_accessible" : "schema_or_hq_incomplete", tables, hq };
+    return {
+      ready,
+      target,
+      database: ready ? "schema_accessible" : "schema_or_hq_incomplete",
+      tables,
+      hq,
+    };
   } catch {
     return { ready: false, target, database: "unavailable", tables: [], hq: false };
   }

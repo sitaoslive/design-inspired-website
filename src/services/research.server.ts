@@ -118,6 +118,7 @@ export async function runIncrementalResearch(params: {
     source: "apify",
     apifyRunTriggered: true,
     existingMatches: check.existingMatches,
-    message: "Apify research submitted; dataset ingestion and billing confirmation are still required.",
+    message:
+      "Apify research submitted; dataset ingestion and billing confirmation are still required.",
   };
 }

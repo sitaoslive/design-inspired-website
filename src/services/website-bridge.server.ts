@@ -14,7 +14,12 @@ export async function handleWebsiteBridge(request: Request) {
   if (request.method !== "POST") return reply(405, { ok: false, code: "method_not_allowed" });
   const owner = process.env["TRINITY_PLATFORM_OWNER_USER_ID"];
   const secret = process.env["TRINITY_AD_BRIDGE_SECRET"];
-  if (!websiteBridgeEnabled({ enabled: process.env["TRINITY_AD_BRIDGE_ENABLED"], secret, owner }) || !owner || !secret || !deploymentTarget().ok)
+  if (
+    !websiteBridgeEnabled({ enabled: process.env["TRINITY_AD_BRIDGE_ENABLED"], secret, owner }) ||
+    !owner ||
+    !secret ||
+    !deploymentTarget().ok
+  )
     return reply(503, { ok: false, code: "bridge_disabled_or_unconfigured" });
   try {
     const raw = await readBoundedRequestText(request, 32000);
@@ -27,8 +32,13 @@ export async function handleWebsiteBridge(request: Request) {
     const data = parsed.data;
     const db = getConsoleAdminClient();
     const result = await db.rpc("capture_trinity_inquiry", {
-      p_owner: owner, p_request: data.requestId, p_name: data.name, p_email: data.email,
-      p_topic: data.topic, p_message: data.message, p_attribution: cleanAttribution(data.attribution),
+      p_owner: owner,
+      p_request: data.requestId,
+      p_name: data.name,
+      p_email: data.email,
+      p_topic: data.topic,
+      p_message: data.message,
+      p_attribution: cleanAttribution(data.attribution),
     });
     if (result.error || !z.string().uuid().safeParse(result.data).success)
       return reply(503, { ok: false, code: "capture_unconfirmed" });
