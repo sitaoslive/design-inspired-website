@@ -2,11 +2,11 @@
 
 ## Verified on the current main branch
 
-GitHub Actions verification passed on commit `5d98c28c31c6e5ae1795065f21a8298354241b42`:
+GitHub Actions verification passed on commit `7c19d569a95844f122e41f74a2584d7c82b9b9a7`:
 
 - Oxlint: 0 warnings, 0 errors.
 - TypeScript: passed.
-- Vitest: 21 test files, 77 tests passed.
+- Vitest: 22 test files, 79 tests passed.
 - Production Cloudflare build: passed.
 - Cinema browser export workflow: passed.
 - Database credit regression workflow: passed against disposable PostgreSQL.
@@ -20,14 +20,15 @@ No Supabase migration or Drizzle schema files were changed during this continuat
 - Added password recovery and passwordless email sign-in to the auth page. The Supabase redirect allow-list must include the app's `/auth` and `/account` destinations.
 - Model-router fallback discards partial output from a failed primary stream instead of concatenating it with the fallback answer. Cache expiry starts after generation completes.
 - Prospect qualification-score reads are restricted to prospects in the current result page.
-- Added regression coverage for model-stream fallback, Supabase assurance parsing, provider request IDs, bounded webhook bodies, and worker-safe file encoding/validation.
+- Added regression coverage for model-stream fallback, Supabase assurance parsing, provider request IDs, bounded webhook bodies, worker-safe file encoding/validation, and Gmail draft header safety.
 - Split customer authentication, private brand-material storage, and cinema operations into focused server modules; consolidated customer session verification.
 - Replaced unsafe external-response/form-value assertions with runtime validation and removed impure time reads from render paths.
 - Replaced Node `Buffer` file handling with bounded Web API base64 encoding/decoding and byte-signature checks for brand materials, acquisition demos, project deliverables, reference analysis, and Gmail draft payloads.
 - Preserved external media request IDs and avoided automatic credit refunds when a provider job was submitted but its tracking record could not be persisted.
 - Added a streaming 1 MiB request-body limit to Stripe, GoHighLevel, and N8N webhooks, and rate-limit those webhook endpoints using Cloudflare's client-IP header rather than trusting arbitrary forwarded-IP values.
 - Required a trusted HTTPS origin for customer billing return URLs instead of falling back to a fake domain.
-- Upgraded GitHub checkout actions to `v7.0.1` to remove the Node 20 deprecation warning.
+- Prevented Gmail draft header injection and stopped returning a fake draft ID when Google's response is incomplete.
+- Upgraded GitHub Actions checkout to `v7.0.1` and setup-node to `v7.2.0` to remove the Node 20 action-runtime deprecation warning.
 - Re-enabled the lint step in CI after clearing repository-wide findings.
 
 ## Features now present that older audit notes may still list as missing
@@ -42,6 +43,7 @@ The current tree includes a customer studio runner, multi-brand library, confirm
 4. **Provider readiness:** Stripe, GoHighLevel, Gmail, Apify, LTX, fal.ai, and other integrations depend on runtime secrets and provider-side configuration. Those values are intentionally not committed and could not be verified from this repository review.
 5. **Paid research workflow:** the owner-console N8N research action intentionally reports that paid research is not enabled; acquisition currently uses reviewed manual imports. Do not present that action as a live research dispatch until the provider/ingestion path is configured and tested end to end.
 6. **End-to-end coverage:** the automated suite is green, but it is not a full browser-level journey suite for signup, email confirmation/recovery, MFA, checkout, studio generation, portal approval, and refunds.
+7. **Dependency housekeeping:** `npm ci` still prints a non-blocking deprecation warning for the unused-by-CI ESLint 9 development dependency. Oxlint is the active lint gate; upgrade/remove the ESLint toolchain only together with a regenerated lockfile.
 
 ## Guardrails observed
 
