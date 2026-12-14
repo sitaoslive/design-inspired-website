@@ -126,6 +126,18 @@ export function TrinityGrowthPanel() {
         <>
           <TrinityInboundPanel />
           <TrinitySocialPanel />
+          <details className="rounded-xl border border-border p-4 space-y-3">
+            <summary className="cursor-pointer font-semibold">What is bringing in revenue?</summary>
+            <p className="text-xs text-muted-foreground">Recorded campaign labels, checkout starts, paid orders and explicitly linked service sales. Lifetime records, not conversion-rate or causal return estimates.</p>
+            {data.campaigns.map((row) => (
+              <div key={JSON.stringify([row.source,row.campaign])} className="rounded-lg border border-border p-3 text-xs">
+                <p className="font-semibold">{row.source} · {row.campaign}</p>
+                <p className="mt-1">{row.inquiries} enquiries · {row.checkoutStarts} checkout starts · {row.paidOrders} paid digital orders</p>
+                <p className="mt-1 text-primary">Net digital sales: {formatUsdFromCents(row.sprintNetCents)} · linked service sales: {formatUsdFromCents(row.serviceNetCents)}</p>
+              </div>
+            ))}
+            {data.campaigns.length === 0 && <p className="text-xs">No recorded campaign evidence yet.</p>}
+          </details>
           <div className="rounded-xl border border-primary/40 bg-background p-4">
             <p className="eyebrow">— Next best action / recorded business data</p>
             <p className="mt-2 font-medium">{data.nextAction}</p>

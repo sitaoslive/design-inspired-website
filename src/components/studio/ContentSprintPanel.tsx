@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { getSprintOrdersFn, startSprintCheckoutFn } from "@/lib/content-sprint.functions";
 import { sprintAsText, sprintBriefSchema, type SprintBrief } from "@/domain/content-sprint";
-import { cleanAttribution } from "@/domain/inbound-attribution";
+import { captureCampaignLabels } from "@/lib/campaign-attribution.client";
 import { useState } from "react";
 
 export function ContentSprintPanel() {

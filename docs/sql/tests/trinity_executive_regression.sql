@@ -225,3 +225,21 @@ begin
  if public.finish_trinity_social(p,tok,'posted','fixture-container','fixture-published',null) then raise exception 'duplicate publish settlement'; end if;
 end $$;
 select 'TRINITY social publication state regression passed' as result;
+
+\ir ../migrations/20260101000061_trinity_conversion_attribution.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; other_w uuid:='00000000-0000-4000-8000-000000000024'; i uuid; p uuid; r jsonb;
+begin
+ i:=public.capture_trinity_inquiry(a,gen_random_uuid(),'Attribution Buyer','fixture-sales@example.com','Branding & advertising','Need launch assets','{"utm_source":"fixture-sales","utm_campaign":"launch"}');
+ p:=public.promote_trinity_inquiry(w,a,i,'Fixture company','trinityfixture.example','ecommerce','wow_reel','https://trinity.example/contact');
+ if p is distinct from public.promote_trinity_inquiry(w,a,i,'Fixture company','trinityfixture.example','ecommerce','wow_reel','https://trinity.example/contact') then raise exception 'duplicate prospect'; end if;
+ if not exists(select 1 from public.prospects where id=p and workspace_id=w and status='replied') then raise exception 'sales pipeline not connected'; end if;
+ r:=public.get_trinity_campaign_metrics(w,a);
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'source'='fixture-sales' and (x->>'inquiries')::int=1 and (x->>'paidOrders')::int=0) then raise exception 'campaign attribution incorrect'; end if;
+ if exists(select 1 from jsonb_array_elements(r) x where x->>'source'='fixture' and (x->>'paidOrders')::int>0) then raise exception 'test transaction counted'; end if;
+ begin
+ perform public.get_trinity_campaign_metrics(other_w,other_a);
+ raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY inbound conversion and campaign attribution regression passed' as result;
