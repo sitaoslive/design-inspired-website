@@ -310,35 +310,30 @@ export async function runNexusOrchestration(params: {
       };
     }
 
-    try {
-      const exec = await executeNexusCapabilityNodes({
-        db: params.db,
-        workspaceId: params.workspaceId,
-        userId: params.userId,
-        graphId,
-        objective: params.objective,
-        businessContext: params.businessContext,
-        steps: plan.steps,
-      });
+    const exec = await executeNexusCapabilityNodes({
+      db: params.db,
+      workspaceId: params.workspaceId,
+      userId: params.userId,
+      graphId,
+      objective: params.objective,
+      businessContext: params.businessContext,
+      steps: plan.steps,
+    });
 
-      const {status:finalStatus,summary:summaryText}=await finishNexusGraph(params.db,params.workspaceId,graphId);
+    const {status:finalStatus,summary:summaryText}=await finishNexusGraph(params.db,params.workspaceId,graphId);
 
-      return {
-        graphId,
-        mode: "EXECUTE",
-        status: finalStatus,
-        answer: summaryText,
-        steps: plan.steps,
-        estimatedCostCents: exec.totalCostCents,
-        requiresApproval: false,
-        modelId: exec.modelId,
-        provider: exec.provider,
-        cacheHit: false,
-      };
-    } catch (err) {
-      // Keep the persisted graph and reservation intact if a worker result is uncertain.
-      throw err;
-    }
+    return {
+      graphId,
+      mode: "EXECUTE",
+      status: finalStatus,
+      answer: summaryText,
+      steps: plan.steps,
+      estimatedCostCents: exec.totalCostCents,
+      requiresApproval: false,
+      modelId: exec.modelId,
+      provider: exec.provider,
+      cacheHit: false,
+    };
   })();
 
   IN_FLIGHT_FINGERPRINTS.set(dedupeKey, promise);
