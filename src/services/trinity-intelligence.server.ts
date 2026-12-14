@@ -183,8 +183,16 @@ export async function executeIntelligentTask(
     }
   }
 
-  // 2. Check configured budget limits (if DB + workspaceId present)
-  if (params.db && params.workspaceId) {
+  // Customer social production uses a dedicated internal billing workspace, never as a cache scope.
+  const cappedSocial = params.neokensOnly === true && params.maxOutputTokens !== undefined;
+  const billingWorkspaceId =
+    params.workspaceId ??
+    (cappedSocial ? process.env["TRINITY_SOCIAL_BILLING_WORKSPACE_ID"] : undefined);
+  if (cappedSocial && (!params.db || !billingWorkspaceId))
+    throw new Error("Social production spending is disabled until its billing workspace is configured");
+
+  // 2. Check configured budget limits for the billing workspace.
+  if (params.db && billingWorkspaceId) {
     const [{ data: cfg, error: configError }, { data: todayLogs, error: logsError }] =
       await Promise.all([
         params.db
@@ -192,12 +200,12 @@ export async function executeIntelligentTask(
           .select(
             "daily_limit_cents,weekly_limit_cents,monthly_limit_cents,status,default_routing_mode,manual_model_id",
           )
-          .eq("workspace_id", params.workspaceId)
+          .eq("workspace_id", billingWorkspaceId)
           .maybeSingle(),
         params.db
           .from("ai_execution_logs")
           .select("actual_cost_usd_cents, estimated_cost_usd_cents")
-          .eq("workspace_id", params.workspaceId)
+          .eq("workspace_id", billingWorkspaceId)
           .gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00Z`),
       ]);
 
@@ -223,7 +231,7 @@ export async function executeIntelligentTask(
         dailyLimit === 0 ? "emergency_spending_stop_active" : "daily_budget_limit_reached";
       await params.db.from("ai_execution_logs").insert({
         request_id: requestId,
-        workspace_id: params.workspaceId,
+        workspace_id: billingWorkspaceId,
         agent_id: params.agentId ?? null,
         task_category: requirements.category,
         routing_mode: mode,
@@ -247,11 +255,11 @@ export async function executeIntelligentTask(
       ? DEFAULT_FALLBACK_MODELS.map((model) => ({ ...model, provider: "openai" }))
       : []),
   ];
-  if (params.db && params.workspaceId) {
+  if (params.db && billingWorkspaceId) {
     const { data: rows, error: registryError } = await params.db
       .from("ai_model_registry")
       .select("*")
-      .eq("workspace_id", params.workspaceId);
+      .eq("workspace_id", billingWorkspaceId);
     if (registryError) throw new Error("AI model registry unavailable");
     if (rows && rows.length > 0) {
       registryModels = rows.map((r) => ({
@@ -285,18 +293,53 @@ export async function executeIntelligentTask(
   if (neokensDisconnected) registryModels = registryModels.filter((m) => m.provider !== "neokens");
   if (params.neokensOnly || process.env["TRINITY_NEOKENS_ONLY"] === "true")
     registryModels = registryModels.filter((m) => m.provider === "neokens");
-  if (params.db && params.workspaceId) {
+  let reservationId: string | null = null;
+  let reservedCents = 0;
+  if (cappedSocial) {
+    registryModels = registryModels.filter(
+      (m) =>
+        m.enabled &&
+        m.available &&
+        m.designation !== "restricted" &&
+        m.provider === "neokens" &&
+        m.inputPricePer1mCents !== null &&
+        m.outputPricePer1mCents !== null &&
+        Number.isFinite(m.inputPricePer1mCents) &&
+        Number.isFinite(m.outputPricePer1mCents) &&
+        m.inputPricePer1mCents >= 0 &&
+        m.outputPricePer1mCents >= 0,
+    );
+    if (!registryModels.length) throw new Error("Verified Neokens model prices are required");
+    // UTF-8 bytes plus message overhead is deliberately conservative, not a tokenizer.
+    const inputCeiling = new TextEncoder().encode(safeInstructions + safePrompt).length + 256;
+    reservedCents = Math.max(
+      1,
+      ...registryModels.map((m) =>
+        Math.ceil(
+          (inputCeiling * m.inputPricePer1mCents! +
+            params.maxOutputTokens! * m.outputPricePer1mCents!) /
+            1_000_000,
+        ),
+      ),
+    );
+  }
+  if (params.db && billingWorkspaceId) {
     const { data: budget, error: budgetError } = await params.db.rpc("reserve_nexus_budget", {
-      p_workspace: params.workspaceId,
+      p_workspace: billingWorkspaceId,
       p_graph: null,
-      p_cents: 0,
+      p_cents: reservedCents,
     });
     if (budgetError || budget?.reserved !== true)
       throw new Error("AI spending blocked by current workspace budget or existing reservations");
+    if (reservedCents > 0) {
+      if (typeof budget.reservationId !== "string")
+        throw new Error("AI budget reservation requires reconciliation");
+      reservationId = budget.reservationId;
+    }
   }
   const routed = await runRegistryRoutedText({
     db: params.db,
-    workspaceId: params.workspaceId,
+    workspaceId: billingWorkspaceId,
     models: registryModels,
     requirements,
     mode,
@@ -321,10 +364,10 @@ export async function executeIntelligentTask(
     ? estimateModelCostCents(inputTokens, outputTokens, actualModel)
     : null;
 
-  if (params.db && (params.workspaceId || params.userId)) {
-    await params.db.from("ai_execution_logs").insert({
+  if (params.db && (billingWorkspaceId || params.userId)) {
+    const usageWrite = await params.db.from("ai_execution_logs").insert({
       request_id: requestId,
-      workspace_id: params.workspaceId ?? null,
+      workspace_id: billingWorkspaceId ?? null,
       user_id: params.userId ?? null,
       project_id: params.projectId ?? null,
       agent_id: params.agentId ?? null,
@@ -335,12 +378,25 @@ export async function executeIntelligentTask(
       input_tokens: inputTokens,
       output_tokens: outputTokens,
       cached_tokens: cachedTokens,
-      estimated_cost_usd_cents: estCost,
+      estimated_cost_usd_cents: reservationId ? Math.max(1, estCost ?? reservedCents) : estCost,
       actual_cost_usd_cents: null,
       latency_ms: latencyMs,
       status,
       cache_hit: false,
     });
+    if (reservationId) {
+      if (usageWrite.error) throw new Error("Usage accounting requires reconciliation; reservation retained");
+      const settled = await params.db
+        .from("budget_reservations")
+        .update({ status: "reconciled", actual_cents: Math.max(1, estCost ?? reservedCents) })
+        .eq("id", reservationId)
+        .eq("workspace_id", billingWorkspaceId!)
+        .eq("status", "reserved")
+        .select("id")
+        .maybeSingle();
+      if (settled.error || !settled.data)
+        throw new Error("AI reservation settlement requires reconciliation");
+    }
 
     if (
       !params.skipCache &&
