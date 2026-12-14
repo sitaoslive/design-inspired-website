@@ -18,6 +18,11 @@ export function metaInboxConfig() {
   };
 }
 
+function timestamp(raw: unknown, scale = 1) {
+  const ms = Number(raw) * scale;
+  return Number.isFinite(ms) && ms >= 0 && ms <= Date.now() + 60000 ? new Date(ms).toISOString() : "";
+}
+
 export function normalizeMetaInbound(raw: unknown): AgencyInbound[] {
   const cfg = metaInboxConfig(), payload = obj(raw);
   const entries = objects(payload["entry"]).data ?? [];
@@ -25,10 +30,6 @@ export function normalizeMetaInbound(raw: unknown): AgencyInbound[] {
   const add = (item: unknown) => {
     const parsed = inboundSchema.safeParse(item);
     if (parsed.success && results.length < 100) results.push(parsed.data);
-  };
-  const timestamp = (raw: unknown, scale = 1) => {
-    const ms = Number(raw) * scale;
-    return Number.isFinite(ms) && ms >= 0 && ms <= Date.now() + 60000 ? new Date(ms).toISOString() : "";
   };
   for (const entry of entries) {
     const account = str(entry["id"]);
