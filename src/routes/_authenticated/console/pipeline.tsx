@@ -99,7 +99,7 @@ function PipelinePage() {
       return reconcilePaymentsFn({ headers });
     },
     onSuccess: async (res) => {
-      setFeedback(`Reconciled ${res.checked} Stripe payments; inserted ${res.inserted} missing.`);
+      setFeedback(`Checked ${res.checked} pending checkouts; fulfilled ${res.inserted}. ${res.needsReview} require further reconciliation.`);
       await qc.invalidateQueries({ queryKey: ["console-pipeline"] });
     },
   });
@@ -176,7 +176,7 @@ function PipelinePage() {
                 disabled
                 onChange={(e) => setApplyWowCredit(e.target.checked)}
               />
-              Apply \$497 WOW Reel Upgrade Credit (Campaign Pack)
+              WOW Reel upgrade credit — paused until verified single-use eligibility
             </label>
           </div>
           <div className="flex gap-2">

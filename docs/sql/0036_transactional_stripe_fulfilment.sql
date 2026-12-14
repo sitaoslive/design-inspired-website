@@ -44,8 +44,8 @@ begin
   if p_object->'metadata'->>'deal_id' is null then return jsonb_build_object('status','unrelated'); end if;
   if p_object->>'payment_status' is distinct from 'paid' then return jsonb_build_object('status','unpaid'); end if;
   select * into d from public.deals where id=(p_object->'metadata'->>'deal_id')::uuid and workspace_id=(p_object->'metadata'->>'workspace_id')::uuid for update;
-  if not found or d.stripe_checkout_session_id is distinct from event_obj_id or d.offer_code is distinct from p_object->'metadata'->>'offer_code' or d.service_scope_snapshot is null then raise exception 'checkout_agreement_mismatch'; end if;
-  if p_object->>'currency' is distinct from 'usd' or p_object->>'mode' is distinct from case when d.service_scope_snapshot->>'billing'='monthly' then 'subscription' else 'payment' end then raise exception 'checkout_terms_mismatch'; end if;
+  if not found or d.stage not in ('proposal_sent','checkout_sent','won') or d.stripe_checkout_session_id is distinct from event_obj_id or d.offer_code is distinct from p_object->'metadata'->>'offer_code' or d.service_scope_snapshot is null then raise exception 'checkout_agreement_mismatch'; end if;
+  if p_object->>'currency' is distinct from 'usd' or p_object->>'mode' is distinct from (case when d.service_scope_snapshot->>'billing'='monthly' then 'subscription' else 'payment' end) then raise exception 'checkout_terms_mismatch'; end if;
   amt:=(p_object->>'amount_total')::integer;
   if amt is distinct from d.amount_usd_cents-d.credit_usd_cents then raise exception 'checkout_amount_mismatch'; end if;
   ws:=d.workspace_id;
@@ -97,7 +97,7 @@ begin
   if jsonb_typeof(p_object->'lines'->'data') is distinct from 'array' or jsonb_array_length(p_object->'lines'->'data')<>1 or coalesce((p_object->'lines'->>'has_more')::boolean,false) then raise exception 'invoice_lines_require_review'; end if;
   line:=p_object->'lines'->'data'->0;
   period_end:=to_timestamp((line->'period'->>'end')::bigint);
-  if period_end is null or period_end<=to_timestamp((line->'period'->>'start')::bigint) then raise exception 'invoice_period_required'; end if;
+  if period_end is null or line->'period'->>'start' is null or period_end<=to_timestamp((line->'period'->>'start')::bigint) then raise exception 'invoice_period_required'; end if;
   pi:=p_object->>'payment_intent';
   select * into pay from public.payments where stripe_invoice_id=invoice_id for update;
   if found then

@@ -60,6 +60,7 @@ export interface CreateCheckoutInput {
   dealId: string;
   offerCode: string;
   customerEmail?: string | undefined;
+  stripeCustomerId?: string | undefined;
   successUrl: string;
   cancelUrl: string;
   creditUsdCents?: number | undefined;
@@ -91,7 +92,8 @@ export async function createStripeCheckoutSession(
 
   const metadataTarget=input.billing==="monthly"?"subscription_data":"payment_intent_data";
   for(const [key,val] of Object.entries({workspace_id:input.workspaceId,deal_id:input.dealId,offer_code:input.offerCode}))params.set(metadataTarget+"[metadata]["+key+"]",val);
-  if (input.customerEmail) {
+  if(input.stripeCustomerId){params.set("customer",input.stripeCustomerId);}
+  else if (input.customerEmail) {
     params.set("customer_email", input.customerEmail);
   }
 

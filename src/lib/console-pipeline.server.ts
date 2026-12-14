@@ -305,6 +305,12 @@ export async function createProposalAndCheckout(input: {
   const dealId = String(deal.id);
   const scope=serviceScopeSnapshotSchema.parse(deal.service_scope_snapshot);
 
+  let stripeCustomerId:string|undefined;
+  if(typeof channel?.value==="string"){
+   const {data:existingClient,error:clientError}=await ctx.db.from("clients").select("stripe_customer_id").eq("workspace_id",ctx.workspaceId).eq("email",channel.value.trim().toLowerCase()).maybeSingle();
+   if(clientError)throw new Error("Could not verify existing billing customer");
+   if(typeof existingClient?.stripe_customer_id==="string")stripeCustomerId=existingClient.stripe_customer_id;
+  }
   let checkoutUrl: string | null = null;
   if (typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0) {
     const session = await createStripeCheckoutSession({
@@ -312,6 +318,7 @@ export async function createProposalAndCheckout(input: {
       workspaceId: ctx.workspaceId,
       dealId,
       offerCode: input.offerCode,
+      stripeCustomerId,
       customerEmail: typeof channel?.value === "string" ? channel.value : undefined,
       expectedPriceCents:scope.priceCents,
       successUrl: `${origin}/console/pipeline?paid=1`,
