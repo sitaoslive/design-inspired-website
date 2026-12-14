@@ -1,3 +1,4 @@
+import { TRINITY_EXECUTIVE_POLICY } from "@/domain/trinity-executive";
 import { readMuseBusinessSnapshot } from "./muse-business.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -204,8 +205,7 @@ export async function executeNexusCapabilityNodes(params: {
           agentId: step.assignedAgent,
           taskCategory: step.tier >= 3 ? "strategic_reasoning" : "business_analysis",
           routingMode: step.tier >= 3 ? "premium" : "balanced",
-          instructions:
-            "You are TRINITY coordinating execution through NEXUS. Summarize verified outcomes concisely based on provided context.",
+          instructions: `${TRINITY_EXECUTIVE_POLICY} Summarize only verified execution outcomes.`,
           prompt: `Context:\n${params.businessContext}\n\nStep: ${step.description}\nObjective: ${params.objective}`,
         });
         summary = ai.text;
@@ -219,8 +219,16 @@ export async function executeNexusCapabilityNodes(params: {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "capability_execution_error";
       const isMissingConfig = msg.startsWith("Missing ") || msg.includes("configuration_required");
-      nodeStatus = isMissingConfig ? "blocked" : step.capabilityId === "deterministic_engine" ? "failed" : "waiting_provider";
-      summary = isMissingConfig ? `CONFIGURATION REQUIRED: ${msg}` : nodeStatus === "waiting_provider" ? "External outcome uncertain. Reconcile before any retry." : `Execution failed: ${msg}`;
+      nodeStatus = isMissingConfig
+        ? "blocked"
+        : step.capabilityId === "deterministic_engine"
+          ? "failed"
+          : "waiting_provider";
+      summary = isMissingConfig
+        ? `CONFIGURATION REQUIRED: ${msg}`
+        : nodeStatus === "waiting_provider"
+          ? "External outcome uncertain. Reconcile before any retry."
+          : `Execution failed: ${msg}`;
     }
 
     totalCostCents += stepCost;
@@ -284,7 +292,10 @@ export async function runNexusOrchestration(params: {
         p_now: new Date().toISOString(),
         p_limit: 25,
       });
-      if (recoveryError) throw new Error("NEXUS recovery could not run. Apply migration 20260101000045 before executing tasks.");
+      if (recoveryError)
+        throw new Error(
+          "NEXUS recovery could not run. Apply migration 20260101000045 before executing tasks.",
+        );
     }
     const plan = buildNexusTaskPlan(params.objective);
 
@@ -297,12 +308,11 @@ export async function runNexusOrchestration(params: {
         agentId: "trinity_ceo",
         taskCategory: "strategic_reasoning",
         routingMode: "balanced",
-        instructions:
-          "You are TRINITY, the personal executive assistant of Trinity AI. Develop a concise, structured execution plan using the provided Company Context and Proposed Steps. Do not execute external actions. Never invent numbers not in context.",
+        instructions: `${TRINITY_EXECUTIVE_POLICY} Develop a structured plan; do not execute it.`,
         prompt: `Context:\n${params.businessContext}\n\nProposed Steps:\n${plan.steps.map((s) => `${s.stepOrder}. [${s.capabilityId}] ${s.description}`).join("\n")}\n\nObjective: ${params.objective}`,
-        cacheNamespace: "muse_plan",
+        cacheNamespace: "trinity_plan",
         cacheKey: JSON.stringify([
-          "plan-v2",
+          "trinity-plan-v3",
           params.userId,
           params.objective,
           params.businessContext,
@@ -332,12 +342,11 @@ export async function runNexusOrchestration(params: {
         agentId: "trinity_ceo",
         taskCategory: "business_analysis",
         routingMode: "balanced",
-        instructions:
-          "You are TRINITY, the owner's personal executive assistant. Answer concisely using ONLY the verified business context provided. Distinguish verified facts from recommendations. Never expose credentials or internal chain-of-thought.",
+        instructions: `${TRINITY_EXECUTIVE_POLICY} Answer from the provided business context.`,
         prompt: `Verified Context:\n${params.businessContext}\n\nOwner Question: ${params.objective}`,
-        cacheNamespace: "muse_ask",
+        cacheNamespace: "trinity_ask",
         cacheKey: JSON.stringify([
-          "ask-v2",
+          "trinity-ask-v3",
           params.userId,
           params.objective,
           params.businessContext,

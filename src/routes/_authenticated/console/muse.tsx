@@ -3,7 +3,10 @@ import { NexusExecutionPanel } from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { decideTrinityRecommendationFn, refreshTrinityDecisionsFn } from "@/lib/trinity-decisions.functions";
+import {
+  decideTrinityRecommendationFn,
+  refreshTrinityDecisionsFn,
+} from "@/lib/trinity-decisions.functions";
 import { Check, MessageSquarePlus, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { decideNexusGraphFn, getMuseStateFn, sendMuseMessageFn } from "@/lib/muse.functions";
@@ -80,7 +83,11 @@ function MuseAssistantPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
   });
   const executiveMut = useMutation({
-    mutationFn: async (data: { id: string; action: "approve" | "reject" | "complete"; note: string }) =>
+    mutationFn: async (data: {
+      id: string;
+      action: "approve" | "reject" | "complete" | "delegate";
+      note: string;
+    }) =>
       decideTrinityRecommendationFn({ data, headers: await getConsoleAuthHeaders() }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
   });
@@ -135,21 +142,34 @@ function MuseAssistantPage() {
           </span>
         </div>
         <div className="mb-4 flex items-center gap-3">
-          <button type="button" disabled={refreshMut.isPending} onClick={() => refreshMut.mutate()}
-            className="rounded-full border border-primary/40 px-4 py-2 text-xs font-bold text-primary">
+          <button
+            type="button"
+            disabled={refreshMut.isPending}
+            onClick={() => refreshMut.mutate()}
+            className="rounded-full border border-primary/40 px-4 py-2 text-xs font-bold text-primary"
+          >
             {refreshMut.isPending ? "Reviewing…" : "Run executive review"}
           </button>
-          <span className="text-xs text-muted-foreground">Approval records your decision; it does not send or purchase anything.</span>
+          <span className="text-xs text-muted-foreground">
+            Approval records your decision; it does not send or purchase anything.
+          </span>
         </div>
-        {(refreshMut.isError || executiveMut.isError) && <p role="alert" className="mb-3 text-xs text-destructive">{refreshMut.error?.message ?? executiveMut.error?.message}</p>}
+        {(refreshMut.isError || executiveMut.isError) && (
+          <p role="alert" className="mb-3 text-xs text-destructive">
+            {refreshMut.error?.message ?? executiveMut.error?.message}
+          </p>
+        )}
         {(state?.proactiveDecisions ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No new recommendations. TRINITY will surface priorities when verified business signals change.
+            No new recommendations. TRINITY surfaces priorities from recorded business signals.
           </p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {(state?.proactiveDecisions ?? []).map((decision) => (
-              <article key={decision.id} className="rounded-xl border border-border bg-background p-4">
+              <article
+                key={decision.id}
+                className="rounded-xl border border-border bg-background p-4"
+              >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-widest text-primary">
                     {decision.category}
@@ -159,20 +179,87 @@ function MuseAssistantPage() {
                   </span>
                 </div>
                 <h4 className="text-sm font-semibold">{decision.title}</h4>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{decision.rationale}</p>
-                <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed">{decision.action}</p>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  {decision.rationale}
+                </p>
+                <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed">
+                  {decision.action}
+                </p>
                 <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
                   <span>Recorded business evidence</span>
                   <span className="uppercase">{decision.status}</span>
                 </div>
-                {decision.status === "proposed" && <div className="mt-3 flex gap-2">
-                  <button type="button" disabled={executiveMut.isPending} onClick={() => executiveMut.mutate({id: decision.id, action: "approve", note: ""})} className="rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Approve</button>
-                  <button type="button" disabled={executiveMut.isPending} onClick={() => executiveMut.mutate({id: decision.id, action: "reject", note: ""})} className="rounded-full border border-border px-3 py-1.5 text-xs">Dismiss</button>
-                </div>}
-                {decision.status === "approved" && <div className="mt-3 space-y-2">
-                  <textarea aria-label="Outcome evidence" placeholder="Record the verified outcome" maxLength={1000} value={outcomeNotes[decision.id] ?? ""} onChange={(event) => setOutcomeNotes((previous) => ({...previous, [decision.id]: event.target.value}))} className="w-full rounded-lg border border-border bg-card p-2 text-xs" />
-                  <button type="button" disabled={executiveMut.isPending || (outcomeNotes[decision.id] ?? "").trim().length < 3} onClick={() => executiveMut.mutate({id: decision.id, action: "complete", note: outcomeNotes[decision.id] ?? ""})} className="rounded-full border border-primary/40 px-3 py-1.5 text-xs text-primary">Record completion</button>
-                </div>}
+                {decision.status === "proposed" && (
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={executiveMut.isPending}
+                      onClick={() =>
+                        executiveMut.mutate({ id: decision.id, action: "approve", note: "" })
+                      }
+                      className="rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      disabled={executiveMut.isPending}
+                      onClick={() =>
+                        executiveMut.mutate({ id: decision.id, action: "reject", note: "" })
+                      }
+                      className="rounded-full border border-border px-3 py-1.5 text-xs"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+                {decision.status === "approved" && (
+                  <div className="mt-3 space-y-2">
+                    {decision.graphId ? (
+                      <p className="text-xs text-primary">NEXUS plan prepared. See task graphs.</p>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={executiveMut.isPending}
+                        onClick={() =>
+                          executiveMut.mutate({ id: decision.id, action: "delegate", note: "" })
+                        }
+                        className="rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground"
+                      >
+                        Prepare NEXUS plan
+                      </button>
+                    )}
+                    <textarea
+                      aria-label="Outcome evidence"
+                      placeholder="Record the verified outcome"
+                      maxLength={1000}
+                      value={outcomeNotes[decision.id] ?? ""}
+                      onChange={(event) =>
+                        setOutcomeNotes((previous) => ({
+                          ...previous,
+                          [decision.id]: event.target.value,
+                        }))
+                      }
+                      className="w-full rounded-lg border border-border bg-card p-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        executiveMut.isPending || (outcomeNotes[decision.id] ?? "").trim().length < 3
+                      }
+                      onClick={() =>
+                        executiveMut.mutate({
+                          id: decision.id,
+                          action: "complete",
+                          note: outcomeNotes[decision.id] ?? "",
+                        })
+                      }
+                      className="rounded-full border border-primary/40 px-3 py-1.5 text-xs text-primary"
+                    >
+                      Record completion
+                    </button>
+                  </div>
+                )}
               </article>
             ))}
           </div>
