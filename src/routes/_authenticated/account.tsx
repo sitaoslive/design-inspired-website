@@ -4,6 +4,7 @@ import { AccountSecurityPanel } from "@/components/studio/AccountSecurityPanel";
 import { BrandKnowledgePanel } from "@/components/studio/BrandKnowledgePanel";
 import { BrandMaterialsPanel } from "@/components/studio/BrandMaterialsPanel";
 import { CustomerBrandLibrary } from "@/components/studio/CustomerBrandLibrary";
+import { CustomerIntelligencePanel } from "@/components/studio/CustomerIntelligencePanel";
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { BrandDiscoveryPanel } from "@/components/studio/BrandDiscoveryPanel";
@@ -290,6 +291,28 @@ function Account() {
         )}
       </section>
       <CustomerBillingPanel />
+      <CustomerIntelligencePanel brandName={savedDna?.brand_name ?? "Primary business"} />
+      {extrasQuery.data?.serviceEntitlements?.length ? (
+        <section className="mt-6 rounded-2xl border border-border bg-card p-5 space-y-3">
+          <p className="eyebrow">— Contracted studio access</p>
+          <h2 className="font-display text-2xl">Your individual service allowances</h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {extrasQuery.data.serviceEntitlements.map((grant) => (
+              <div key={grant.id} className="rounded-xl border border-border p-3 text-sm">
+                <p className="font-semibold">{grant.serviceKey.replaceAll("_", " ")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {grant.remainingUnits} of {grant.allowanceUnits} remaining · {grant.periodUnit}
+                </p>
+                {grant.expiresAt && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Expires {new Date(grant.expiresAt).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
       <AccountSecurityPanel />
       <details className="mt-6 rounded-xl border border-border p-4">
         <summary className="cursor-pointer text-sm font-semibold">

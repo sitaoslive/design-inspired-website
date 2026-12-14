@@ -7,6 +7,12 @@ import { readProviderRequestId, normalizeProviderObservation } from "@/domain/pr
 import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { getLtxGenerationStatus, runLtxStudioRender } from "@/services/external-adapters.server";
 import { getStudioPrice } from "./studio-prices.server";
+import { hasActiveStudioGrant } from "@/domain/customer-service-entitlements";
+import { listCustomerServiceEntitlementsForUser } from "./customer-service-entitlements.server";
+import {
+  getPrivateStudioMediaUrl,
+  persistStudioProviderMedia,
+} from "./studio-media-storage.server";
 
 export async function requireCinemaAccess(
   db: ReturnType<typeof getConsoleAdminClient>,
@@ -14,11 +20,14 @@ export async function requireCinemaAccess(
 ) {
   const { data, error } = await db.rpc("effective_customer_plan", { p_user: userId });
   if (error) throw new Error("Could not verify Cinema access");
-  const allowed = assertStudioEntitlement(
-    await readCustomerEntitlement(db, typeof data === "string" ? data : "spark"),
-    "Cinema Studio",
+  const entitlement = await readCustomerEntitlement(
+    db,
+    typeof data === "string" ? data : "spark",
   );
-  if (!allowed.allowed) throw new Error(allowed.reason);
+  const allowed = assertStudioEntitlement(entitlement, "Cinema Studio");
+  if (allowed.allowed) return;
+  const grants = await listCustomerServiceEntitlementsForUser(db, userId);
+  if (!hasActiveStudioGrant(grants, "Cinema Studio")) throw new Error(allowed.reason);
 }
 export async function listCinemaPlans(brandId?: string) {
   const userId = await requireCustomerUserId(),
@@ -109,12 +118,23 @@ export async function listCinemaRenders(bibleId: string) {
   const media = ids.length
     ? await db
         .from("studio_media_jobs")
-        .select("studio_job_id")
+        .select("studio_job_id,storage_path,status,provider_job_id,model_id")
         .eq("user_id", userId)
         .eq("provider", "ltx_studio")
         .in("studio_job_id", ids)
     : { data: [], error: null };
   if (media.error) throw new Error("Scene request history unavailable");
+  const mediaByJob = new Map<string, { url: string | null; status: string }>();
+  await Promise.all((media.data ?? []).map(async (row) => {
+    const id = String(row.studio_job_id);
+    const url = typeof row.storage_path === "string" && row.storage_path
+      ? await getPrivateStudioMediaUrl(db, row.storage_path).catch((error: unknown) => {
+          console.error("Cinema media URL could not be refreshed", id, error);
+          return null;
+        })
+      : null;
+    mediaByJob.set(id, { url, status: String(row.status ?? "submitted") });
+  }));
   return {
     renderCredits: await getStudioPrice(db, "Cinema Scene Render"),
     configured: !!process.env["LTX_STUDIO_API_KEY"] && !!process.env["LTX_STUDIO_ENDPOINT"],
@@ -139,11 +159,10 @@ export async function listCinemaRenders(bibleId: string) {
         revision: Number(j.cinema_plan_revision),
         status: String(j.status),
         error: j.error ? String(j.error) : null,
-        url:
-          typeof j.output_url === "string" && j.output_url.startsWith("https://")
-            ? j.output_url
-            : null,
-        canPoll: j.status === "running" && (media.data ?? []).some((m) => m.studio_job_id === j.id),
+        url: mediaByJob.get(String(j.id))?.url ?? null,
+        canPoll: j.status === "running" &&
+          mediaByJob.has(String(j.id)) &&
+          !["completed", "failed"].includes(mediaByJob.get(String(j.id))?.status ?? ""),
         credits: Number(j.estimated_credits),
       };
     }),
@@ -173,9 +192,15 @@ export async function submitCinemaRender(input: {
     throw new Error(
       error?.message.includes("insufficient_credits")
         ? "Not enough credits for this scene."
-        : error?.message.includes("scene_already_submitted")
-          ? "This scene version already has a render. Open its history."
-          : "Scene not ready. Save and approve the latest storyboard.",
+        : error?.message.includes("service_allowance_exhausted")
+          ? "Your contracted Cinema scene-render allowance is exhausted."
+          : error?.message.includes("cinema_access_required")
+            ? "Cinema Studio is not included in your plan or an active contracted service."
+            : error?.message.includes("credit_price_changed")
+              ? "The Cinema credit price changed. Refresh the workspace and try again."
+              : error?.message.includes("scene_already_submitted")
+                ? "This scene version already has a render. Open its history."
+                : "Scene not ready. Save and approve the latest storyboard.",
     );
   const jobId = String(p.jobId);
   try {
@@ -214,44 +239,92 @@ export async function checkCinemaRender(jobId: string) {
   const userId = await requireCustomerUserId(),
     db = getConsoleAdminClient();
   await requireCinemaAccess(db, userId);
-  const { data: j, error: jobError } = await db
+  const { data: job, error: jobError } = await db
     .from("studio_jobs")
     .select("id,status,cinema_bible_id")
     .eq("id", jobId)
     .eq("user_id", userId)
-    .single();
-  if (jobError || !j || !j.cinema_bible_id || j.status !== "running")
-    throw new Error("No pending scene render");
-  const { data: m, error } = await db
+    .maybeSingle();
+  if (jobError || !job || !job.cinema_bible_id)
+    throw new Error("Scene render unavailable");
+
+  const { data: media, error: mediaError } = await db
     .from("studio_media_jobs")
-    .select("provider_job_id")
+    .select("provider_job_id,model_id,storage_path,status")
     .eq("studio_job_id", jobId)
     .eq("user_id", userId)
     .eq("provider", "ltx_studio")
     .maybeSingle();
-  if (error || !m) throw new Error("No saved provider request; contact support");
+  if (mediaError || !media) throw new Error("No saved provider request; contact support");
+
+  if (typeof media.storage_path === "string" && media.storage_path) {
+    const { error: usageError } = await db.rpc("confirm_customer_service_usage", {
+      p_user: userId,
+      p_idempotency: "cinema-render:" + jobId,
+    });
+    if (usageError) throw new Error("Completed Cinema media requires usage reconciliation");
+    return {
+      state: "result_available" as const,
+      resultUrl: await getPrivateStudioMediaUrl(db, media.storage_path),
+    };
+  }
+  if (job.status !== "running") throw new Error("No pending scene render");
   if (!(await checkRateLimitEdge(db, "cinema-poll:" + jobId, 3)).allowed)
     throw new Error("Please wait before refreshing");
+
   const observation = normalizeProviderObservation(
-    await getLtxGenerationStatus(String(m.provider_job_id)),
+    await getLtxGenerationStatus(String(media.provider_job_id)),
   );
-  if (observation.state === "result_available" || observation.state === "provider_failed") {
-    const success = observation.state === "result_available";
-    const { data: saved, error: saveError } = await db
-      .from("studio_jobs")
-      .update({
-        status: success ? "succeeded" : "failed",
-        output_url: observation.resultUrl,
-        error: success ? null : "Provider reported failure; actual cost requires reconciliation.",
+  if (observation.state === "result_available" && observation.resultUrl) {
+    const persisted = await persistStudioProviderMedia({
+      db,
+      userId,
+      provider: "ltx_studio",
+      providerJobId: String(media.provider_job_id),
+      modelId: String(media.model_id),
+      studioJobId: jobId,
+      url: observation.resultUrl,
+    });
+    const [{ error }, { error: usageError }] = await Promise.all([
+      db.from("studio_jobs").update({
+        status: "succeeded",
+        error: null,
         updated_at: new Date().toISOString(),
-      })
-      .eq("id", jobId)
-      .eq("user_id", userId)
-      .eq("status", "running")
-      .select("id")
-      .maybeSingle();
-    if (saveError || !saved)
-      throw new Error("Could not save provider result. Refresh before retrying.");
+      }).eq("id", jobId).eq("user_id", userId),
+      db.rpc("confirm_customer_service_usage", {
+        p_user: userId,
+        p_idempotency: "cinema-render:" + jobId,
+      }),
+    ]);
+    if (error || usageError)
+      throw new Error("Private media saved but Cinema completion requires reconciliation");
+    return { ...observation, resultUrl: persisted.mediaUrl };
   }
+
+  if (observation.state === "provider_failed") {
+    const [mediaUpdate, jobUpdate] = await Promise.all([
+      db.from("studio_media_jobs").update({
+        status: "failed",
+        error_code: "provider_render_failed",
+      }).eq("user_id", userId).eq("studio_job_id", jobId),
+      db.from("studio_jobs").update({
+        status: "failed",
+        error: "Provider reported that the scene render failed; cost requires reconciliation.",
+        updated_at: new Date().toISOString(),
+      }).eq("id", jobId).eq("user_id", userId),
+    ]);
+    const { error: usageError } = await db.rpc("release_customer_service_usage", {
+      p_user: userId,
+      p_idempotency: "cinema-render:" + jobId,
+    });
+    if (mediaUpdate.error || jobUpdate.error || usageError)
+      throw new Error("Provider failure could not be fully reconciled");
+    return observation;
+  }
+
+  const { error: updateError } = await db.from("studio_media_jobs").update({
+    status: "processing",
+  }).eq("user_id", userId).eq("studio_job_id", jobId);
+  if (updateError) throw new Error("Could not update scene render status");
   return observation;
 }

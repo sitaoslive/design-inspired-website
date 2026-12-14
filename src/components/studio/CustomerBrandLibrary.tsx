@@ -1,4 +1,5 @@
 import { BrandKnowledgePanel } from "./BrandKnowledgePanel";
+import { CustomerIntelligencePanel } from "./CustomerIntelligencePanel";
 import { BrandMaterialsPanel } from "./BrandMaterialsPanel";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -190,6 +191,11 @@ export function CustomerBrandLibrary({
               <BrandEditor key={brand.id} brand={brand} onSaved={() => {}} />
               <BrandMaterialsPanel key={brand.id + "-materials"} brandId={brand.id} />
               <BrandKnowledgePanel key={brand.id + "-knowledge"} brandId={brand.id} />
+              <CustomerIntelligencePanel
+                key={brand.id + "-intelligence"}
+                brandId={brand.id}
+                brandName={brand.brand_name}
+              />
               {matching.length > 0 && (
                 <div className="space-y-2 border-t border-border pt-3">
                   <h3 className="text-sm font-semibold">Link matching existing projects</h3>

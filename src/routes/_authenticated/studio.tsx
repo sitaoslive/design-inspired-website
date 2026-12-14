@@ -16,6 +16,10 @@ import { listCustomerProjectsFn } from "@/lib/customer-projects.functions";
 import { studios } from "@/lib/site-content";
 
 import { getRecipesForStudio } from "@/domain/creative-recipes";
+import {
+  hasActiveStudioGrant,
+  resolveStudioAccess,
+} from "@/domain/customer-service-entitlements";
 import { CinemaBiblePanel } from "@/components/studio/CinemaBiblePanel";
 
 export const Route = createFileRoute("/_authenticated/studio")({
@@ -115,7 +119,11 @@ function InteractiveStudioPage() {
       jobId: job.jobId,
       ...(await pollStudioMediaJobFn({ data: job, headers: await getConsoleAuthHeaders() })),
     }),
-    onSuccess: setRecoveredMedia,
+    onSuccess: async (result) => {
+      setRecoveredMedia(result);
+      if (result.status === "completed")
+        await qc.invalidateQueries({ queryKey: ["customer-workspace-extras"] });
+    },
   });
   const pollMut = useMutation({
     mutationFn: async (job: {
@@ -126,7 +134,11 @@ function InteractiveStudioPage() {
       const headers = await getConsoleAuthHeaders();
       return pollStudioMediaJobFn({ data: job, headers });
     },
-    onSuccess: (res) => setMediaStatus(res),
+    onSuccess: async (res) => {
+      setMediaStatus(res);
+      if (res.status === "completed")
+        await qc.invalidateQueries({ queryKey: ["customer-workspace-extras"] });
+    },
   });
 
   const deleteMut = useMutation({
@@ -155,6 +167,18 @@ function InteractiveStudioPage() {
   const estCredits = extras?.studioPrices[selectedStudio] ?? 0;
   const studioMeta = studios.find((s) => s.name === selectedStudio);
   const studioRecipes = getRecipesForStudio(selectedStudio);
+  const studioAccess = extras
+    ? resolveStudioAccess(extras.entitlement, extras.serviceEntitlements, selectedStudio)
+    : { allowed: false as const, source: "none" as const };
+  const cinemaPlanAccess = !!extras &&
+    extras.entitlement.deliveryModel !== "managed" &&
+    extras.entitlement.allowedStudios.includes("Cinema Studio");
+  const cinemaGrant = extras?.serviceEntitlements.find((grant) => grant.serviceKey === "cinema_studio");
+  const cinemaAllowanceRemaining = cinemaPlanAccess ? null : (cinemaGrant?.remainingUnits ?? 0);
+  const cinemaAccess = extras
+    ? resolveStudioAccess(extras.entitlement, extras.serviceEntitlements, "Cinema Studio").allowed ||
+      hasActiveStudioGrant(extras.serviceEntitlements, "Cinema Studio")
+    : false;
 
   return (
     <section className="mx-auto max-w-6xl px-5 pb-28 pt-36 space-y-10">
@@ -334,14 +358,18 @@ function InteractiveStudioPage() {
               !extras ||
               estCredits <= 0 ||
               extras.creditsBalance < estCredits ||
-              !extras.entitlement.allowedStudios.includes(selectedStudio) ||
-              extras.entitlement.deliveryModel === "managed"
+              !studioAccess.allowed
             }
             className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-xs font-bold uppercase tracking-widest text-primary-foreground shadow-glow hover:bg-primary-glow disabled:opacity-60"
           >
             <Sparkles className="size-4" />
             {runMut.isPending ? "Generating…" : `Generate (${estCredits} credits)`}
           </button>
+          {!studioAccess.allowed && extras && (
+            <p className="text-xs text-muted-foreground">
+              This studio is not included in your plan or an active individual service allowance.
+            </p>
+          )}
         </form>
 
         <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
@@ -438,16 +466,20 @@ function InteractiveStudioPage() {
       </div>
 
       {selectedStudio === "Cinema Studio" &&
-        extras?.entitlement.allowedStudios.includes("Cinema Studio") &&
+        cinemaAccess &&
         (!selectedProjectId || !!project) && (
-          <CinemaBiblePanel key={selectedBrand || "primary"} brandId={selectedBrand || undefined} />
+          <CinemaBiblePanel
+            key={selectedBrand || "primary"}
+            brandId={selectedBrand || undefined}
+            serviceAllowanceRemaining={cinemaAllowanceRemaining}
+          />
         )}
 
       {!!extras?.mediaJobs.length && (
         <section className="rounded-2xl border border-border bg-card p-5 space-y-3">
           <h2 className="font-display text-2xl">Saved render jobs</h2>
           <p className="text-xs text-muted-foreground">
-            Resume a submitted render after returning to your workspace. Provider links may expire.
+            Resume submitted renders after returning to your workspace. Completed media is stored privately in Trinity.
           </p>
           {extras.mediaJobs.map((job) => (
             <div
@@ -455,7 +487,7 @@ function InteractiveStudioPage() {
               className="flex flex-wrap items-center gap-3 text-sm"
             >
               <span>
-                {job.provider} · {job.modelId}
+                {job.provider} · {job.modelId} · {job.status}
               </span>
               <button
                 type="button"
@@ -468,14 +500,15 @@ function InteractiveStudioPage() {
               {recoveredMedia?.jobId === job.jobId && (
                 <>
                   <span>{recoveredMedia.status}</span>
+                  {recoveredMedia.mediaUrl && job.provider === "fal_ai" && (
+                    <img src={recoveredMedia.mediaUrl} alt="Recovered private image" className="mt-2 max-h-56 rounded-lg object-contain" />
+                  )}
+                  {recoveredMedia.mediaUrl && job.provider === "ltx_studio" && (
+                    <video controls preload="metadata" src={recoveredMedia.mediaUrl} className="mt-2 max-h-64 w-full rounded-lg" />
+                  )}
                   {recoveredMedia.mediaUrl && (
-                    <a
-                      href={recoveredMedia.mediaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline"
-                    >
-                      Open provider output
+                    <a href={recoveredMedia.mediaUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                      Open private output
                     </a>
                   )}
                 </>
@@ -505,11 +538,19 @@ function InteractiveStudioPage() {
                   <h2 className="font-display text-2xl">{asset.title}</h2>
                 </div>
                 <div className="flex gap-2">
-                  {asset.content_text && (
+                  {(asset.content_text || asset.mediaUrl) && (
                     <button
                       type="button"
                       aria-label="Download asset"
                       onClick={() => {
+                        if (asset.mediaUrl) {
+                          const a = document.createElement("a");
+                          a.href = asset.mediaUrl;
+                          a.download = asset.title.toLowerCase().replace(/\s+/g, "-");
+                          a.rel = "noopener noreferrer";
+                          a.click();
+                          return;
+                        }
                         const blob = new Blob([asset.content_text ?? ""], { type: "text/plain" });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement("a");
@@ -533,6 +574,22 @@ function InteractiveStudioPage() {
                   </button>
                 </div>
               </div>
+              {asset.mediaUrl && asset.asset_type === "image" && (
+                <img src={asset.mediaUrl} alt={asset.title} loading="lazy"
+                  className="max-h-72 w-full rounded-xl border border-border object-contain" />
+              )}
+              {asset.mediaUrl && asset.asset_type === "video" && (
+                <video controls preload="metadata" src={asset.mediaUrl}
+                  className="max-h-80 w-full rounded-xl border border-border" />
+              )}
+              {asset.mediaUrl && asset.asset_type === "audio" && (
+                <audio controls preload="metadata" src={asset.mediaUrl} className="w-full" />
+              )}
+              {asset.mediaUrl && asset.asset_type === "model_3d" && (
+                <a href={asset.mediaUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline text-xs">
+                  Open 3D asset
+                </a>
+              )}
               <CreativeFeedbackPanel key={asset.id + ":" + asset.reviewRevision} asset={asset} />
               {asset.content_text && (
                 <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 font-sans text-xs text-muted-foreground">
