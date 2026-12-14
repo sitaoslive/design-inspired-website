@@ -127,6 +127,10 @@ export async function sendMuseMessage(input: {
   const ctx = await requireWorkspaceMember();
 
   let convId = input.conversationId;
+  if (convId) {
+    const { data: conversation, error } = await ctx.db.from("muse_conversations").select("id").eq("id", convId).eq("workspace_id", ctx.workspaceId).maybeSingle();
+    if (error || !conversation) throw new Error("Conversation unavailable");
+  }
   if (!convId) {
     const { data: created, error } = await ctx.db
       .from("muse_conversations")
@@ -141,7 +145,7 @@ export async function sendMuseMessage(input: {
     convId = String(created.id);
   }
 
-  await ctx.db.from("muse_messages").insert({
+  const { error: messageError } = await ctx.db.from("muse_messages").insert({
     conversation_id: convId,
     workspace_id: ctx.workspaceId,
     role: "owner",
@@ -149,9 +153,11 @@ export async function sendMuseMessage(input: {
     content: input.message,
   });
 
+  if (messageError) throw new Error("Could not save MUSE message");
+
   // Gather compact relevant business context (Token Intelligence)
   const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
-  const [{ data: brain }, { data: goals }, { data: payments }, { count: repliedCount }] =
+  const [{ data: brain, error: brainError }, { data: goals, error: goalsError }, { data: payments, error: paymentsError }, { count: repliedCount, error: repliesError }] =
     await Promise.all([
       ctx.db
         .from("company_brain_entries")
@@ -176,6 +182,7 @@ export async function sendMuseMessage(input: {
         .eq("status", "replied"),
     ]);
 
+  if (brainError || goalsError || paymentsError || repliesError) throw new Error("Could not verify MUSE business context");
   let monthRevCents = 0;
   for (const p of payments ?? []) {
     monthRevCents += Number(p.amount_usd_cents ?? 0) - Number(p.refunded_usd_cents ?? 0);
@@ -191,6 +198,7 @@ export async function sendMuseMessage(input: {
   const businessContext = [
     `Verified Financial Snapshot ($40,000 Target): Collected = $${(monthRevCents / 100).toFixed(2)} (${revGap.attainmentPct}%), Remaining Gap = $${(revGap.gapCents / 100).toFixed(2)}, Replies waiting = ${repliedCount ?? 0}`,
     `Revenue Agent Recovery Focus: ${revGap.recoveryActions.join(" | ")}`,
+    "MRR, upgrade eligibility and delivery capacity are not verified in this context. Do not present them as zero or recommend committed sales quantities.",
     "Company Brain:",
     ...(brain ?? []).map((b) => `- [${b.category}] ${b.title}: ${String(b.content).slice(0, 200)}`),
     "Active Business Goals:",
