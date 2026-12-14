@@ -229,6 +229,7 @@ export async function getModelCommandCentreData() {
 
 export async function testAndSyncNeokens(overrideKey?: string) {
   const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required for AI configuration");
   const cfg = getNeokensConfig(overrideKey);
   const res = await fetchNeokensModels(overrideKey);
 
@@ -270,6 +271,7 @@ export async function testAndSyncNeokens(overrideKey?: string) {
 
 export async function runNeokensWizardSmokeTest(modelId: string, overrideKey?: string) {
   const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required for AI configuration");
   const res = await executeNeokensChat({
     model: modelId,
     systemInstructions: "Reply with exactly: OK",
@@ -293,6 +295,7 @@ export async function runNeokensWizardSmokeTest(modelId: string, overrideKey?: s
 
 export async function disconnectNeokensGateway() {
   const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required for AI configuration");
   await ctx.db
     .from("neokens_gateway_config")
     .upsert({
@@ -311,7 +314,8 @@ export async function updateNeokensRoutingAndBudget(input: {
   monthlyLimitCents: number;
 }) {
   const ctx = await requireWorkspaceMember();
-  await ctx.db.from("neokens_gateway_config").upsert({
+  if (ctx.role !== "owner") throw new Error("Owner access required for AI configuration");
+  const { error } = await ctx.db.from("neokens_gateway_config").upsert({
     workspace_id: ctx.workspaceId,
     default_routing_mode: input.defaultRoutingMode,
     manual_model_id: input.manualModelId ?? null,
@@ -320,11 +324,13 @@ export async function updateNeokensRoutingAndBudget(input: {
     monthly_limit_cents: input.monthlyLimitCents,
     updated_at: new Date().toISOString(),
   });
+  if (error) throw new Error("AI settings could not be saved");
   return { ok: true };
 }
 
 export async function setEmergencySpendingStop(enabled: boolean) {
   const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required for AI configuration");
   await ctx.db.from("neokens_gateway_config").upsert({
     workspace_id: ctx.workspaceId,
     daily_limit_cents: enabled ? 0 : 5000,
@@ -335,6 +341,7 @@ export async function setEmergencySpendingStop(enabled: boolean) {
 
 export async function clearWorkspaceAiCache() {
   const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required for AI configuration");
   await Promise.all([
     ctx.db.from("ai_cache_metadata").delete().eq("workspace_id", ctx.workspaceId),
     ctx.db.from("model_response_cache").delete().like("cache_key", `${ctx.workspaceId}:%`),
