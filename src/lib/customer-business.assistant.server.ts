@@ -11,6 +11,7 @@ import { getCapability, UNIVERSAL_CAPABILITY_REGISTRY } from "@/domain/capabilit
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
 import { getConsoleAdminClient } from "@/services/supabase-console.server";
 import { requireCustomerUserId } from "./customer-auth.server";
+import { reserveBusinessAssistantRequest } from "./business-assistant-access.server";
 import { mapProfile } from "./customer-business.mapping";
 import { appendActivity } from "./customer-business.workspace.server";
 import { z } from "zod";
@@ -83,16 +84,6 @@ export async function sendCustomerBusinessMessage(input: {
 }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
-  const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const { count, error: usageError } = await db
-    .from("customer_business_ai_usage")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("created_at", hourAgo);
-  if (usageError) throw new Error("MUSE usage controls are temporarily unavailable");
-  if ((count ?? 0) >= 30)
-    throw new Error("You've reached the hourly assistant limit. Please try again later.");
-
   const { data: profileRow, error: profileError } = await db
     .from("customer_business_profiles")
     .select("*")
@@ -100,6 +91,8 @@ export async function sendCustomerBusinessMessage(input: {
     .maybeSingle();
   if (profileError || !profileRow)
     throw new Error("Complete your business profile before asking MUSE to manage business work.");
+
+  await reserveBusinessAssistantRequest(db, userId);
 
   let conversationId = input.conversationId;
   if (conversationId) {

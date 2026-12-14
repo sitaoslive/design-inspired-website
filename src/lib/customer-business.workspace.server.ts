@@ -20,10 +20,6 @@ import {
   mapTask,
 } from "./customer-business.mapping";
 
-function readString(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
 export async function appendActivity(
   db: ReturnType<typeof getConsoleAdminClient>,
   userId: string,
@@ -400,6 +396,8 @@ export async function updateCustomerBusinessTask(input: {
     })
     .eq("id", input.taskId)
     .eq("user_id", userId)
+    .eq("status", currentTask.status)
+    .eq("requires_approval", false)
     .select("id,title")
     .maybeSingle();
   if (error || !data) throw new Error("Task not found or could not be updated");
@@ -420,88 +418,17 @@ export async function decideCustomerBusinessApproval(input: {
 }): Promise<{ ok: boolean; executionStatus: string }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
-  const { data: approval, error: readError } = await db
-    .from("customer_business_approvals")
-    .select("*")
-    .eq("id", input.approvalId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (readError || !approval) throw new Error("Approval is unavailable");
-  if (approval.status === "needs_connection")
+  const { data, error } = await db.rpc("decide_business_approval", {
+    p_user: userId,
+    p_approval: input.approvalId,
+    p_decision: input.decision,
+    p_note: input.note,
+  });
+  if (error?.message === "connection_required")
     throw new Error("Connect the required service before authorising this action");
-  if (approval.status !== "pending") throw new Error("This approval has already been decided");
-  const connectorKey = readString(approval.connector_key);
-  if (!connectorKey) throw new Error("This action has no verified connector");
-  const { data: activeConnection, error: connectionError } = await db
-    .from("customer_business_connections")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("provider_key", connectorKey)
-    .eq("status", "connected")
-    .maybeSingle();
-  if (connectionError || !activeConnection)
-    throw new Error("The required integration is no longer connected");
-
-  const executionStatus =
-    input.decision === "approved" ? "awaiting_connector_handler" : "not_started";
-  const { error: updateError } = await db
-    .from("customer_business_approvals")
-    .update({
-      status: input.decision,
-      execution_status: executionStatus,
-      decision_note: input.note.trim() || null,
-      reviewed_by: userId,
-      reviewed_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", input.approvalId)
-    .eq("user_id", userId)
-    .eq("status", "pending");
-  if (updateError) throw new Error("Approval decision could not be saved");
-
-  const taskStatus = input.decision === "approved" ? "blocked" : "cancelled";
-  const blockedReason =
-    input.decision === "approved"
-      ? "Approved by the business owner. No external action has run; a verified customer connector execution handler is still required."
-      : "Rejected by the business owner.";
-  const { error: taskUpdateError } = await db
-    .from("customer_business_tasks")
-    .update({
-      status: taskStatus,
-      approval_status: input.decision,
-      blocked_reason: blockedReason,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", String(approval.task_id))
-    .eq("user_id", userId);
-  if (taskUpdateError) {
-    const { error: rollbackError } = await db
-      .from("customer_business_approvals")
-      .update({
-        status: "pending",
-        execution_status: "not_started",
-        decision_note: null,
-        reviewed_by: null,
-        reviewed_at: null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", input.approvalId)
-      .eq("user_id", userId)
-      .eq("status", input.decision);
-    if (rollbackError)
-      throw new Error("Approval and task state are inconsistent; support recovery is required.");
-    throw new Error("The task could not be updated, so the approval decision was rolled back.");
-  }
-  await appendActivity(
-    db,
-    userId,
-    input.decision === "approved" ? "action_authorised" : "action_rejected",
-    input.decision === "approved" ? "Action authorised" : "Action rejected",
-    input.decision === "approved"
-      ? "Authorisation recorded; no external action was executed."
-      : "The proposed external action was rejected.",
-  );
-  return { ok: true, executionStatus };
+  if (error || typeof data !== "string")
+    throw new Error("Approval unavailable or already decided. Refresh the approval desk.");
+  return { ok: true, executionStatus: data };
 }
 
 export async function requestCustomerBusinessConnection(

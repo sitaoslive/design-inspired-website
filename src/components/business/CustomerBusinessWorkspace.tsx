@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { getBusinessAssistantAccessFn } from "@/lib/business-assistant-access.functions";
+import { BusinessAssistantAccessCard } from "./BusinessAssistantAccessCard";
 import {
   Activity,
   BriefcaseBusiness,
@@ -50,8 +51,17 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
     queryFn: async () => getCustomerBusinessWorkspaceFn({ headers: await getConsoleAuthHeaders() }),
     staleTime: 15_000,
   });
-  const refreshWorkspace = async () =>
-    queryClient.invalidateQueries({ queryKey: ["customer-business-os"] });
+  const assistantAccess = useQuery({
+    queryKey: ["business-assistant-access"],
+    queryFn: async () => getBusinessAssistantAccessFn({ headers: await getConsoleAuthHeaders() }),
+  });
+  const canSend = assistantAccess.data?.enabled === true && assistantAccess.data.status === "active";
+  const refreshWorkspace = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["customer-business-os"] }),
+      queryClient.invalidateQueries({ queryKey: ["business-assistant-access"] }),
+    ]);
+  };
 
   const sendMutation = useMutation({
     mutationFn: async (value: string) =>
@@ -74,6 +84,9 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
       await refreshWorkspace();
     },
     onError: (error) => setNotice(error.message),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["business-assistant-access"] });
+    },
   });
 
   const profileMutation = useMutation({
@@ -198,12 +211,6 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/studio"
-              className="rounded-full bg-primary px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-primary-foreground transition hover:brightness-110"
-            >
-              Open Creative Studio
-            </Link>
             <div className="flex items-center gap-2 rounded-full border border-border px-3 py-2 text-[10px] uppercase tracking-widest text-muted-foreground">
               <span className="size-2 rounded-full bg-primary" />
               One assistant · coordinated workforce
@@ -249,6 +256,7 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
             </button>
           </div>
         )}
+        {visibleTab === "home" && <BusinessAssistantAccessCard access={assistantAccess.data} />}
         {visibleTab === "home" && (
           <BusinessHomePanel
             profile={profile}
@@ -258,9 +266,10 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
             approvals={data.approvals}
             message={message}
             sending={sendMutation.isPending}
+            canSend={canSend}
             onMessageChange={setMessage}
             onSend={() => {
-              if (message.trim() && !sendMutation.isPending) sendMutation.mutate(message.trim());
+              if (canSend && message.trim() && !sendMutation.isPending) sendMutation.mutate(message.trim());
             }}
             onQuickPrompt={setMessage}
             onNavigate={setActiveTab}

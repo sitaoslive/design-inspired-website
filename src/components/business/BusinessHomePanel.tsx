@@ -29,6 +29,7 @@ interface BusinessHomePanelProps {
   approvals: CustomerBusinessApproval[];
   message: string;
   sending: boolean;
+  canSend: boolean;
   onMessageChange: (value: string) => void;
   onSend: () => void;
   onQuickPrompt: (value: string) => void;
@@ -207,7 +208,7 @@ export function BusinessHomePanel(props: BusinessHomePanelProps) {
               />
               <button
                 type="submit"
-                disabled={!props.message.trim() || props.sending}
+                disabled={!props.canSend || !props.message.trim() || props.sending}
                 className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                 aria-label="Send message to MUSE"
               >

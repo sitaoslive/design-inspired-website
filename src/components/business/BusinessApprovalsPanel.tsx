@@ -86,6 +86,13 @@ export function BusinessApprovalsPanel(props: BusinessApprovalsPanelProps) {
                       <Link2 className="size-3.5" />
                       Request connection
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => props.onDecision(approval.id, "rejected")}
+                      className="rounded-full border border-border px-4 py-2 text-xs text-muted-foreground"
+                    >
+                      Reject
+                    </button>
                   </div>
                 ) : approval.status === "pending" ? (
                   <div className="mt-4 flex flex-wrap gap-2">

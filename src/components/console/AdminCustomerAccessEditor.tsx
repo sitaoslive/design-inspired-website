@@ -1,3 +1,4 @@
+import { AdminBusinessAssistantAccess } from "./AdminBusinessAssistantAccess";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
@@ -180,6 +181,7 @@ export function CustomerAccessEditor() {
         {d && (
           <div key={d.id} className="space-y-4 rounded-xl border border-border p-3">
             <h4 className="font-semibold break-all">{d.email}</h4>
+            <AdminBusinessAssistantAccess key={d.id} userId={d.id} />
             <p className="text-sm">
               {d.brandName ?? "No brand profile"} · {d.projectCount} projects ·{" "}
               <strong>{d.credits} credits</strong>
