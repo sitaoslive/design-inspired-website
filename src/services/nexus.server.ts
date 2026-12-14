@@ -210,7 +210,7 @@ export async function runNexusOrchestration(params: {
           "You are MUSE, the personal executive assistant of Trinity AI. Develop a concise, structured execution plan using the provided Company Context and Proposed Steps. Do not execute external actions. Never invent numbers not in context.",
         prompt: `Context:\n${params.businessContext}\n\nProposed Steps:\n${plan.steps.map((s) => `${s.stepOrder}. [${s.capabilityId}] ${s.description}`).join("\n")}\n\nObjective: ${params.objective}`,
         cacheNamespace: "muse_plan",
-        cacheKey: `plan:${params.objective.trim().toLowerCase()}`,
+        cacheKey: JSON.stringify(["plan-v2",params.userId,params.objective,params.businessContext]),
       });
 
       return {
@@ -240,7 +240,7 @@ export async function runNexusOrchestration(params: {
           "You are MUSE, the owner's personal executive assistant. Answer concisely using ONLY the verified business context provided. Distinguish verified facts from recommendations. Never expose credentials or internal chain-of-thought.",
         prompt: `Verified Context:\n${params.businessContext}\n\nOwner Question: ${params.objective}`,
         cacheNamespace: "muse_ask",
-        cacheKey: `ask:${params.objective.trim().toLowerCase()}`,
+        cacheKey: JSON.stringify(["ask-v2",params.userId,params.objective,params.businessContext]),
       });
 
       return {
@@ -259,7 +259,7 @@ export async function runNexusOrchestration(params: {
 
     // EXECUTE mode persists a durable task graph, reserves budget, and gates approvals.
     const initialStatus = plan.requiresApproval ? "awaiting_approval" : "running";
-    const { data: graph } = await params.db
+    const { data: graph, error: graphError } = await params.db
       .from("nexus_task_graphs")
       .insert({
         workspace_id: params.workspaceId,
@@ -273,10 +273,11 @@ export async function runNexusOrchestration(params: {
       .select("id")
       .single();
 
-    const graphId = graph ? String(graph.id) : null;
+    if (graphError || !graph) throw new Error("Unable to persist NEXUS task graph");
+    const graphId = String(graph.id);
 
     if (graphId) {
-      await params.db.from("nexus_task_nodes").insert(
+      const { error: nodesError } = await params.db.from("nexus_task_nodes").insert(
         plan.steps.map((s) => ({
           graph_id: graphId,
           workspace_id: params.workspaceId,
@@ -289,6 +290,10 @@ export async function runNexusOrchestration(params: {
           estimated_cost_cents: s.estimatedCostCents,
         })),
       );
+      if (nodesError) {
+        await params.db.from("nexus_task_graphs").update({status:"failed",result_summary:"Unable to persist task steps"}).eq("id",graphId);
+        throw new Error("Unable to persist NEXUS task steps");
+      }
     }
 
     const reservation = await reserveWorkspaceBudget(
@@ -336,7 +341,7 @@ export async function runNexusOrchestration(params: {
 
       const hasBlocked = exec.reports.some((r) => r.status === "blocked");
       const hasFailed = exec.reports.some((r) => r.status === "failed");
-      const finalStatus = hasFailed ? "failed" : hasBlocked ? "blocked" : "completed";
+      const finalStatus = hasFailed || hasBlocked ? "failed" : "completed";
       const summaryText = exec.reports
         .map((r) => `Step ${r.stepOrder} [${r.capabilityId} · ${r.status}]: ${r.summary}`)
         .join("\n\n");
