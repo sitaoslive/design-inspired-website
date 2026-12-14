@@ -137,7 +137,8 @@ export function selectModelForTask(params: {
 
   if (params.mode === "manual") {
     const matches = capable.filter(
-      (m) => m.modelId === params.manualModelId || `${m.provider}:${m.modelId}` === params.manualModelId,
+      (m) =>
+        m.modelId === params.manualModelId || `${m.provider}:${m.modelId}` === params.manualModelId,
     );
     return matches.length === 1 ? (matches[0] ?? null) : null;
   }

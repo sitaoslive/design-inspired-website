@@ -45,8 +45,10 @@ export const getTrinityProviderRegistryFn = createServerFn({ method: "GET" }).ha
       modelId: String(m.model_id),
       displayName: String(m.display_name),
       designation: String(m.designation),
-      inputPriceCents: typeof m.input_price_per_1m_cents === "number" ? m.input_price_per_1m_cents : null,
-      outputPriceCents: typeof m.output_price_per_1m_cents === "number" ? m.output_price_per_1m_cents : null,
+      inputPriceCents:
+        typeof m.input_price_per_1m_cents === "number" ? m.input_price_per_1m_cents : null,
+      outputPriceCents:
+        typeof m.output_price_per_1m_cents === "number" ? m.output_price_per_1m_cents : null,
       pricingSource: String(m.pricing_source ?? ""),
       enabled: Boolean(m.enabled),
       supportsStructuredOutput: Boolean(m.supports_structured_output),
