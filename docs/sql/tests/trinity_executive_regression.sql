@@ -297,9 +297,116 @@ begin
 end $$;
 select 'TRINITY channel inbox and opt-out regression passed' as result;
 
+alter table auth.users add column if not exists email_confirmed_at timestamptz;
+\ir ../migrations/20260101000065_trinity_agent_factory.sql
+do $$
+declare a uuid:='00000000-0000-4000-8000-000000000021'; buyer uuid:='00000000-0000-4000-8000-000000000022'; agent uuid; req uuid:=gen_random_uuid(); job jsonb; turn_id uuid;
+begin
+ update auth.users set email='sprint-fixture@example.com',email_confirmed_at=now() where id=buyer;
+ agent:=public.provision_trinity_agent(a,'sprint-fixture@example.com','Fixture agent','{"business":"Fixture","objective":"sales","language":"en","tone":"Clear","approvedKnowledge":"A verified business fact for this customer"}',1,30);
+ if not public.set_trinity_agent_state(a,agent,'active') then raise exception 'activation failed'; end if;
+ begin
+ perform public.claim_trinity_agent_turn(a,agent,req,'Other customer');
+ raise exception 'expected agent_unavailable';
+ exception when others then if sqlerrm<>'agent_unavailable' then raise; end if; end;
+ job:=public.claim_trinity_agent_turn(buyer,agent,req,'Hello'); turn_id:=(job->>'turnId')::uuid;
+ if job->>'state'<>'claimed' then raise exception 'turn claim failed'; end if;
+ if public.claim_trinity_agent_turn(buyer,agent,req,'Hello')->>'state'<>'running' then raise exception 'duplicate turn'; end if;
+ if not public.finish_trinity_agent_turn(buyer,turn_id,'Fixture answer') then raise exception 'answer settlement failed'; end if;
+ if public.claim_trinity_agent_turn(buyer,agent,req,'Hello')->>'answer'<>'Fixture answer' then raise exception 'idempotent answer missing'; end if;
+ begin
+ perform public.claim_trinity_agent_turn(buyer,agent,gen_random_uuid(),'Another question');
+ raise exception 'expected agent_allowance_exhausted';
+ exception when others then if sqlerrm<>'agent_allowance_exhausted' then raise; end if; end;
+ if not public.set_trinity_agent_state(a,agent,'paused') then raise exception 'pause failed'; end if;
+end $$;
+select 'TRINITY hosted agent isolation and allowance regression passed' as result;
+
+\ir ../migrations/20260101000066_trinity_semantic_memory.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; i uuid; h text; v double precision[]:=array_fill(0.0625::double precision,array[256]); r jsonb;
+begin
+ insert into public.company_brain_entries(workspace_id,category,title,content) values(w,'playbook','Semantic fixture','Approved semantic content') returning id,md5(title||chr(10)||content) into i,h;
+ if not public.save_trinity_memory_vector(w,a,i,h,v) then raise exception 'vector save failed'; end if;
+ r:=public.match_trinity_memory(w,a,v);
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'id'=i::text) then raise exception 'semantic recall missing'; end if;
+ begin
+ perform public.match_trinity_memory(w,other_a,v);
+ raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ update public.company_brain_entries set content='Changed content' where id=i;
+ if exists(select 1 from jsonb_array_elements(public.match_trinity_memory(w,a,v)) x where x->>'id'=i::text) then raise exception 'stale embedding returned'; end if;
+end $$;
+select 'TRINITY semantic memory isolation and stale-source regression passed' as result;
+
+\ir ../migrations/20260101000067_trinity_content_autopilot.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; job jsonb; g jsonb; i uuid; t uuid;
+begin
+ job:=public.claim_trinity_content_plan(a); i:=(job->>'id')::uuid; t:=(job->>'token')::uuid;
+ if public.claim_trinity_content_plan(a) is not null then raise exception 'duplicate daily plan'; end if;
+ if not public.finish_trinity_content_plan(w,i,t,'{"visualPrompt":"Fixture vertical concept"}') then raise exception 'plan settlement failed'; end if;
+ g:=public.request_trinity_content_render(w,a,i,25);
+ if g->>'status'<>'awaiting_approval' then raise exception 'render bypassed approval'; end if;
+ if public.request_trinity_content_render(w,a,i,25)->>'graphId'<>g->>'graphId' then raise exception 'duplicate render graph'; end if;
+end $$;
+select 'TRINITY daily content and render approval regression passed' as result;
+
+\ir ../migrations/20260101000068_trinity_authorized_replies.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; r uuid; j jsonb;
+begin
+ if has_function_privilege('authenticated','public.claim_trinity_auto_reply(uuid,jsonb)','execute') then raise exception 'automatic reply authority exposed'; end if;
+ r:=public.create_trinity_reply_rule(w,a,'whatsapp','123','What is included?','A personalized content plan.',7);
+ perform public.capture_trinity_channel_message(a,'whatsapp','123','789','auto-fixture','What is included?',now(),false);
+ if public.claim_trinity_auto_reply(a,'{"whatsapp":"999"}') is not null then raise exception 'wrong account'; end if;
+ j:=public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}');
+ if j->>'approvedText' is distinct from 'A personalized content plan.' then raise exception 'approved reply missing'; end if;
+ if public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}') is not null then raise exception 'duplicate auto claim'; end if;
+ if not public.finish_trinity_channel_reply(w,(j->>'id')::uuid,(j->>'token')::uuid,'auto-fixture-reply') then raise exception 'auto settlement'; end if;
+ perform public.capture_trinity_channel_message(a,'whatsapp','123','789','auto-fixture-second','What is included?',now(),false);
+ if public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}') is not null then raise exception 'recipient daily cap bypassed'; end if;
+ update public.trinity_reply_rules set enabled=false where id=r;
+ perform public.capture_trinity_channel_message(a,'whatsapp','123','790','auto-fixture-disabled','What is included?',now(),false);
+ if public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}') is not null then raise exception 'disabled rule used'; end if;
+end $$;
+select 'TRINITY authorized automatic reply regression passed' as result;
+
+\ir ../migrations/20260101000069_trinity_operational_health.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; h jsonb;
+begin
+ if not public.record_trinity_runtime_health(a,now(),'{"nexus":"completed","social":"attention"}') then raise exception 'heartbeat missing'; end if;
+ perform public.record_trinity_runtime_health(a,now()-interval '1 minute','{"social":"completed"}');
+ h:=public.get_trinity_operational_health(w,a);
+ if not exists(select 1 from jsonb_array_elements(h->'workers') x where x->>'subsystem'='social' and x->>'state'='attention') then raise exception 'old heartbeat overwrote latest'; end if;
+ if (h->>'uncertainAttempts')::int<1 then raise exception 'uncertain holds missing'; end if;
+ begin
+ perform public.get_trinity_operational_health(w,other_a);
+ raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY operational health regression passed' as result;
+
+\ir ../migrations/20260101000070_trinity_inference_reconciliation.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; i uuid; r uuid;
+begin
+ select id,reservation_id into i,r from public.trinity_inference_attempts where workspace_id=w and request_id='inference-uncertain';
+ begin
+ perform public.reconcile_trinity_inference(w,other_a,i,5,'Fixture provider statement');
+ raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ if not public.reconcile_trinity_inference(w,a,i,5,'Fixture provider statement') then raise exception 'reconciliation failed'; end if;
+ if public.reconcile_trinity_inference(w,a,i,5,'Fixture provider statement') then raise exception 'duplicate reconciliation'; end if;
+ if not exists(select 1 from public.budget_reservations where id=r and status='reconciled' and actual_cents=5) then raise exception 'actual cost missing'; end if;
+ if not exists(select 1 from public.ai_execution_logs where workspace_id=w and request_id='inference-uncertain' and actual_cost_usd_cents=5) then raise exception 'billing log missing'; end if;
+end $$;
+select 'TRINITY verified inference reconciliation regression passed' as result;
+
 -- The separate Express product ledger is tested on disposable PostgreSQL only.
-\ir ../migrations/20260101000065_agency_inbox.sql
-\ir ../migrations/20260101000066_quick_product_orders.sql
+\ir ../migrations/20260101000071_agency_inbox.sql
+\ir ../migrations/20260101000072_quick_product_orders.sql
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000023'; buyer uuid:='00000000-0000-4000-8000-000000000022'; o uuid:=gen_random_uuid(); campaign uuid:=gen_random_uuid(); obj jsonb; r jsonb;
 begin
@@ -327,7 +434,7 @@ begin
 end $$;
 select 'TRINITY Express checkout, refund, mode and private access regression passed' as result;
 
-\ir ../migrations/20260101000067_studio_evidence_authority.sql
+\ir ../migrations/20260101000073_studio_evidence_authority.sql
 do $$
 begin
  if has_table_privilege('authenticated','public.studio_jobs','insert') or has_table_privilege('authenticated','public.studio_jobs','update') or has_table_privilege('authenticated','public.studio_assets','update') or has_table_privilege('anon','public.studio_assets','insert') then raise exception 'customer can forge provider evidence'; end if;
@@ -335,7 +442,7 @@ begin
 end $$;
 select 'TRINITY studio evidence authority regression passed' as result;
 
-\ir ../migrations/20260101000068_internal_studio_job_accounting.sql
+\ir ../migrations/20260101000074_internal_studio_job_accounting.sql
 do $$
 declare u uuid:='00000000-0000-4000-8000-000000000021';
 begin

@@ -88,6 +88,8 @@ export async function runRegistryRoutedText(params: {
   const eligible = params.models.filter(
     (m) =>
       (!params.db || !params.workspaceId || (m.inputPricePer1mCents !== null && m.outputPricePer1mCents !== null && m.designation !== "none")) &&
+      m.modelFamily !== "embedding" &&
+      !m.modelId.toLowerCase().includes("embedding") &&
       isRegistryProvider(m.provider) &&
       isRegistryProviderConfigured(m.provider) &&
       !blocked.has(registryModelKey(m.provider, m.modelId)),

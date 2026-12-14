@@ -95,6 +95,7 @@ export default {
         const { authenticateCronRequest } = await import("./integrations/supabase/cron-auth");
         const unauthorized = await authenticateCronRequest(request);
         if (unauthorized) return withSecurityHeaders(unauthorized);
+        const started = new Date().toISOString();
         // A failure in one subsystem must not starve the other queues.
         const tasks = await Promise.allSettled([
           import("./services/nexus-worker.server").then((m) => m.runNexusWorkerTick()),
@@ -102,9 +103,17 @@ export default {
           import("./services/social-worker.server").then((m) => m.runSocialWorkerTick()),
           import("./services/instagram-insights.server").then((m) => m.runInstagramInsightsTick()),
           import("./services/channel-sales-worker.server").then((m) => m.runChannelSalesTick()),
+          import("./services/content-autopilot.server").then((m) => m.runContentAutopilotTick()),
         ]);
         const outcomes = Object.fromEntries(
-          ["nexus", "contentSprint", "social", "instagramInsights", "channelSales"].map((name, index) => {
+          [
+            "nexus",
+            "contentSprint",
+            "social",
+            "instagramInsights",
+            "channelSales",
+            "contentAutopilot",
+          ].map((name, index) => {
             const result = tasks[index];
             return [
               name,
@@ -114,11 +123,19 @@ export default {
             ];
           }),
         );
+        const { recordWorkerHealth } = await import("./services/operational-health.server");
+        const heartbeatRecorded = await recordWorkerHealth(started, tasks).catch(() => false);
         return withSecurityHeaders(
-          Response.json(outcomes, {
-            status: tasks.every((result) => result.status === "fulfilled") ? 200 : 503,
-            headers: { "Cache-Control": "no-store" },
-          }),
+          Response.json(
+            { ...outcomes, heartbeatRecorded },
+            {
+              status:
+                heartbeatRecorded && tasks.every((result) => result.status === "fulfilled")
+                  ? 200
+                  : 503,
+              headers: { "Cache-Control": "no-store" },
+            },
+          ),
         );
       }
       const handler = await getServerEntry();

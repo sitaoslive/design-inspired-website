@@ -1,3 +1,4 @@
+import { HostedAgentPanel } from "@/components/studio/HostedAgentPanel";
 import { QuickOrdersPanel } from "@/components/studio/QuickOrdersPanel";
 import { AccountProjectsSection } from "@/components/studio/AccountProjectsSection";
 import { ContentSprintPanel } from "@/components/studio/ContentSprintPanel";
@@ -291,6 +292,7 @@ function Account() {
           </>
         )}
       </section>
+      <HostedAgentPanel />
       <ContentSprintPanel />
       <QuickOrdersPanel />
       <CustomerBillingPanel />
