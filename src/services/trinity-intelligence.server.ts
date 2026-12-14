@@ -4,7 +4,6 @@ import {
   estimateModelCostCents,
   estimateTokensFromText,
   redactSensitiveContext,
-  selectFallbackModel,
   selectModelForTask,
   type RegistryModel,
   type RoutingMode,
@@ -150,10 +149,10 @@ export async function executeIntelligentTask(
 
   // 2. Check configured budget limits (if DB + workspaceId present)
   if (params.db && params.workspaceId) {
-    const [{ data: cfg }, { data: todayLogs }] = await Promise.all([
+    const [{ data: cfg, error: configError }, { data: todayLogs, error: logsError }] = await Promise.all([
       params.db
         .from("neokens_gateway_config")
-        .select("daily_limit_cents")
+        .select("daily_limit_cents,weekly_limit_cents,monthly_limit_cents,status")
         .eq("workspace_id", params.workspaceId)
         .maybeSingle(),
       params.db
@@ -163,7 +162,10 @@ export async function executeIntelligentTask(
         .gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00Z`),
     ]);
 
-    const dailyLimit = typeof cfg?.daily_limit_cents === "number" ? cfg.daily_limit_cents : 5000;
+    if(configError || logsError || !cfg) throw new Error("AI spending configuration unavailable");
+    if(cfg.weekly_limit_cents===0||cfg.monthly_limit_cents===0)throw new Error("AI spending is disabled by the configured budget");
+    const dailyLimit = Number(cfg.daily_limit_cents);
+    if(!Number.isSafeInteger(dailyLimit)||dailyLimit<0)throw new Error("Invalid AI spending limit");
     let spentToday = 0;
     for (const row of todayLogs ?? []) {
       spentToday += Number(row.actual_cost_usd_cents ?? row.estimated_cost_usd_cents ?? 0);
@@ -192,11 +194,12 @@ export async function executeIntelligentTask(
   // 3. Load Registry Models (or default fallback)
   let registryModels: RegistryModel[] = [...DEFAULT_FALLBACK_MODELS];
   if (params.db && params.workspaceId) {
-    const { data: rows } = await params.db
+    const { data: rows, error: registryError } = await params.db
       .from("ai_model_registry")
       .select("*")
       .eq("workspace_id", params.workspaceId)
       .eq("enabled", true);
+    if(registryError)throw new Error("AI model registry unavailable");
     if (rows && rows.length > 0) {
       registryModels = rows.map((r) => ({
         provider: String(r.provider),
@@ -262,7 +265,6 @@ export async function executeIntelligentTask(
       latencyMs = res.latencyMs;
     } catch {
       CIRCUIT_OPEN_UNTIL.set("neokens", Date.now() + 60_000);
-      const backup = selectFallbackModel(registryModels, requirements, chosen.modelId);
       const started = Date.now();
       const gw = await runRoutedTextTask({
         ...(params.db ? { db: params.db } : {}),
@@ -274,7 +276,7 @@ export async function executeIntelligentTask(
       });
       text = gw.text;
       usedProvider = "lovable_gateway";
-      usedModel = backup?.modelId ?? gw.model;
+      usedModel = gw.model;
       outputTokens = estimateTokensFromText(text);
       latencyMs = Date.now() - started;
       status = "fallback_succeeded";
@@ -301,7 +303,8 @@ export async function executeIntelligentTask(
     latencyMs = Date.now() - started;
   }
 
-  const estCost = estimateModelCostCents(inputTokens, outputTokens, chosen);
+  const actualModel = registryModels.find(m=>m.provider===usedProvider&&m.modelId===usedModel);
+  const estCost = actualModel ? estimateModelCostCents(inputTokens, outputTokens, actualModel) : null;
 
   if (params.db && params.workspaceId) {
     await params.db.from("ai_execution_logs").insert({
