@@ -1,18 +1,20 @@
 import { z } from "zod";
 
-export const dailyContentSchema = z.object({
-  offerCode: z.string().min(1).max(60),
-  audience: z.string().trim().min(1).max(400),
-  concept: z.string().trim().min(1).max(600),
-  hook: z.string().trim().min(1).max(150),
-  script: z.string().trim().min(1).max(1200),
-  visualPrompt: z.string().trim().min(1).max(1800),
-  instagramCaption: z.string().trim().min(1).max(1800),
-  youtubeTitle: z.string().trim().min(1).max(100),
-  youtubeDescription: z.string().trim().min(1).max(1800),
-  tiktokCaption: z.string().trim().min(1).max(1200),
-  measurement: z.string().trim().min(1).max(500),
-}).strict();
+export const dailyContentSchema = z
+  .object({
+    offerCode: z.string().min(1).max(60),
+    audience: z.string().trim().min(1).max(400),
+    concept: z.string().trim().min(1).max(600),
+    hook: z.string().trim().min(1).max(150),
+    script: z.string().trim().min(1).max(1200),
+    visualPrompt: z.string().trim().min(1).max(1800),
+    instagramCaption: z.string().trim().min(1).max(1800),
+    youtubeTitle: z.string().trim().min(1).max(100),
+    youtubeDescription: z.string().trim().min(1).max(1800),
+    tiktokCaption: z.string().trim().min(1).max(1200),
+    measurement: z.string().trim().min(1).max(500),
+  })
+  .strict();
 
 export const CONTENT_AUTOPILOT_POLICY = [
   "Create one original Trinity Ad / Trinity AI vertical short-form campaign for a single active offer.",
