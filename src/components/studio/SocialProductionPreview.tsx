@@ -1,3 +1,4 @@
+import { SocialImageRenderPanel } from "./SocialImageRenderPanel";
 import { makeRenderManifest } from "@/domain/social-render";
 import { SocialCarouselComposer } from "./SocialCarouselComposer";
 import { socialPackageSchema, SOCIAL_FORMATS } from "@/domain/social-production";
@@ -5,7 +6,7 @@ import { socialPackageSchema, SOCIAL_FORMATS } from "@/domain/social-production"
 const formatName = (value: string) => value.replaceAll("_", " ");
 const time = (ms: number) => (ms / 1000).toFixed(1) + "s";
 
-export function SocialProductionPreview({ text }: { text: string }) {
+export function SocialProductionPreview({ text, approvedAsset }: { text: string; approvedAsset?: { id: string; revision: number; imageCredits: number } }) {
   let value: unknown;
   try { value = JSON.parse(text); } catch { value = null; }
   const parsed = socialPackageSchema.safeParse(value);
@@ -44,6 +45,7 @@ export function SocialProductionPreview({ text }: { text: string }) {
           const url = URL.createObjectURL(new Blob([JSON.stringify(makeRenderManifest(asset), null, 2)], { type: "application/json" }));
           const link = document.createElement("a"); link.href = url; link.download = "trinity-" + asset.format + "-production.json"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
         }}>Export production manifest</button>
+        {approvedAsset && <SocialImageRenderPanel asset={asset} assetId={approvedAsset.id} revision={approvedAsset.revision} index={index} credits={approvedAsset.imageCredits} />}
         {asset.format === "instagram_carousel" && <SocialCarouselComposer asset={asset} />}
         <details className="text-sm"><summary className="cursor-pointer font-semibold">Caption & full production contract</summary><p className="whitespace-pre-wrap py-2">{asset.caption}</p><pre className="max-h-80 overflow-auto whitespace-pre-wrap text-xs">{JSON.stringify(asset, null, 2)}</pre></details>
       </article>;
