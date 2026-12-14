@@ -6,6 +6,7 @@ import { TrinitySocialPanel } from "./TrinitySocialPanel";
 import { InstagramInsightsPanel } from "./InstagramInsightsPanel";
 import { ChannelSalesPanel } from "./ChannelSalesPanel";
 import { HostedAgentFactoryPanel } from "./HostedAgentFactoryPanel";
+import { ContentAutopilotPanel } from "./ContentAutopilotPanel";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
@@ -130,6 +131,7 @@ export function TrinityGrowthPanel() {
           <TrinityInboundPanel />
           <ChannelSalesPanel />
           <HostedAgentFactoryPanel />
+          <ContentAutopilotPanel />
           <InstagramInsightsPanel />
           <TrinitySocialPanel />
           <details className="rounded-xl border border-border p-4 space-y-3">

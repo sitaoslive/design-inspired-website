@@ -338,3 +338,16 @@ begin
  if exists(select 1 from jsonb_array_elements(public.match_trinity_memory(w,a,v)) x where x->>'id'=i::text) then raise exception 'stale embedding returned'; end if;
 end $$;
 select 'TRINITY semantic memory isolation and stale-source regression passed' as result;
+
+\ir ../migrations/20260101000067_trinity_content_autopilot.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; job jsonb; g jsonb; i uuid; t uuid;
+begin
+ job:=public.claim_trinity_content_plan(a); i:=(job->>'id')::uuid; t:=(job->>'token')::uuid;
+ if public.claim_trinity_content_plan(a) is not null then raise exception 'duplicate daily plan'; end if;
+ if not public.finish_trinity_content_plan(w,i,t,'{"visualPrompt":"Fixture vertical concept"}') then raise exception 'plan settlement failed'; end if;
+ g:=public.request_trinity_content_render(w,a,i,25);
+ if g->>'status'<>'awaiting_approval' then raise exception 'render bypassed approval'; end if;
+ if public.request_trinity_content_render(w,a,i,25)->>'graphId'<>g->>'graphId' then raise exception 'duplicate render graph'; end if;
+end $$;
+select 'TRINITY daily content and render approval regression passed' as result;

@@ -160,7 +160,7 @@ export async function executeNexusCapabilityNodes(params: {
       } else if (step.capabilityId === "ltx_video") {
         const res = await runLtxStudioRender({
           prompt: `${params.objective}\nApproved step: ${step.description}`,
-          aspect_ratio: "16:9",
+          aspect_ratio: step.description === "Render the exact reviewed 9:16 vertical concept. No publication." ? "9:16" : "16:9",
         });
         nodeStatus = "waiting_provider";
         requestId = readProviderRequestId(res);

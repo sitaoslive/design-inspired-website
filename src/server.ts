@@ -102,9 +102,10 @@ export default {
           import("./services/social-worker.server").then((m) => m.runSocialWorkerTick()),
           import("./services/instagram-insights.server").then((m) => m.runInstagramInsightsTick()),
           import("./services/channel-sales-worker.server").then((m) => m.runChannelSalesTick()),
+          import("./services/content-autopilot.server").then((m) => m.runContentAutopilotTick()),
         ]);
         const outcomes = Object.fromEntries(
-          ["nexus", "contentSprint", "social", "instagramInsights", "channelSales"].map(
+          ["nexus", "contentSprint", "social", "instagramInsights", "channelSales", "contentAutopilot"].map(
             (name, index) => {
               const result = tasks[index];
               return [
