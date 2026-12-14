@@ -56,19 +56,35 @@ describe("Instagram production publication", () => {
   });
 
   it("uses approved HTTPS hosts and distinguishes missing insights from zero", async () => {
-    expect(() => approvedMediaUrl("https://media.example.com.evil.test/a.jpg", ["media.example.com"])).toThrow();
+    expect(() =>
+      approvedMediaUrl("https://media.example.com.evil.test/a.jpg", ["media.example.com"]),
+    ).toThrow();
     expect(approvedMediaUrl(plan.mediaUrls[0]!, ["media.example.com"])).toBe(plan.mediaUrls[0]);
     expect(readInstagramMetric({ data: [] })).toBeNull();
     expect(readInstagramMetric({ data: [{ values: [{ value: 0 }] }] })).toBe(0);
-    expect(await stableInstagramJobId("owner", plan.assetId, 1, 0)).toBe(await stableInstagramJobId("owner", plan.assetId, 1, 0));
-    expect(await stableInstagramJobId("owner", plan.assetId, 2, 0)).not.toBe(await stableInstagramJobId("owner", plan.assetId, 1, 0));
+    expect(await stableInstagramJobId("owner", plan.assetId, 1, 0)).toBe(
+      await stableInstagramJobId("owner", plan.assetId, 1, 0),
+    );
+    expect(await stableInstagramJobId("owner", plan.assetId, 2, 0)).not.toBe(
+      await stableInstagramJobId("owner", plan.assetId, 1, 0),
+    );
   });
 
   it("learns only from comparable observed cohorts and not missing or insufficient data", () => {
     const items = [10, 20, 30].map((shares, index) => ({
       plan: { ...plan, hook: "Hook " + index },
       mediaId: String(index),
-      observations: [{ windowHours: 24 as const, capturedAt: now, actualAgeHours: 24, reach: 1000, shares, saved: 10, views: 1400 }],
+      observations: [
+        {
+          windowHours: 24 as const,
+          capturedAt: now,
+          actualAgeHours: 24,
+          reach: 1000,
+          shares,
+          saved: 10,
+          views: 1400,
+        },
+      ],
     }));
     expect(socialLearningContext(items.slice(0, 2))).toContain("No sufficient");
     expect(socialLearningContext(items)).toContain("Hook 2");

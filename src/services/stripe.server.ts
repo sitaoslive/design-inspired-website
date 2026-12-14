@@ -130,7 +130,8 @@ export async function createStripeCheckoutSession(
     params.set("customer_email", input.customerEmail);
   }
 
-  if (input.quickOrder && (input.billing !== "one_time" || input.creditUsdCents)) throw new Error("Invalid quick product payment terms");
+  if (input.quickOrder && (input.billing !== "one_time" || input.creditUsdCents))
+    throw new Error("Invalid quick product payment terms");
   if (input.creditUsdCents && input.creditUsdCents > 0 && input.billing === "one_time") {
     const couponParams = new URLSearchParams();
     couponParams.set("amount_off", String(input.creditUsdCents));

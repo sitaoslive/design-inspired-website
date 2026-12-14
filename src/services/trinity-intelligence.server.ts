@@ -326,7 +326,14 @@ export async function executeIntelligentTask(
       ),
     );
   }
-  if (params.maxCostCents !== undefined && (!cappedSocial || !Number.isSafeInteger(params.maxCostCents) || params.maxCostCents < 1 || reservedCents > params.maxCostCents)) throw new Error("Task exceeds the approved production cost ceiling");
+  if (
+    params.maxCostCents !== undefined &&
+    (!cappedSocial ||
+      !Number.isSafeInteger(params.maxCostCents) ||
+      params.maxCostCents < 1 ||
+      reservedCents > params.maxCostCents)
+  )
+    throw new Error("Task exceeds the approved production cost ceiling");
   if (params.db && billingWorkspaceId) {
     const { data: budget, error: budgetError } = await params.db.rpc("reserve_nexus_budget", {
       p_workspace: billingWorkspaceId,
