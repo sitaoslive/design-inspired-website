@@ -1,3 +1,4 @@
+import { advancePictureMaster, pictureMasterCosts } from "./social-video-master.server";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireWorkspaceMember } from "@/services/supabase-console.server";
@@ -17,7 +18,9 @@ const stateSchema = z.object({
   imageCredits: z.number().int().positive(),
   videoCredits: z.number().int().positive(),
   cursor: z.number().int().nonnegative(),
-  phase: z.enum(["images", "inspect", "motion", "done"]),
+  phase: z.enum(["images", "inspect", "motion", "assemble", "done"]),
+  assemblePicture: z.boolean().default(false),
+  pictureStep: z.number().int().min(0).max(3).default(0),
   pending: z.string().uuid().nullable(),
   polls: z.number().int().min(0).max(30),
 });
@@ -58,6 +61,7 @@ export async function queueSocialProduction(input: {
   revision: number;
   assetIndex: number;
   maxCredits: number;
+  assemblePicture?: boolean | undefined;
   confirmed: true;
 }) {
   const ctx = await requireWorkspaceMember();
@@ -70,6 +74,10 @@ export async function queueSocialProduction(input: {
   )
     throw new Error("Owner unattended production is disabled");
   const asset = await readAsset(ctx.db, ctx.userId, input);
+  if (input.assemblePicture) {
+    if (asset.format === "instagram_carousel") throw new Error("Picture assembly requires video");
+    pictureMasterCosts();
+  }
   const [imageCredits, videoCredits] = await Promise.all([
     getStudioPrice(ctx.db, "Image Studio"),
     getStudioPrice(ctx.db, "Cinema Studio"),
@@ -88,6 +96,7 @@ export async function queueSocialProduction(input: {
     videoCredits,
     cursor: 0,
     phase: "images",
+    assemblePicture: input.assemblePicture ?? false,
     pending: null,
     polls: 0,
   });
@@ -96,7 +105,7 @@ export async function queueSocialProduction(input: {
     assetId: state.assetId,
     revision: state.revision,
     assetIndex: state.assetIndex,
-    key: "batch-v1",
+    key: input.assemblePicture ? "batch-picture-v1" : "batch-v1",
     prompt: "unattended",
   });
   const { error } = await ctx.db.from("studio_jobs").insert({
@@ -155,6 +164,7 @@ export async function runSocialProductionTick(db: SupabaseClient) {
       motion = socialMotionUnits(asset);
     const base = { assetId: state.assetId, revision: state.revision, assetIndex: state.assetIndex };
     let next: State = state;
+    let finalPicture: string | undefined;
     if (state.phase === "images") {
       const unit = imageUnits[state.cursor];
       if (!unit) next = { ...state, phase: "inspect", cursor: 0, pending: null, polls: 0 };
@@ -198,7 +208,7 @@ export async function runSocialProductionTick(db: SupabaseClient) {
       }
     } else if (state.phase === "motion") {
       const unit = motion[state.cursor];
-      if (!unit) next = { ...state, phase: "done", pending: null, polls: 0 };
+      if (!unit) next = { ...state, phase: state.assemblePicture ? "assemble" : "done", pending: null, polls: 0 };
       else {
         const result = state.pending
           ? await readOwnedSocialMotionJob(state.pending, cfg.userId)
@@ -221,9 +231,20 @@ export async function runSocialProductionTick(db: SupabaseClient) {
         else throw new Error("Motion requires reconciliation");
       }
     }
+    if (state.phase === "assemble") {
+      if (asset.format === "instagram_carousel") throw new Error("Picture assembly requires motion");
+      const master = await advancePictureMaster({ db, userId: cfg.userId, batchId: String(row.id), ...base }, asset, state.pictureStep);
+      if (master.status === "complete") {
+        finalPicture = master.url;
+        next = { ...state, phase: "done", polls: 0 };
+      } else if (master.status === "advance") next = { ...state, pictureStep: master.step, polls: 0 };
+      else if (state.polls < 30) next = { ...state, pictureStep: master.step, polls: state.polls + 1 };
+      else throw new Error("Picture assembly poll limit; review provider state");
+    }
     const saved = await db
       .from("studio_jobs")
       .update({
+        ...(finalPicture ? { output_url: finalPicture } : {}),
         output_text: JSON.stringify(next),
         status: next.phase === "done" ? "succeeded" : "queued",
         updated_at: new Date(Date.now() + 30000).toISOString(),
@@ -245,4 +266,14 @@ export async function runSocialProductionTick(db: SupabaseClient) {
       .eq("status", "running");
   }
   return true;
+}
+
+export async function readSocialProductionBatch(id: string) {
+  const ctx = await requireWorkspaceMember();
+  const cfg = configuration();
+  if (ctx.role !== "owner" || ctx.userId !== cfg.userId || ctx.workspaceId !== cfg.workspaceId) throw new Error("Production owner required");
+  const { data, error } = await ctx.db.from("studio_jobs").select("status,output_text,output_url,error").eq("id", id).eq("user_id", ctx.userId).eq("studio", STUDIO).maybeSingle();
+  if (error || !data) throw new Error("Production batch unavailable");
+  const state = stateSchema.parse(JSON.parse(String(data.output_text)));
+  return { status: String(data.status), phase: state.phase, cursor: state.cursor, pictureStep: state.pictureStep, error: typeof data.error === "string" ? data.error : null, pictureUrl: data.status === "succeeded" && state.assemblePicture && data.output_url ? String(data.output_url) : null };
 }
