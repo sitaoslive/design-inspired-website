@@ -277,3 +277,22 @@ begin
  if not exists(select 1 from public.trinity_inference_attempts i join public.budget_reservations b on b.id=i.reservation_id where i.id=a and b.status='reserved') then raise exception 'uncertain hold lost'; end if;
 end $$;
 select 'TRINITY inference budget regression passed' as result;
+
+\ir ../migrations/20260101000064_trinity_channel_sales.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; i uuid; job jsonb; tok uuid;
+begin
+ if has_function_privilege('anon','public.capture_trinity_channel_message(uuid,text,text,text,text,text,timestamptz,boolean)','execute') then raise exception 'webhook authority exposed'; end if;
+ if not public.capture_trinity_channel_message(a,'whatsapp','123','456','fixture-msg','Need an ad',now(),false) then raise exception 'message capture failed'; end if;
+ if public.capture_trinity_channel_message(a,'whatsapp','123','456','fixture-msg','Need an ad',now(),false) then raise exception 'duplicate message'; end if;
+ select id into i from public.trinity_channel_inbox where external_id='fixture-msg';
+ job:=public.claim_trinity_channel_draft(a,i); tok:=(job->>'token')::uuid;
+ if not public.finish_trinity_channel_draft(w,i,tok,'Tell me about your business',null,'Qualify') then raise exception 'draft settlement failed'; end if;
+ job:=public.claim_trinity_channel_reply(w,a,i,'Tell me about your business'); tok:=(job->>'token')::uuid;
+ if not public.finish_trinity_channel_reply(w,i,tok,'fixture-reply') then raise exception 'reply settlement failed'; end if;
+ perform public.capture_trinity_channel_message(a,'whatsapp','123','456','fixture-stop','STOP',now(),true);
+ perform public.capture_trinity_channel_message(a,'whatsapp','123','456','fixture-later','Hello',now(),false);
+ select id into i from public.trinity_channel_inbox where external_id='fixture-later';
+ if public.claim_trinity_channel_draft(a,i) is not null then raise exception 'opt-out bypassed'; end if;
+end $$;
+select 'TRINITY channel inbox and opt-out regression passed' as result;

@@ -283,7 +283,7 @@ export async function executeIntelligentTask(
 
   if (params.db && params.workspaceId) {
     if (fingerprint && !params.skipCache) {
-      const namespacedKey = `${params.workspaceId}:${params.cacheKey}`;
+      const namespacedKey = `${params.workspaceId}:${fingerprint}`;
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
       await params.db.from("model_response_cache").upsert({
         cache_key: namespacedKey,
