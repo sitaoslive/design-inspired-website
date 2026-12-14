@@ -13,6 +13,7 @@ function config() {
     workspace: process.env["TRINITY_SOCIAL_BILLING_WORKSPACE_ID"] ?? "",
     owner: process.env["TRINITY_PLATFORM_OWNER_USER_ID"] ?? "",
     origin: process.env["TRINITY_PUBLIC_ORIGIN"] ?? "",
+    live: process.env["TRINITY_QUICK_ORDERS_LIVE_MODE"] === "true",
   };
 }
 export async function activeProducts(db: SupabaseClient) {
@@ -93,6 +94,8 @@ export async function startQuickCheckout(input: {
     cfg = config();
   if (!cfg.enabled || !cfg.workspace || !cfg.owner || !cfg.origin)
     throw new Error("Quick products not enabled");
+  const key = process.env["STRIPE_SECRET_KEY"] ?? "";
+  if (!key.startsWith(cfg.live ? "sk_live_" : "sk_test_")) throw new Error("Stripe key and quick order mode do not match");
   if (!(await checkRateLimitEdge(db, "quick-order:" + userId, 3)).allowed)
     throw new Error("Please retry later");
   const brief = customerBriefSchema.parse(input.brief);
@@ -123,6 +126,7 @@ export async function startQuickCheckout(input: {
     kind: product.code === "website_express" ? "website" : "marketing",
     brief,
     price_cents: product.priceCents,
+    live_mode: cfg.live,
     stripe_price_id: product.stripePriceId,
     campaign_id: campaignId,
   });
