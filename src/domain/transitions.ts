@@ -27,7 +27,10 @@ const PROSPECT_STATUS_LIST: readonly ProspectStatus[] = [
   "do_not_contact",
 ];
 
-export function parseProspectStatus(val: unknown, fallback: ProspectStatus = "new"): ProspectStatus {
+export function parseProspectStatus(
+  val: unknown,
+  fallback: ProspectStatus = "new",
+): ProspectStatus {
   if (typeof val === "string") {
     for (const s of PROSPECT_STATUS_LIST) {
       if (s === val) return s;
@@ -37,36 +40,14 @@ export function parseProspectStatus(val: unknown, fallback: ProspectStatus = "ne
 }
 
 export type LostReason =
-  | "no_reply"
-  | "not_interested"
-  | "timing"
-  | "budget"
-  | "competitor"
-  | "other";
+  "no_reply" | "not_interested" | "timing" | "budget" | "competitor" | "other";
 
-export type DemoStatus =
-  | "queued"
-  | "generating"
-  | "ready"
-  | "approved"
-  | "rejected"
-  | "failed";
+export type DemoStatus = "queued" | "generating" | "ready" | "approved" | "rejected" | "failed";
 
-export type MessageStatus =
-  | "draft"
-  | "approved"
-  | "sending"
-  | "sent"
-  | "failed"
-  | "cancelled";
+export type MessageStatus = "draft" | "approved" | "sending" | "sent" | "failed" | "cancelled";
 
 export type ProjectStatus =
-  | "onboarding"
-  | "in_production"
-  | "in_review"
-  | "revision"
-  | "delivered"
-  | "closed";
+  "onboarding" | "in_production" | "in_review" | "revision" | "delivered" | "closed";
 
 export type DealStage = "proposal_sent" | "checkout_sent" | "won" | "lost";
 

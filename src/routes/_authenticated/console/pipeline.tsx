@@ -1,4 +1,4 @@
-import {ProjectIntakePanel} from "@/components/console/ProjectIntakePanel";
+import { ProjectIntakePanel } from "@/components/console/ProjectIntakePanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -52,19 +52,19 @@ function PipelinePage() {
     },
     onSuccess: async (res) => {
       const prospect = replied.find((r) => r.id === selectedProspectId);
-      const scope=res.scope;
+      const scope = res.scope;
       if (prospect) {
-        const netCents=scope.priceCents-scope.creditCents;
+        const netCents = scope.priceCents - scope.creditCents;
         setProposalSlides(
           buildSixSlideProposal({
             companyName: prospect.company_name,
             domain: prospect.domain,
             visibleOpportunity: null,
             offerName: scope.offerName,
-            description:scope.description,
-            deliverables:scope.deliverables,
-            intakeRequirements:scope.intakeRequirements,
-            billing:scope.billing,
+            description: scope.description,
+            deliverables: scope.deliverables,
+            intakeRequirements: scope.intakeRequirements,
+            billing: scope.billing,
             netPriceFormatted: formatUsdFromCents(netCents),
             deliveryDays: scope.deliveryDays,
             revisionRounds: scope.revisionRounds,
@@ -99,7 +99,9 @@ function PipelinePage() {
       return reconcilePaymentsFn({ headers });
     },
     onSuccess: async (res) => {
-      setFeedback(`Checked ${res.checked} pending checkouts; fulfilled ${res.inserted}. ${res.needsReview} require further reconciliation.`);
+      setFeedback(
+        `Checked ${res.checked} pending checkouts; fulfilled ${res.inserted}. ${res.needsReview} require further reconciliation.`,
+      );
       await qc.invalidateQueries({ queryKey: ["console-pipeline"] });
     },
   });
@@ -293,20 +295,25 @@ function PipelinePage() {
                   Portal Link
                 </button>
               </div>
-              <ProjectIntakePanel projectId={pr.id}/>
+              <ProjectIntakePanel projectId={pr.id} />
             </div>
           ))}
         </div>
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-5">
-        <p className="eyebrow">— Clients &amp; Upgrade Opportunities ({pipelineQuery.data?.clients.length ?? 0})</p>
+        <p className="eyebrow">
+          — Clients &amp; Upgrade Opportunities ({pipelineQuery.data?.clients.length ?? 0})
+        </p>
         <div className="mt-3 grid gap-3 md:grid-cols-3">
           {(pipelineQuery.data?.clients ?? []).length === 0 ? (
             <p className="text-xs text-muted-foreground">No paying clients recorded yet.</p>
           ) : (
             pipelineQuery.data?.clients.map((cl) => (
-              <div key={cl.id} className="rounded-xl border border-border bg-background p-3 space-y-1">
+              <div
+                key={cl.id}
+                className="rounded-xl border border-border bg-background p-3 space-y-1"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-medium text-sm">{cl.name}</p>
                   {cl.wowUpgradeEligible && (
@@ -328,14 +335,31 @@ function PipelinePage() {
       <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
         <p className="eyebrow">— Active Service Catalogue &amp; Estimated Margins</p>
         <div className="grid gap-3 md:grid-cols-4">
-          {offers.map(svc=>{
-            const margin=revenueOfferMargin({code:svc.code,name:svc.name,priceUsdCents:svc.price_usd_cents,estimatedInternalCostCents:svc.estimated_internal_cost_cents??null});
-            return <div key={svc.code} className="rounded-xl border border-border bg-background p-3 text-xs space-y-1">
-              <p className="font-semibold text-sm">{svc.name}</p>
-              <p className="text-primary">{formatUsdFromCents(svc.price_usd_cents)} · {svc.billing==="monthly"?"Monthly":"One-time"}</p>
-              <p className="text-muted-foreground">{svc.estimated_internal_cost_cents==null?"Delivery cost not entered":`Est. cost: ${formatUsdFromCents(svc.estimated_internal_cost_cents)} · ${margin}% estimated margin`}</p>
-              <p>{svc.revision_rounds} revision rounds</p>
-            </div>;
+          {offers.map((svc) => {
+            const margin = revenueOfferMargin({
+              code: svc.code,
+              name: svc.name,
+              priceUsdCents: svc.price_usd_cents,
+              estimatedInternalCostCents: svc.estimated_internal_cost_cents ?? null,
+            });
+            return (
+              <div
+                key={svc.code}
+                className="rounded-xl border border-border bg-background p-3 text-xs space-y-1"
+              >
+                <p className="font-semibold text-sm">{svc.name}</p>
+                <p className="text-primary">
+                  {formatUsdFromCents(svc.price_usd_cents)} ·{" "}
+                  {svc.billing === "monthly" ? "Monthly" : "One-time"}
+                </p>
+                <p className="text-muted-foreground">
+                  {svc.estimated_internal_cost_cents == null
+                    ? "Delivery cost not entered"
+                    : `Est. cost: ${formatUsdFromCents(svc.estimated_internal_cost_cents)} · ${margin}% estimated margin`}
+                </p>
+                <p>{svc.revision_rounds} revision rounds</p>
+              </div>
+            );
           })}
         </div>
       </div>
@@ -363,7 +387,10 @@ function PipelinePage() {
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             {proposalSlides.map((slide) => (
-              <div key={slide.slideNumber} className="rounded-xl border border-border bg-background p-4">
+              <div
+                key={slide.slideNumber}
+                className="rounded-xl border border-border bg-background p-4"
+              >
                 <p className="font-mono text-[11px] text-primary">SLIDE {slide.slideNumber}</p>
                 <p className="mt-1 font-display text-lg">{slide.title}</p>
                 <p className="text-xs text-muted-foreground">{slide.subtitle}</p>

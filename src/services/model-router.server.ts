@@ -5,7 +5,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { streamResponse } from "@/services/ai-gateway.server";
 
-export type TaskTier = "fast_cheap" | "balanced" | "high_reasoning" | "media_video" | "media_image" | "scrape";
+export type TaskTier =
+  "fast_cheap" | "balanced" | "high_reasoning" | "media_video" | "media_image" | "scrape";
 
 type GatewayModel = string;
 
@@ -149,7 +150,9 @@ export async function runRoutedTextTask(params: {
 
   const route = selectModelRoute(params.tier);
   const started = Date.now();
-  const input = [{ role: "user" as const, content: [{ type: "input_text" as const, text: params.prompt }] }];
+  const input = [
+    { role: "user" as const, content: [{ type: "input_text" as const, text: params.prompt }] },
+  ];
   let usedModel = route.model;
   const routed = await readTextWithFallback(
     () =>

@@ -31,7 +31,11 @@ const DEFAULT_AGENTS: ReadonlyArray<{ agentId: string; displayName: string; mode
   { agentId: "finance_director", displayName: "Finance Director", mode: "balanced" },
   { agentId: "ai_intelligence_director", displayName: "AI Intelligence Director", mode: "premium" },
   { agentId: "quality_director", displayName: "Quality Director", mode: "balanced" },
-  { agentId: "customer_success_director", displayName: "Customer Success Director", mode: "economy" },
+  {
+    agentId: "customer_success_director",
+    displayName: "Customer Success Director",
+    mode: "economy",
+  },
 ];
 
 export async function getModelCommandCentreData() {
@@ -68,11 +72,7 @@ export async function getModelCommandCentreData() {
       .eq("workspace_id", ctx.workspaceId)
       .order("created_at", { ascending: false })
       .limit(50),
-    ctx.db
-      .from("ai_cache_metadata")
-      .select("*")
-      .eq("workspace_id", ctx.workspaceId)
-      .limit(100),
+    ctx.db.from("ai_cache_metadata").select("*").eq("workspace_id", ctx.workspaceId).limit(100),
     ctx.db
       .from("ai_prompt_templates")
       .select("*")
@@ -143,7 +143,8 @@ export async function getModelCommandCentreData() {
           agent_id: String(a.agent_id),
           display_name: String(a.display_name),
           routing_mode: parseRoutingMode(a.routing_mode),
-          preferred_model_id: typeof a.preferred_model_id === "string" ? a.preferred_model_id : null,
+          preferred_model_id:
+            typeof a.preferred_model_id === "string" ? a.preferred_model_id : null,
           daily_budget_cents: Number(a.daily_budget_cents ?? 1000),
         }))
       : DEFAULT_AGENTS.map((a) => ({
@@ -165,7 +166,8 @@ export async function getModelCommandCentreData() {
       maskedKey: runtimeCfg.maskedKey,
       balanceLabel: balance.balanceLabel,
       balanceReason: balance.reason,
-      lastConnectedAt: typeof gwCfg?.last_connected_at === "string" ? gwCfg.last_connected_at : null,
+      lastConnectedAt:
+        typeof gwCfg?.last_connected_at === "string" ? gwCfg.last_connected_at : null,
       lastRequestAt: typeof gwCfg?.last_request_at === "string" ? gwCfg.last_request_at : null,
       defaultRoutingMode:
         gwCfg?.default_routing_mode === "economy" ||
@@ -239,7 +241,9 @@ export async function testAndSyncNeokens(overrideKey?: string) {
     base_url: cfg.baseUrl,
     anthropic_url: cfg.anthropicUrl,
     masked_key: cfg.maskedKey,
-    ...(res.ok ? { last_connected_at: new Date().toISOString(), last_error: null } : { last_error: res.error ?? "failed" }),
+    ...(res.ok
+      ? { last_connected_at: new Date().toISOString(), last_error: null }
+      : { last_error: res.error ?? "failed" }),
     updated_at: new Date().toISOString(),
   });
 
@@ -296,13 +300,11 @@ export async function runNeokensWizardSmokeTest(modelId: string, overrideKey?: s
 export async function disconnectNeokensGateway() {
   const ctx = await requireWorkspaceMember();
   if (ctx.role !== "owner") throw new Error("Owner access required for AI configuration");
-  await ctx.db
-    .from("neokens_gateway_config")
-    .upsert({
-      workspace_id: ctx.workspaceId,
-      status: "disconnected",
-      updated_at: new Date().toISOString(),
-    });
+  await ctx.db.from("neokens_gateway_config").upsert({
+    workspace_id: ctx.workspaceId,
+    status: "disconnected",
+    updated_at: new Date().toISOString(),
+  });
   return { ok: true };
 }
 

@@ -1,4 +1,4 @@
-import {AcquisitionPanel} from "@/components/console/AcquisitionPanel";
+import { AcquisitionPanel } from "@/components/console/AcquisitionPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -157,8 +157,12 @@ function ProspectsPage() {
 
   return (
     <div className="space-y-6">
-      <AcquisitionPanel/>
-      {queueMut.isError&&<p role="alert" className="text-xs text-destructive">{queueMut.error.message}</p>}
+      <AcquisitionPanel />
+      {queueMut.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          {queueMut.error.message}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           <select
@@ -217,7 +221,9 @@ function ProspectsPage() {
           onClick={() => researchMut.mutate()}
           className="rounded-full border border-primary px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
         >
-          {researchMut.isPending ? "Dispatching…" : "External research disabled — use sourced import"}
+          {researchMut.isPending
+            ? "Dispatching…"
+            : "External research disabled — use sourced import"}
         </button>
         {researchMsg && <p className="w-full text-xs text-muted-foreground">{researchMsg}</p>}
       </div>

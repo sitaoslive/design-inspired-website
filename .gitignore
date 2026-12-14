@@ -1,3 +1,8 @@
+# Environment variables (never commit local or secret values)
+.env
+.env.*
+!.env.example
+
 # Logs
 logs
 *.log

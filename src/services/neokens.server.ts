@@ -34,12 +34,14 @@ export function maskApiKey(key: string): string {
 
 export function getNeokensConfig(overrideKey?: string): NeokensRuntimeConfig {
   const rawKey = overrideKey?.trim() || process.env["NEOKENS_API_KEY"]?.trim() || "";
-  const baseUrl = (
-    process.env["NEOKENS_BASE_URL"] || "https://api.v2.neokens.com/v1"
-  ).replace(/\/+$/, "");
-  const anthropicUrl = (
-    process.env["NEOKENS_ANTHROPIC_URL"] || `${baseUrl}/messages`
-  ).replace(/\/+$/, "");
+  const baseUrl = (process.env["NEOKENS_BASE_URL"] || "https://api.v2.neokens.com/v1").replace(
+    /\/+$/,
+    "",
+  );
+  const anthropicUrl = (process.env["NEOKENS_ANTHROPIC_URL"] || `${baseUrl}/messages`).replace(
+    /\/+$/,
+    "",
+  );
 
   if (!rawKey) {
     return {
@@ -68,7 +70,12 @@ export async function fetchNeokensModels(overrideKey?: string): Promise<{
 }> {
   const cfg = getNeokensConfig(overrideKey);
   if (!cfg.configured || !cfg.apiKey) {
-    return { ok: false, models: [], latencyMs: 0, error: "CONFIGURATION REQUIRED: NEOKENS_API_KEY missing" };
+    return {
+      ok: false,
+      models: [],
+      latencyMs: 0,
+      error: "CONFIGURATION REQUIRED: NEOKENS_API_KEY missing",
+    };
   }
 
   const started = Date.now();
@@ -93,10 +100,16 @@ export async function fetchNeokensModels(overrideKey?: string): Promise<{
 
     const models: NeokensModelItem[] = [];
     for (const item of list) {
-      if (typeof item === "object" && item !== null && "id" in item && typeof item.id === "string") {
+      if (
+        typeof item === "object" &&
+        item !== null &&
+        "id" in item &&
+        typeof item.id === "string"
+      ) {
         models.push({
           id: item.id,
-          ownedBy: "owned_by" in item && typeof item.owned_by === "string" ? item.owned_by : "neokens",
+          ownedBy:
+            "owned_by" in item && typeof item.owned_by === "string" ? item.owned_by : "neokens",
         });
       }
     }
@@ -258,6 +271,7 @@ export async function fetchNeokensBalanceStatus(overrideKey?: string): Promise<{
   return {
     available: false,
     balanceLabel: "Unavailable via V2 API",
-    reason: "Neokens V2 manages prepaid wallet balance in the Neokens web console; local task accounting is tracked below.",
+    reason:
+      "Neokens V2 manages prepaid wallet balance in the Neokens web console; local task accounting is tracked below.",
   };
 }

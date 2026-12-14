@@ -94,9 +94,9 @@ describe("Neokens Master Integration & AI Router", () => {
 
   it("3-4. classifies tasks and selects models without silently downgrading premium tasks", () => {
     const simple = classifyTask("Hello, how are you?", "simple_conversation");
-    expect(selectModelForTask({ models: SAMPLE_MODELS, requirements: simple, mode: "economy" })?.modelId).toBe(
-      "gpt-4o-mini",
-    );
+    expect(
+      selectModelForTask({ models: SAMPLE_MODELS, requirements: simple, mode: "economy" })?.modelId,
+    ).toBe("gpt-4o-mini");
 
     const strategic = classifyTask("Create a Q1 CEO revenue strategy", "strategic_reasoning");
     expect(strategic.requiresPremiumQuality).toBe(true);

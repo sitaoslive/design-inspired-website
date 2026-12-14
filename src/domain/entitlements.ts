@@ -62,7 +62,8 @@ export function assertStudioEntitlement(
   if (entitlement.deliveryModel === "managed") {
     return {
       allowed: false,
-      reason: "Your workspace is configured for Managed Agency Delivery. Request production via your Client Portal.",
+      reason:
+        "Your workspace is configured for Managed Agency Delivery. Request production via your Client Portal.",
     };
   }
   if (!entitlement.allowedStudios.includes(studioName)) {

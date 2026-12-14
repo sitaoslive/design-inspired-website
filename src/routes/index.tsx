@@ -20,9 +20,16 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Trinity AI — Your Imagination. Our Intelligence." },
-      { name: "description", content: "Create breathtaking advertisements, cinematic videos, extraordinary websites and complete marketing campaigns from one intelligent platform." },
+      {
+        name: "description",
+        content:
+          "Create breathtaking advertisements, cinematic videos, extraordinary websites and complete marketing campaigns from one intelligent platform.",
+      },
       { property: "og:title", content: "Trinity AI — Your Imagination. Our Intelligence." },
-      { property: "og:description", content: "The AI creative production platform from Trinity AD." },
+      {
+        property: "og:description",
+        content: "The AI creative production platform from Trinity AD.",
+      },
       { property: "og:url", content: "/" },
     ],
     links: [{ rel: "canonical", href: "/" }],
@@ -32,9 +39,27 @@ export const Route = createFileRoute("/")({
 const marquee = ["Cinema", "Images", "Websites", "Campaigns", "Social", "Sound", "3D", "Brand DNA"];
 
 const fallbackHomePlans = [
-  { slug: "spark", name: "Spark", monthly_price_cents: 4900, tagline: "Creators and small brands getting started", featured: false },
-  { slug: "director", name: "Director", monthly_price_cents: 9900, tagline: "Growing brands producing every week", featured: true },
-  { slug: "studio", name: "Studio", monthly_price_cents: 19900, tagline: "Marketing teams and multi-brand companies", featured: false },
+  {
+    slug: "spark",
+    name: "Spark",
+    monthly_price_cents: 4900,
+    tagline: "Creators and small brands getting started",
+    featured: false,
+  },
+  {
+    slug: "director",
+    name: "Director",
+    monthly_price_cents: 9900,
+    tagline: "Growing brands producing every week",
+    featured: true,
+  },
+  {
+    slug: "studio",
+    name: "Studio",
+    monthly_price_cents: 19900,
+    tagline: "Marketing teams and multi-brand companies",
+    featured: false,
+  },
 ];
 
 function Index() {
@@ -46,7 +71,12 @@ function Index() {
       {/* Hero */}
       <section className="relative flex min-h-[100svh] items-end overflow-hidden pb-20 pt-32">
         <div className="absolute inset-0 overflow-hidden">
-          <img src={header.url} alt="Cinematic night film set lit in orange" className="size-full object-cover opacity-80 animate-kenburns" fetchPriority="high" />
+          <img
+            src={header.url}
+            alt="Cinematic night film set lit in orange"
+            className="size-full object-cover opacity-80 animate-kenburns"
+            fetchPriority="high"
+          />
         </div>
         <div className="absolute inset-0 bg-linear-to-t from-background via-background/50 to-background/30" />
         <div className="absolute inset-0 vignette" />
@@ -60,17 +90,29 @@ function Index() {
         <div className="relative mx-auto w-full max-w-7xl px-5">
           <p className="eyebrow animate-rise">— AI creative production by Trinity AD</p>
           <h1 className="mt-5 font-display text-[clamp(3rem,9vw,8.5rem)] leading-[0.9]">
-            <span className="block animate-rise" style={{ animationDelay: "120ms" }}>Your imagination.</span>
-            <span className="block animate-rise" style={{ animationDelay: "260ms" }}>Our <span className="text-primary">intelligence.</span></span>
-            <span className="block animate-rise" style={{ animationDelay: "400ms" }}>Limitless possibilities.</span>
+            <span className="block animate-rise" style={{ animationDelay: "120ms" }}>
+              Your imagination.
+            </span>
+            <span className="block animate-rise" style={{ animationDelay: "260ms" }}>
+              Our <span className="text-primary">intelligence.</span>
+            </span>
+            <span className="block animate-rise" style={{ animationDelay: "400ms" }}>
+              Limitless possibilities.
+            </span>
           </h1>
-          <div className="mt-10 grid gap-8 animate-rise md:grid-cols-[1fr_auto] md:items-end" style={{ animationDelay: "560ms" }}>
+          <div
+            className="mt-10 grid gap-8 animate-rise md:grid-cols-[1fr_auto] md:items-end"
+            style={{ animationDelay: "560ms" }}
+          >
             <p className="max-w-xl text-lg text-muted-foreground">
-              Describe your goal and Trinity's AI Creative Director turns it into a tailored production plan: ads, cinematic films, websites and full campaigns.
+              Describe your goal and Trinity's AI Creative Director turns it into a tailored
+              production plan: ads, cinematic films, websites and full campaigns.
             </p>
             <div className="flex flex-wrap gap-3">
               <CtaLink to="/start">Start your project</CtaLink>
-              <CtaLink to="/studios" variant="ghost">Explore studios</CtaLink>
+              <CtaLink to="/studios" variant="ghost">
+                Explore studios
+              </CtaLink>
             </div>
           </div>
         </div>
@@ -80,7 +122,9 @@ function Index() {
       <div className="overflow-hidden border-y border-border py-6 text-muted-foreground">
         <div className="flex w-max animate-marquee gap-12">
           {[...marquee, ...marquee].map((m, i) => (
-            <span key={i} className="font-display text-2xl">{m} <span className="text-primary">✦</span></span>
+            <span key={i} className="font-display text-2xl">
+              {m} <span className="text-primary">✦</span>
+            </span>
           ))}
         </div>
       </div>
@@ -88,15 +132,34 @@ function Index() {
       {/* Intro */}
       <section className="mx-auto max-w-7xl px-5 py-28">
         <div className="grid gap-12 md:grid-cols-2 md:items-center">
-          <SectionHead eyebrow="The platform" title="Ordinary products." accent="Impossible to ignore." text="One platform that thinks like a world-class agency and produces like a full studio. Strategy, cinema, imagery, web and campaigns, all from a single brief." />
+          <SectionHead
+            eyebrow="The platform"
+            title="Ordinary products."
+            accent="Impossible to ignore."
+            text="One platform that thinks like a world-class agency and produces like a full studio. Strategy, cinema, imagery, web and campaigns, all from a single brief."
+          />
           <div className="grid grid-cols-2 gap-4">
             <figure className="overflow-hidden rounded-2xl border border-border">
-              <img src={product.url} alt="Coffee bag product shot with orange light" loading="lazy" className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/5] w-full object-cover" />
-              <figcaption className="p-3 text-xs uppercase tracking-widest text-muted-foreground">Product · Rebrand</figcaption>
+              <img
+                src={product.url}
+                alt="Coffee bag product shot with orange light"
+                loading="lazy"
+                className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/5] w-full object-cover"
+              />
+              <figcaption className="p-3 text-xs uppercase tracking-widest text-muted-foreground">
+                Product · Rebrand
+              </figcaption>
             </figure>
             <figure className="mt-12 overflow-hidden rounded-2xl border border-border">
-              <img src={car.url} alt="Black sports car with orange light streaks" loading="lazy" className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/5] w-full object-cover" />
-              <figcaption className="p-3 text-xs uppercase tracking-widest text-muted-foreground">Automotive · Film</figcaption>
+              <img
+                src={car.url}
+                alt="Black sports car with orange light streaks"
+                loading="lazy"
+                className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/5] w-full object-cover"
+              />
+              <figcaption className="p-3 text-xs uppercase tracking-widest text-muted-foreground">
+                Automotive · Film
+              </figcaption>
             </figure>
           </div>
         </div>
@@ -105,12 +168,25 @@ function Index() {
       {/* Studios */}
       <section className="border-t border-border bg-secondary py-28">
         <div className="mx-auto max-w-7xl px-5">
-          <SectionHead eyebrow="AI creative studios" title="Eight studios." accent="One intelligence." />
+          <SectionHead
+            eyebrow="AI creative studios"
+            title="Eight studios."
+            accent="One intelligence."
+          />
           <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {studios.map((s, i) => (
               <Reveal key={s.name} delay={(i % 4) * 80}>
-                <Link to="/start" search={{ studio: s.name }} className="group relative block aspect-[3/4] overflow-hidden rounded-2xl border border-border">
-                  <img src={studioImages[s.name] ?? header.url} alt={`${s.name} visual`} loading="lazy" className="absolute inset-0 size-full object-cover grayscale transition duration-700 group-hover:scale-105 group-hover:grayscale-0" />
+                <Link
+                  to="/start"
+                  search={{ studio: s.name }}
+                  className="group relative block aspect-[3/4] overflow-hidden rounded-2xl border border-border"
+                >
+                  <img
+                    src={studioImages[s.name] ?? header.url}
+                    alt={`${s.name} visual`}
+                    loading="lazy"
+                    className="absolute inset-0 size-full object-cover grayscale transition duration-700 group-hover:scale-105 group-hover:grayscale-0"
+                  />
                   <div className="absolute inset-0 bg-linear-to-t from-background via-background/60 to-transparent" />
                   <div className="absolute inset-0 flex flex-col justify-between p-6">
                     <div className="flex items-center justify-between">
@@ -118,8 +194,12 @@ function Index() {
                       <span className="font-mono text-xs text-muted-foreground">0{i + 1}</span>
                     </div>
                     <div>
-                      <h3 className="font-display text-3xl transition-colors group-hover:text-primary">{s.name}</h3>
-                      <p className="mt-2 max-h-0 overflow-hidden text-sm text-muted-foreground opacity-0 transition-all duration-500 group-hover:max-h-32 group-hover:opacity-100 group-focus-visible:max-h-32 group-focus-visible:opacity-100">{s.text}</p>
+                      <h3 className="font-display text-3xl transition-colors group-hover:text-primary">
+                        {s.name}
+                      </h3>
+                      <p className="mt-2 max-h-0 overflow-hidden text-sm text-muted-foreground opacity-0 transition-all duration-500 group-hover:max-h-32 group-hover:opacity-100 group-focus-visible:max-h-32 group-focus-visible:opacity-100">
+                        {s.text}
+                      </p>
                     </div>
                   </div>
                 </Link>
@@ -131,13 +211,25 @@ function Index() {
 
       {/* Cinema showcase */}
       <section className="mx-auto max-w-7xl px-5 py-28">
-        <SectionHead eyebrow="Cinema Studio" title="Tell the" accent="whole story." text="From script to final cut: commercials, product films and brand stories planned shot by shot." />
+        <SectionHead
+          eyebrow="Cinema Studio"
+          title="Tell the"
+          accent="whole story."
+          text="From script to final cut: commercials, product films and brand stories planned shot by shot."
+        />
         <div className="relative mt-12 overflow-hidden rounded-2xl border border-border bg-black">
           <div className="absolute inset-x-0 top-0 z-10 h-[8%] bg-background" aria-hidden />
           <div className="absolute inset-x-0 bottom-0 z-10 h-[8%] bg-background" aria-hidden />
-          <img src={perfume.url} alt="Botanical perfume bottles among dark leaves" loading="lazy" className="aspect-[2.39/1] w-full object-cover transition duration-[2s] hover:scale-105" />
+          <img
+            src={perfume.url}
+            alt="Botanical perfume bottles among dark leaves"
+            loading="lazy"
+            className="aspect-[2.39/1] w-full object-cover transition duration-[2s] hover:scale-105"
+          />
           <div className="absolute inset-0 vignette" />
-          <div className="absolute left-6 top-[11%] z-20 font-mono text-[10px] uppercase tracking-widest text-muted-foreground md:left-10">SC 04 · TK 2 · 2.39:1</div>
+          <div className="absolute left-6 top-[11%] z-20 font-mono text-[10px] uppercase tracking-widest text-muted-foreground md:left-10">
+            SC 04 · TK 2 · 2.39:1
+          </div>
           <div className="absolute inset-0 bg-linear-to-t from-background/90 to-transparent" />
           <div className="absolute bottom-[8%] left-0 right-0 z-20 flex items-end justify-between gap-4 p-6 md:p-10">
             <div className="min-w-0">
@@ -154,10 +246,24 @@ function Index() {
       {/* Website showcase */}
       <section className="border-y border-border bg-secondary py-28">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 md:grid-cols-2 md:items-center">
-          <img src={web.url} alt="Bright architectural interior used as a website hero" loading="lazy" className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/3] w-full rounded-2xl border border-border object-cover" />
+          <img
+            src={web.url}
+            alt="Bright architectural interior used as a website hero"
+            loading="lazy"
+            className="grayscale transition duration-700 hover:grayscale-0 aspect-[4/3] w-full rounded-2xl border border-border object-cover"
+          />
           <div>
-            <SectionHead eyebrow="Website Studio" title="Make your website" accent="interactive." text="Websites that move like your films: immersive storytelling, built to convert, designed around your Trinity DNA." />
-            <div className="mt-8"><CtaLink to="/studios" variant="ghost">See all studios</CtaLink></div>
+            <SectionHead
+              eyebrow="Website Studio"
+              title="Make your website"
+              accent="interactive."
+              text="Websites that move like your films: immersive storytelling, built to convert, designed around your Trinity DNA."
+            />
+            <div className="mt-8">
+              <CtaLink to="/studios" variant="ghost">
+                See all studios
+              </CtaLink>
+            </div>
           </div>
         </div>
       </section>
@@ -167,7 +273,10 @@ function Index() {
         <SectionHead eyebrow="Industry solutions" title="Built for" accent="your world." />
         <div className="mt-12 grid gap-4 md:grid-cols-3">
           {industries.map((ind) => (
-            <div key={ind.name} className="rounded-2xl border border-border bg-card p-7 transition hover:border-primary">
+            <div
+              key={ind.name}
+              className="rounded-2xl border border-border bg-card p-7 transition hover:border-primary"
+            >
               <h3 className="font-display text-2xl">{ind.name}</h3>
               <p className="mt-3 text-sm text-muted-foreground">{ind.text}</p>
             </div>
@@ -179,11 +288,19 @@ function Index() {
       <section className="border-t border-border bg-secondary py-28">
         <div className="mx-auto grid max-w-7xl gap-16 px-5 md:grid-cols-2">
           <div className="relative overflow-hidden rounded-2xl border border-border">
-            <img src={founder.url} alt="Creative director portrait in black and white" loading="lazy" className="aspect-[4/5] w-full object-cover grayscale" />
+            <img
+              src={founder.url}
+              alt="Creative director portrait in black and white"
+              loading="lazy"
+              className="aspect-[4/5] w-full object-cover grayscale"
+            />
             <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t from-background p-8">
               <p className="eyebrow">Trinity DNA</p>
               <p className="mt-2 font-display text-4xl">Every brand has a code.</p>
-              <p className="mt-3 text-sm text-muted-foreground">Your audience, tone, colours and references, learned once and applied to everything you create.</p>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Your audience, tone, colours and references, learned once and applied to everything
+                you create.
+              </p>
             </div>
           </div>
           <div>
@@ -224,7 +341,8 @@ function Index() {
                 <p className="mt-3 text-sm text-muted-foreground">{p.tagline}</p>
               </div>
               <span className="mt-6 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary">
-                Choose {p.name} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
+                Choose {p.name}{" "}
+                <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
               </span>
             </Link>
           ))}
@@ -241,7 +359,8 @@ function Index() {
               </p>
             </div>
             <span className="mt-6 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary">
-              Talk to us <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
+              Talk to us{" "}
+              <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
             </span>
           </Link>
         </div>

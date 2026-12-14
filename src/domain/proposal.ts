@@ -1,8 +1,24 @@
-import {serviceWorkflowSchema} from "./service-workflow";
-import {z} from "zod";
+import { serviceWorkflowSchema } from "./service-workflow";
+import { z } from "zod";
 
-export const serviceScopeSnapshotSchema=z.object({offerCode:z.string(),offerName:z.string(),description:z.string(),deliverables:z.array(z.string()),intakeRequirements:z.array(z.string()),priceCents:z.number().int().positive(),creditCents:z.number().int().nonnegative(),billing:z.enum(["one_time","monthly"]),deliveryDays:z.number().int().positive().nullable(),revisionRounds:z.number().int().nonnegative(),workflow:serviceWorkflowSchema.optional(),catalogueRevision:z.number().int().positive().optional(),estimatedCostCents:z.number().int().nonnegative().nullable().optional()}).refine(s=>s.creditCents<s.priceCents);
-export type ServiceScopeSnapshot=z.infer<typeof serviceScopeSnapshotSchema>;
+export const serviceScopeSnapshotSchema = z
+  .object({
+    offerCode: z.string(),
+    offerName: z.string(),
+    description: z.string(),
+    deliverables: z.array(z.string()),
+    intakeRequirements: z.array(z.string()),
+    priceCents: z.number().int().positive(),
+    creditCents: z.number().int().nonnegative(),
+    billing: z.enum(["one_time", "monthly"]),
+    deliveryDays: z.number().int().positive().nullable(),
+    revisionRounds: z.number().int().nonnegative(),
+    workflow: serviceWorkflowSchema.optional(),
+    catalogueRevision: z.number().int().positive().optional(),
+    estimatedCostCents: z.number().int().nonnegative().nullable().optional(),
+  })
+  .refine((s) => s.creditCents < s.priceCents);
+export type ServiceScopeSnapshot = z.infer<typeof serviceScopeSnapshotSchema>;
 // Pure 6-slide proposal generator for Trinity AI Studio deals.
 
 export interface ProposalSlide {
@@ -42,8 +58,7 @@ export function buildSixSlideProposal(input: {
       title: "Visible Opportunity & Diagnosis",
       subtitle: "Business objective and proposed approach",
       bullets: [
-        input.visibleOpportunity ||
-          "Business opportunity to be confirmed during discovery.",
+        input.visibleOpportunity || "Business opportunity to be confirmed during discovery.",
         "Confirm the objective, intended audience and success criteria.",
       ],
     },
@@ -65,7 +80,9 @@ export function buildSixSlideProposal(input: {
           ? `Turnaround: ${input.deliveryDays} business days from onboarding`
           : "Delivery schedule to be confirmed",
         `Included Revision Rounds: ${input.revisionRounds}`,
-        ...(input.deliverables?.length ? input.deliverables : ["Specific deliverables to be agreed before purchase."]),
+        ...(input.deliverables?.length
+          ? input.deliverables
+          : ["Specific deliverables to be agreed before purchase."]),
       ],
     },
     {
@@ -74,7 +91,9 @@ export function buildSixSlideProposal(input: {
       subtitle: "From kickoff to launch",
       bullets: [
         "Kickoff: Confirm onboarding brief and approved scope",
-        ...(input.intakeRequirements?.length ? input.intakeRequirements.map(item=>`Required: ${item}`) : ["Confirm required materials during onboarding."]),
+        ...(input.intakeRequirements?.length
+          ? input.intakeRequirements.map((item) => `Required: ${item}`)
+          : ["Confirm required materials during onboarding."]),
         "Production: Follow the agreed service scope",
         "Review: Private client portal approval & final delivery",
       ],
@@ -82,7 +101,7 @@ export function buildSixSlideProposal(input: {
     {
       slideNumber: 6,
       title: "Investment & Next Step",
-      subtitle: `Investment: ${input.netPriceFormatted}${input.billing==="monthly"?" / month":""}`,
+      subtitle: `Investment: ${input.netPriceFormatted}${input.billing === "monthly" ? " / month" : ""}`,
       bullets: [
         input.checkoutUrl
           ? `Secure Checkout Link: ${input.checkoutUrl}`

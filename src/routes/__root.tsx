@@ -23,12 +23,28 @@ function NotFoundComponent() {
       <div className="absolute inset-0 film-grain" />
       <div className="pointer-events-none absolute -right-40 top-1/4 size-[520px] rounded-full bg-primary/15 blur-3xl" />
       <div className="relative mx-auto w-full max-w-7xl">
-        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground"><span className="text-primary">●</span> Scene missing · Take 404</p>
-        <h1 className="mt-6 font-display text-[clamp(5rem,18vw,16rem)] leading-[0.85]">Cut<span className="text-primary">.</span></h1>
-        <p className="mt-6 max-w-md text-lg text-muted-foreground">This page didn't make the final edit. It may have moved or never existed.</p>
+        <p className="font-mono text-xs uppercase tracking-widest text-muted-foreground">
+          <span className="text-primary">●</span> Scene missing · Take 404
+        </p>
+        <h1 className="mt-6 font-display text-[clamp(5rem,18vw,16rem)] leading-[0.85]">
+          Cut<span className="text-primary">.</span>
+        </h1>
+        <p className="mt-6 max-w-md text-lg text-muted-foreground">
+          This page didn't make the final edit. It may have moved or never existed.
+        </p>
         <div className="mt-10 flex flex-wrap gap-3">
-          <Link to="/" className="rounded-full bg-primary px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-glow transition hover:bg-primary-glow">Back to home</Link>
-          <Link to="/start" className="rounded-full border border-border px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] transition hover:border-primary hover:text-primary">Start your project</Link>
+          <Link
+            to="/"
+            className="rounded-full bg-primary px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-glow transition hover:bg-primary-glow"
+          >
+            Back to home
+          </Link>
+          <Link
+            to="/start"
+            className="rounded-full border border-border px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] transition hover:border-primary hover:text-primary"
+          >
+            Start your project
+          </Link>
         </div>
       </div>
     </div>
@@ -82,7 +98,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Trinity AI — AI Creative Production Platform" },
-      { name: "description", content: "Create advertisements, cinematic videos, websites and complete campaigns from one intelligent platform. By Trinity AD." },
+      {
+        name: "description",
+        content:
+          "Create advertisements, cinematic videos, websites and complete campaigns from one intelligent platform. By Trinity AD.",
+      },
       { name: "author", content: "Trinity AD" },
       { property: "og:site_name", content: "Trinity AI" },
       { property: "og:type", content: "website" },
@@ -95,7 +115,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap",
+      },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),

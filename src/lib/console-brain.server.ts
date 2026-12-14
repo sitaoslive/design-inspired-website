@@ -1,12 +1,18 @@
-import {
-  requireWorkspaceMember,
-} from "@/services/supabase-console.server";
+import { requireWorkspaceMember } from "@/services/supabase-console.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
 import { getIntegrationsHealth, type AdapterHealth } from "@/services/external-adapters.server";
-import {z} from "zod";
+import { z } from "zod";
 import type { CompanyBrainRow, StudioGoalRow } from "@/lib/console-types";
 
-const evidenceSchema=z.object({kind:z.string(),value:z.number().int(),unit:z.enum(["cents","records"]),records:z.array(z.object({id:z.string(),label:z.string(),detail:z.string()})),nextAction:z.string(),capturedAt:z.string(),collectedCents:z.number().nullable()});
+const evidenceSchema = z.object({
+  kind: z.string(),
+  value: z.number().int(),
+  unit: z.enum(["cents", "records"]),
+  records: z.array(z.object({ id: z.string(), label: z.string(), detail: z.string() })),
+  nextAction: z.string(),
+  capturedAt: z.string(),
+  collectedCents: z.number().nullable(),
+});
 export interface AgentTaskRow {
   id: string;
   agent: StudioGoalRow["owner_agent"];
@@ -29,7 +35,12 @@ export async function getBrainAndGoalsData(): Promise<{
   const ctx = await requireWorkspaceMember();
   const integrations = getIntegrationsHealth();
 
-  const [{ data: brain, error }, { data: goals,error:goalsError }, { data: tasks,error:tasksError }, { data: usage,error:usageError }] = await Promise.all([
+  const [
+    { data: brain, error },
+    { data: goals, error: goalsError },
+    { data: tasks, error: tasksError },
+    { data: usage, error: usageError },
+  ] = await Promise.all([
     ctx.db
       .from("company_brain_entries")
       .select("*")
@@ -50,13 +61,13 @@ export async function getBrainAndGoalsData(): Promise<{
       .from("model_usage_logs")
       .select("estimated_cost_usd_cents, cache_hit")
       .eq("workspace_id", ctx.workspaceId)
-      .gte("created_at",new Date().toISOString().slice(0,7)+"-01T00:00:00Z")
-      .order("created_at",{ascending:false})
+      .gte("created_at", new Date().toISOString().slice(0, 7) + "-01T00:00:00Z")
+      .order("created_at", { ascending: false })
       .limit(500),
   ]);
 
-  if(error)throw new Error("Company Brain data unavailable. Check database migrations.");
-  if(goalsError||tasksError||usageError)throw new Error("Company Brain data unavailable");
+  if (error) throw new Error("Company Brain data unavailable. Check database migrations.");
+  if (goalsError || tasksError || usageError) throw new Error("Company Brain data unavailable");
   let totalCost = 0;
   let hits = 0;
   const usageRows = usage ?? [];
@@ -81,12 +92,14 @@ export async function getBrainAndGoalsData(): Promise<{
         : "queued",
     result_summary: typeof t.result_summary === "string" ? t.result_summary : null,
     created_at: String(t.created_at),
-    review_id:typeof t.review_id==="string"?t.review_id:null,
-    evidence:t.evidence==null?null:evidenceSchema.parse(t.evidence),
+    review_id: typeof t.review_id === "string" ? t.review_id : null,
+    evidence: t.evidence == null ? null : evidenceSchema.parse(t.evidence),
   }));
 
   return {
-    brainEntries: (brain ?? []).filter((b): b is CompanyBrainRow => Boolean(b && typeof b.id === "string")),
+    brainEntries: (brain ?? []).filter((b): b is CompanyBrainRow =>
+      Boolean(b && typeof b.id === "string"),
+    ),
     goals: (goals ?? []).filter((g): g is StudioGoalRow => Boolean(g && typeof g.id === "string")),
     agentTasks,
     integrations,
@@ -187,7 +200,8 @@ export async function generateTrinityCeoBriefing(focusPrompt: string): Promise<{
     "",
     "Active Goals:",
     ...(goals ?? []).map(
-      (g) => `- ${g.title} (${g.metric}: ${g.current_value}/${g.target_value}, owner: ${g.owner_agent})`,
+      (g) =>
+        `- ${g.title} (${g.metric}: ${g.current_value}/${g.target_value}, owner: ${g.owner_agent})`,
     ),
     "",
     `Owner Request: ${focusPrompt}`,
@@ -204,7 +218,7 @@ export async function generateTrinityCeoBriefing(focusPrompt: string): Promise<{
       "You are Trinity CEO, the executive orchestrator of Trinity AI Studio. Give concise, revenue-focused, actionable priorities grounded in the Live Snapshot, Company Brain, and Active Goals.",
     prompt: contextText,
     cacheNamespace: "ceo",
-    cacheKey: JSON.stringify(["ceo-v2",ctx.userId,contextText]),
+    cacheKey: JSON.stringify(["ceo-v2", ctx.userId, contextText]),
   });
 
   return {
@@ -239,11 +253,16 @@ export async function updateAgentTaskStatus(input: {
   resultSummary?: string | undefined;
 }): Promise<{ ok: boolean }> {
   const ctx = await requireWorkspaceMember();
-  if(ctx.role!=="owner")throw new Error("Owner access required");
-  const {data:task,error:readError}=await ctx.db.from("agent_tasks").select("status").eq("id",input.taskId).eq("workspace_id",ctx.workspaceId).single();
-  if(readError||!task)throw new Error("Task unavailable");
-  if(task.status==="completed")throw new Error("Task already completed");
-  const { data,error } = await ctx.db
+  if (ctx.role !== "owner") throw new Error("Owner access required");
+  const { data: task, error: readError } = await ctx.db
+    .from("agent_tasks")
+    .select("status")
+    .eq("id", input.taskId)
+    .eq("workspace_id", ctx.workspaceId)
+    .single();
+  if (readError || !task) throw new Error("Task unavailable");
+  if (task.status === "completed") throw new Error("Task already completed");
+  const { data, error } = await ctx.db
     .from("agent_tasks")
     .update({
       status: input.status,
@@ -251,8 +270,11 @@ export async function updateAgentTaskStatus(input: {
       updated_at: new Date().toISOString(),
     })
     .eq("id", input.taskId)
-    .eq("workspace_id", ctx.workspaceId).eq("status",task.status).select("id").maybeSingle();
-  if (error||!data) throw new Error("Task changed or could not be saved");
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("status", task.status)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) throw new Error("Task changed or could not be saved");
   return { ok: true };
 }
 
@@ -286,44 +308,86 @@ export async function updateStudioGoalProgress(input: {
 }
 
 export async function getDailyOperationsReview() {
- const ctx=await requireWorkspaceMember();
- if(ctx.role!=="owner")throw new Error("Owner access required");
- const {data,error}=await ctx.db.from("daily_operations_reviews").select("id,review_day,captured_at,snapshot").eq("workspace_id",ctx.workspaceId).order("review_day",{ascending:false}).limit(1).maybeSingle();
- if(error)throw new Error("Daily operations review unavailable. Check migration 0015.");
- return data;
+  const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required");
+  const { data, error } = await ctx.db
+    .from("daily_operations_reviews")
+    .select("id,review_day,captured_at,snapshot")
+    .eq("workspace_id", ctx.workspaceId)
+    .order("review_day", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error("Daily operations review unavailable. Check migration 0015.");
+  return data;
 }
 export async function runDailyOperationsReview() {
- const ctx=await requireWorkspaceMember();
- if(ctx.role!=="owner")throw new Error("Owner access required");
- const {data,error}=await ctx.db.rpc("run_daily_operations_review",{p_workspace:ctx.workspaceId,p_actor:ctx.userId});
- if(error||!data)throw new Error("Daily review could not be generated. Check workspace timezone and database configuration.");
- return {ok:true};
+  const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required");
+  const { data, error } = await ctx.db.rpc("run_daily_operations_review", {
+    p_workspace: ctx.workspaceId,
+    p_actor: ctx.userId,
+  });
+  if (error || !data)
+    throw new Error(
+      "Daily review could not be generated. Check workspace timezone and database configuration.",
+    );
+  return { ok: true };
 }
 
-export async function runSpecialistReview(taskId:string){
- const ctx=await requireWorkspaceMember();
- if(ctx.role!=="owner")throw new Error("Owner access required");
- const {data,error}=await ctx.db.rpc("run_specialist_review",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_task:taskId});
- if(error||!data)throw new Error("Review unavailable. Check the task state and migration 0019.");
- return evidenceSchema.parse(data);
+export async function runSpecialistReview(taskId: string) {
+  const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required");
+  const { data, error } = await ctx.db.rpc("run_specialist_review", {
+    p_workspace: ctx.workspaceId,
+    p_actor: ctx.userId,
+    p_task: taskId,
+  });
+  if (error || !data)
+    throw new Error("Review unavailable. Check the task state and migration 0019.");
+  return evidenceSchema.parse(data);
 }
 
-export async function getReviewSchedule(){
- const ctx=await requireWorkspaceMember();
- if(ctx.role!=="owner")throw new Error("Owner access required");
- const [schedule,workspace,health]=await Promise.all([
- ctx.db.from("workspace_review_schedules").select("enabled,local_hour,last_run_at,last_status,last_attempt_at,last_error_code").eq("workspace_id",ctx.workspaceId).maybeSingle(),
- ctx.db.from("workspaces").select("timezone").eq("id",ctx.workspaceId).single(),
- ctx.db.from("review_scheduler_health").select("last_tick_at").eq("singleton",true).maybeSingle(),
- ]);
- if(schedule.error||workspace.error||health.error||!workspace.data)throw new Error("Review scheduling unavailable. Check migration 0020.");
- const tick=health.data?.last_tick_at?String(health.data.last_tick_at):null;
- return {enabled:schedule.data?.enabled===true,hour:Number(schedule.data?.local_hour??8),timezone:String(workspace.data.timezone),lastRunAt:schedule.data?.last_run_at?String(schedule.data.last_run_at):null,lastAttemptAt:schedule.data?.last_attempt_at?String(schedule.data.last_attempt_at):null,lastStatus:String(schedule.data?.last_status??"never_run"),lastErrorCode:schedule.data?.last_error_code?String(schedule.data.last_error_code):null,workerLastTick:tick,workerActive:tick!==null&&Date.now()-Date.parse(tick)<45*60*1000};
+export async function getReviewSchedule() {
+  const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required");
+  const [schedule, workspace, health] = await Promise.all([
+    ctx.db
+      .from("workspace_review_schedules")
+      .select("enabled,local_hour,last_run_at,last_status,last_attempt_at,last_error_code")
+      .eq("workspace_id", ctx.workspaceId)
+      .maybeSingle(),
+    ctx.db.from("workspaces").select("timezone").eq("id", ctx.workspaceId).single(),
+    ctx.db
+      .from("review_scheduler_health")
+      .select("last_tick_at")
+      .eq("singleton", true)
+      .maybeSingle(),
+  ]);
+  if (schedule.error || workspace.error || health.error || !workspace.data)
+    throw new Error("Review scheduling unavailable. Check migration 0020.");
+  const tick = health.data?.last_tick_at ? String(health.data.last_tick_at) : null;
+  return {
+    enabled: schedule.data?.enabled === true,
+    hour: Number(schedule.data?.local_hour ?? 8),
+    timezone: String(workspace.data.timezone),
+    lastRunAt: schedule.data?.last_run_at ? String(schedule.data.last_run_at) : null,
+    lastAttemptAt: schedule.data?.last_attempt_at ? String(schedule.data.last_attempt_at) : null,
+    lastStatus: String(schedule.data?.last_status ?? "never_run"),
+    lastErrorCode: schedule.data?.last_error_code ? String(schedule.data.last_error_code) : null,
+    workerLastTick: tick,
+    workerActive: tick !== null && Date.now() - Date.parse(tick) < 45 * 60 * 1000,
+  };
 }
-export async function saveReviewSchedule(input:{enabled:boolean;hour:number}){
- const ctx=await requireWorkspaceMember();
- if(ctx.role!=="owner")throw new Error("Owner access required");
- const {data,error}=await ctx.db.rpc("save_workspace_review_schedule",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_enabled:input.enabled,p_hour:input.hour});
- if(error||data!==true)throw new Error("Schedule not saved. Check the workspace timezone and database configuration.");
- return {ok:true};
+export async function saveReviewSchedule(input: { enabled: boolean; hour: number }) {
+  const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required");
+  const { data, error } = await ctx.db.rpc("save_workspace_review_schedule", {
+    p_workspace: ctx.workspaceId,
+    p_actor: ctx.userId,
+    p_enabled: input.enabled,
+    p_hour: input.hour,
+  });
+  if (error || data !== true)
+    throw new Error("Schedule not saved. Check the workspace timezone and database configuration.");
+  return { ok: true };
 }

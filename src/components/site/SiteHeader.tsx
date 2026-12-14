@@ -14,24 +14,48 @@ export function SiteHeader() {
         </Link>
         <nav className="hidden items-center gap-8 md:flex" aria-label="Main">
           {navLinks.map((l) => (
-            <Link key={l.to} to={l.to} className="text-sm text-muted-foreground transition-colors hover:text-foreground" activeProps={{ className: "text-primary" }}>
+            <Link
+              key={l.to}
+              to={l.to}
+              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              activeProps={{ className: "text-primary" }}
+            >
               {l.label}
             </Link>
           ))}
         </nav>
         <div className="flex items-center gap-3">
-          <Link to="/start" className="hidden rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-primary-foreground transition hover:bg-primary-glow sm:inline-flex">
+          <Link
+            to="/start"
+            className="hidden rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-primary-foreground transition hover:bg-primary-glow sm:inline-flex"
+          >
             Start creating
           </Link>
-          <button className="md:hidden" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((v) => !v)}>
+          <button
+            className="md:hidden"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((v) => !v)}
+          >
             {open ? <X className="size-6" /> : <Menu className="size-6" />}
           </button>
         </div>
       </div>
       {open && (
-        <nav className="mt-2 border-t border-border bg-background px-5 py-4 md:hidden" aria-label="Mobile">
-          {[...navLinks, { to: "/start", label: "Start creating" } as const, { to: "/contact", label: "Contact" } as const].map((l) => (
-            <Link key={l.to} to={l.to} onClick={() => setOpen(false)} className="block py-3 font-display text-2xl">
+        <nav
+          className="mt-2 border-t border-border bg-background px-5 py-4 md:hidden"
+          aria-label="Mobile"
+        >
+          {[
+            ...navLinks,
+            { to: "/start", label: "Start creating" } as const,
+            { to: "/contact", label: "Contact" } as const,
+          ].map((l) => (
+            <Link
+              key={l.to}
+              to={l.to}
+              onClick={() => setOpen(false)}
+              className="block py-3 font-display text-2xl"
+            >
               {l.label}
             </Link>
           ))}

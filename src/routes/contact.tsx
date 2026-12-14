@@ -7,7 +7,22 @@ import { submitSupportInquiryFn } from "@/lib/studios.functions";
 
 export const Route = createFileRoute("/contact")({
   component: Contact,
-  head: () => ({ meta: [{ title: "Contact — Trinity AI" }, { name: "description", content: "Talk to Trinity AI about plans, enterprise productions and agency partnerships." }, { property: "og:title", content: "Contact — Trinity AI" }, { property: "og:description", content: "Talk to Trinity AI about plans, enterprise productions and agency partnerships." }, { property: "og:url", content: "/contact" }], links: [{ rel: "canonical", href: "/contact" }] }),
+  head: () => ({
+    meta: [
+      { title: "Contact — Trinity AI" },
+      {
+        name: "description",
+        content: "Talk to Trinity AI about plans, enterprise productions and agency partnerships.",
+      },
+      { property: "og:title", content: "Contact — Trinity AI" },
+      {
+        property: "og:description",
+        content: "Talk to Trinity AI about plans, enterprise productions and agency partnerships.",
+      },
+      { property: "og:url", content: "/contact" },
+    ],
+    links: [{ rel: "canonical", href: "/contact" }],
+  }),
 });
 
 const topics = [
@@ -63,7 +78,10 @@ function Contact() {
             <p className="mt-2 text-sm text-muted-foreground">Our team will reply shortly.</p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="rounded-2xl border border-border bg-card p-8 space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-2xl border border-border bg-card p-8 space-y-4"
+          >
             <p className="eyebrow">— Send a message</p>
             <div className="grid gap-4 md:grid-cols-2">
               <input
@@ -88,7 +106,9 @@ function Contact() {
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm"
             >
               {topics.map(([t]) => (
-                <option key={t} value={t}>{t}</option>
+                <option key={t} value={t}>
+                  {t}
+                </option>
               ))}
             </select>
             <textarea
@@ -99,7 +119,9 @@ function Contact() {
               onChange={(e) => setMessage(e.target.value)}
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm"
             />
-            {submitMut.isError && <p className="text-sm text-destructive">{submitMut.error.message}</p>}
+            {submitMut.isError && (
+              <p className="text-sm text-destructive">{submitMut.error.message}</p>
+            )}
             <button
               type="submit"
               disabled={submitMut.isPending}
@@ -110,7 +132,11 @@ function Contact() {
           </form>
         )}
       </section>
-      <section className="mx-auto max-w-7xl px-5 pb-28"><CtaLink to="/pricing" variant="ghost">Compare plans</CtaLink></section>
+      <section className="mx-auto max-w-7xl px-5 pb-28">
+        <CtaLink to="/pricing" variant="ghost">
+          Compare plans
+        </CtaLink>
+      </section>
     </>
   );
 }

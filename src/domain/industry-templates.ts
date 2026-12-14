@@ -13,10 +13,24 @@ export interface IndustryTemplate {
 }
 
 export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
-  { id: "general", label: "Other businesses", recommendations: [
-    { title: "Brand strategy", studio: "AI Creative Director", promptTemplate: "Develop a creative strategy around my confirmed business goals, audience and offer. Ask for missing information rather than inventing facts." },
-    { title: "Business campaign", studio: "Campaign Studio", promptTemplate: "Prepare a campaign for my business using my brand profile and conversion objective." },
-  ] },
+  {
+    id: "general",
+    label: "Other businesses",
+    recommendations: [
+      {
+        title: "Brand strategy",
+        studio: "AI Creative Director",
+        promptTemplate:
+          "Develop a creative strategy around my confirmed business goals, audience and offer. Ask for missing information rather than inventing facts.",
+      },
+      {
+        title: "Business campaign",
+        studio: "Campaign Studio",
+        promptTemplate:
+          "Prepare a campaign for my business using my brand profile and conversion objective.",
+      },
+    ],
+  },
   {
     id: "restaurants",
     label: "Restaurants & Fine Dining",
@@ -24,22 +38,26 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
       {
         title: "Signature Dish Commercial",
         studio: "Cinema Studio",
-        promptTemplate: "15-second luxury commercial highlighting our signature dish, warm candlelight, slow-motion plating, and reservation CTA.",
+        promptTemplate:
+          "15-second luxury commercial highlighting our signature dish, warm candlelight, slow-motion plating, and reservation CTA.",
       },
       {
         title: "Menu Photography",
         studio: "Image Studio",
-        promptTemplate: "Editorial overhead and 45-degree hero photography of our seasonal tasting menu with dark moody table styling.",
+        promptTemplate:
+          "Editorial overhead and 45-degree hero photography of our seasonal tasting menu with dark moody table styling.",
       },
       {
         title: "Restaurant Website",
         studio: "Website Studio",
-        promptTemplate: "Conversion-focused restaurant website with story, interactive seasonal menu, private dining inquiry, and OpenTable/Resy booking.",
+        promptTemplate:
+          "Conversion-focused restaurant website with story, interactive seasonal menu, private dining inquiry, and OpenTable/Resy booking.",
       },
       {
         title: "Seasonal Reservation Campaign",
         studio: "Campaign Studio",
-        promptTemplate: "Full multi-channel campaign to drive weekend dinner reservations and private dining bookings.",
+        promptTemplate:
+          "Full multi-channel campaign to drive weekend dinner reservations and private dining bookings.",
       },
     ],
   },
@@ -50,17 +68,20 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
       {
         title: "Destination Film",
         studio: "Cinema Studio",
-        promptTemplate: "30-second atmospheric destination film showcasing suite interiors, sunrise terrace views, and spa serenity.",
+        promptTemplate:
+          "30-second atmospheric destination film showcasing suite interiors, sunrise terrace views, and spa serenity.",
       },
       {
         title: "Room & Suite Showcase",
         studio: "Image Studio",
-        promptTemplate: "Architectural interior photography of flagship suites with natural golden-hour light.",
+        promptTemplate:
+          "Architectural interior photography of flagship suites with natural golden-hour light.",
       },
       {
         title: "Direct Booking Website",
         studio: "Website Studio",
-        promptTemplate: "Luxury boutique hotel website designed to maximize direct suite bookings and experience packages.",
+        promptTemplate:
+          "Luxury boutique hotel website designed to maximize direct suite bookings and experience packages.",
       },
     ],
   },
@@ -71,17 +92,20 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
       {
         title: "Property Showcase Film",
         studio: "Cinema Studio",
-        promptTemplate: "Smooth architectural walkthrough commercial highlighting indoor-outdoor flow, twilight pool lighting, and neighbourhood prestige.",
+        promptTemplate:
+          "Smooth architectural walkthrough commercial highlighting indoor-outdoor flow, twilight pool lighting, and neighbourhood prestige.",
       },
       {
         title: "Listing Landing Website",
         studio: "Website Studio",
-        promptTemplate: "Dedicated luxury property listing website with floorplans, gallery, neighbourhood highlights, and private viewing form.",
+        promptTemplate:
+          "Dedicated luxury property listing website with floorplans, gallery, neighbourhood highlights, and private viewing form.",
       },
       {
         title: "Lead-Gen Launch Campaign",
         studio: "Campaign Studio",
-        promptTemplate: "High-intent buyer lead generation campaign for flagship residential listings.",
+        promptTemplate:
+          "High-intent buyer lead generation campaign for flagship residential listings.",
       },
     ],
   },
@@ -92,17 +116,20 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
       {
         title: "Editorial Collection Film",
         studio: "Cinema Studio",
-        promptTemplate: "High-fashion 20-second lookbook film with crisp fabric motion, dramatic rim lighting, and minimalist typography.",
+        promptTemplate:
+          "High-fashion 20-second lookbook film with crisp fabric motion, dramatic rim lighting, and minimalist typography.",
       },
       {
         title: "Product Studio Photography",
         studio: "Image Studio",
-        promptTemplate: "Studio product photography on obsidian stone and brushed metal surfaces with sharp specular highlights.",
+        promptTemplate:
+          "Studio product photography on obsidian stone and brushed metal surfaces with sharp specular highlights.",
       },
       {
         title: "Collection Launch Campaign",
         studio: "Campaign Studio",
-        promptTemplate: "Complete seasonal drop campaign with ad hooks, social captions, video concepts, and VIP early-access landing copy.",
+        promptTemplate:
+          "Complete seasonal drop campaign with ad hooks, social captions, video concepts, and VIP early-access landing copy.",
       },
     ],
   },
@@ -113,17 +140,20 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
       {
         title: "Product Hero Photography",
         studio: "Image Studio",
-        promptTemplate: "Clean conversion-tested product hero and lifestyle packshots tailored to our brand colors.",
+        promptTemplate:
+          "Clean conversion-tested product hero and lifestyle packshots tailored to our brand colors.",
       },
       {
         title: "Product Launch Campaign",
         studio: "Campaign Studio",
-        promptTemplate: "Full product launch ad package with 5 scroll-stopping hooks, UGC video scripts, and landing page headlines.",
+        promptTemplate:
+          "Full product launch ad package with 5 scroll-stopping hooks, UGC video scripts, and landing page headlines.",
       },
       {
         title: "Social Reel Pack",
         studio: "Social Studio",
-        promptTemplate: "7-day high-retention social content pack for Instagram Reels, TikTok, and YouTube Shorts.",
+        promptTemplate:
+          "7-day high-retention social content pack for Instagram Reels, TikTok, and YouTube Shorts.",
       },
     ],
   },
@@ -137,7 +167,7 @@ function pickIndustryById(id: string): IndustryTemplate {
 
 export function matchIndustryTemplate(industryOrNiche: string): IndustryTemplate {
   const lower = industryOrNiche.trim().toLowerCase();
-  const exact = INDUSTRY_TEMPLATES.find(t => t.id === lower);
+  const exact = INDUSTRY_TEMPLATES.find((t) => t.id === lower);
   if (exact) return exact;
   if (/restaurant|dining|food|cafe|bistro|culinary/.test(lower)) {
     return pickIndustryById("restaurants");

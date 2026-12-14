@@ -34,7 +34,7 @@ export const createCustomerProjectFn = createServerFn({ method: "POST" })
       .object({
         title: z.string().trim().min(1).max(200),
         brandName: z.string().trim().min(1).max(160),
-        brandId:z.string().uuid().optional(),
+        brandId: z.string().uuid().optional(),
         bestFitStudio: z.string().trim().min(1).max(100),
         goals: z.string().trim().max(4000).default(""),
         recommendedStudios: z.array(z.string()).optional(),

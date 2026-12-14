@@ -15,7 +15,10 @@ export const Route = createFileRoute("/start")({
       { title: "Start your project — Trinity AI" },
       { name: "description", content: studioMatchCopy.description },
       { property: "og:title", content: "Start your project — Trinity AI" },
-      { property: "og:description", content: "Get a tailored AI creative project plan in under a minute." },
+      {
+        property: "og:description",
+        content: "Get a tailored AI creative project plan in under a minute.",
+      },
       { property: "og:url", content: "/start" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -32,7 +35,12 @@ function Start() {
   }, []);
   return (
     <>
-      <PageHero eyebrow="Start creating" title="Brief your" accent="Creative Director." text={studioMatchCopy.introduction} />
+      <PageHero
+        eyebrow="Start creating"
+        title="Brief your"
+        accent="Creative Director."
+        text={studioMatchCopy.introduction}
+      />
       <section className="mx-auto max-w-5xl px-5 py-20">
         <PlanBuilder initialStudio={initial} />
       </section>

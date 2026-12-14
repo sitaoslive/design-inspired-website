@@ -23,7 +23,9 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
         const db = getConsoleAdminClient();
         if (!(await checkRateLimitEdge(db, `n8n:${ip}`, 60)).allowed) {
           return Response.json(
-            { error: { code: "rate_limited", message: "Too many requests", request_id: requestId } },
+            {
+              error: { code: "rate_limited", message: "Too many requests", request_id: requestId },
+            },
             { status: 429 },
           );
         }
@@ -49,7 +51,9 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
 
         if (!(await verifyHmac(sig, raw, secret))) {
           return Response.json(
-            { error: { code: "bad_signature", message: "Invalid signature", request_id: requestId } },
+            {
+              error: { code: "bad_signature", message: "Invalid signature", request_id: requestId },
+            },
             { status: 401 },
           );
         }
@@ -67,7 +71,9 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
         const parsed = n8nWebhookSchema.safeParse(json);
         if (!parsed.success) {
           return Response.json(
-            { error: { code: "invalid_input", message: "Validation failed", request_id: requestId } },
+            {
+              error: { code: "invalid_input", message: "Validation failed", request_id: requestId },
+            },
             { status: 400 },
           );
         }
@@ -80,7 +86,13 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
         } catch (err) {
           logEvent("error", "n8n_db_unavailable", { request_id: requestId, error: String(err) });
           return Response.json(
-            { error: { code: "dependency_down", message: "Database unavailable", request_id: requestId } },
+            {
+              error: {
+                code: "dependency_down",
+                message: "Database unavailable",
+                request_id: requestId,
+              },
+            },
             { status: 503 },
           );
         }
@@ -104,9 +116,18 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             );
           }
 
-          if(job.input?.source==="internal_acquisition"||job.kind==="onboarding.start"||job.kind==="engine.monthly")throw new Error("Paid delivery preparation is internal; external callbacks cannot complete it");
-          if(job.status==="succeeded")return Response.json({ok:true,duplicate:true,request_id:requestId});
-          if(job.status!=="running")throw new Error("Job is not running; reconcile before processing callback");
+          if (
+            job.input?.source === "internal_acquisition" ||
+            job.kind === "onboarding.start" ||
+            job.kind === "engine.monthly"
+          )
+            throw new Error(
+              "Paid delivery preparation is internal; external callbacks cannot complete it",
+            );
+          if (job.status === "succeeded")
+            return Response.json({ ok: true, duplicate: true, request_id: requestId });
+          if (job.status !== "running")
+            throw new Error("Job is not running; reconcile before processing callback");
           const workspaceId = String(job.workspace_id);
           const nowIso = new Date().toISOString();
 
@@ -215,7 +236,13 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             error: err instanceof Error ? err.message : "unknown",
           });
           return Response.json(
-            { error: { code: "processing_failed", message: "Processing error", request_id: requestId } },
+            {
+              error: {
+                code: "processing_failed",
+                message: "Processing error",
+                request_id: requestId,
+              },
+            },
             { status: 500 },
           );
         }

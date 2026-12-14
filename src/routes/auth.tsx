@@ -142,22 +142,35 @@ function AuthPage() {
     <section className="relative mx-auto grid min-h-[100svh] max-w-md content-center px-5 py-32">
       <div className="pointer-events-none absolute -right-40 top-1/4 size-[420px] rounded-full bg-primary/15 blur-3xl" />
       <p className="eyebrow">
-        — {chosen ? `${chosen.name} · ${formatPrice(chosen.monthly_price_cents)} / month` : "Trinity AI"}
+        —{" "}
+        {chosen
+          ? `${chosen.name} · ${formatPrice(chosen.monthly_price_cents)} / month`
+          : "Trinity AI"}
       </p>
       <h1 className="mt-4 font-display text-5xl">
         {resetMode ? (
-          <>Choose a new <span className="text-primary">password.</span></>
+          <>
+            Choose a new <span className="text-primary">password.</span>
+          </>
         ) : mode === "signup" ? (
-          <>Create your <span className="text-primary">account.</span></>
+          <>
+            Create your <span className="text-primary">account.</span>
+          </>
         ) : (
-          <>Welcome <span className="text-primary">back.</span></>
+          <>
+            Welcome <span className="text-primary">back.</span>
+          </>
         )}
       </h1>
 
       {successMessage ? (
         <div className="mt-8 rounded-2xl border border-primary bg-card p-6">
           <p>{successMessage}</p>
-          {chosen && checkEmail && <p className="mt-2 text-sm text-muted-foreground">Your {chosen.name} plan is saved and ready when you sign in.</p>}
+          {chosen && checkEmail && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              Your {chosen.name} plan is saved and ready when you sign in.
+            </p>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -217,21 +230,41 @@ function AuthPage() {
             </label>
           )}
 
-          {msg && <p role="alert" className="text-sm text-destructive">{msg}</p>}
+          {msg && (
+            <p role="alert" className="text-sm text-destructive">
+              {msg}
+            </p>
+          )}
 
           <button
             disabled={busy}
             className="w-full rounded-full bg-primary px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-glow hover:bg-primary-glow disabled:opacity-60"
           >
-            {busy ? "Please wait…" : resetMode ? "Update password" : mode === "signup" ? "Sign up" : "Sign in"}
+            {busy
+              ? "Please wait…"
+              : resetMode
+                ? "Update password"
+                : mode === "signup"
+                  ? "Sign up"
+                  : "Sign in"}
           </button>
 
           {!resetMode && mode === "signin" && (
             <div className="flex flex-wrap justify-between gap-3 text-sm">
-              <button type="button" disabled={busy || !email.trim()} onClick={() => void requestPasswordReset()} className="text-muted-foreground hover:text-primary disabled:opacity-50">
+              <button
+                type="button"
+                disabled={busy || !email.trim()}
+                onClick={() => void requestPasswordReset()}
+                className="text-muted-foreground hover:text-primary disabled:opacity-50"
+              >
                 Forgot password?
               </button>
-              <button type="button" disabled={busy || !email.trim()} onClick={() => void sendMagicLink()} className="text-muted-foreground hover:text-primary disabled:opacity-50">
+              <button
+                type="button"
+                disabled={busy || !email.trim()}
+                onClick={() => void sendMagicLink()}
+                className="text-muted-foreground hover:text-primary disabled:opacity-50"
+              >
                 Email me a sign-in link
               </button>
             </div>
@@ -246,7 +279,9 @@ function AuthPage() {
               }}
               className="w-full text-sm text-muted-foreground hover:text-primary"
             >
-              {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
+              {mode === "signup"
+                ? "Already have an account? Sign in"
+                : "New here? Create an account"}
             </button>
           )}
         </form>

@@ -59,7 +59,8 @@ export interface ProspectRow {
   website: string | null;
   domain: string;
   segment: "ecommerce" | "local_premium" | "launch_startup" | "agency" | "saas";
-  source: "google_places" | "meta_ad_library" | "kickstarter" | "indiegogo" | "product_hunt" | "manual";
+  source:
+    "google_places" | "meta_ad_library" | "kickstarter" | "indiegogo" | "product_hunt" | "manual";
   source_url: string;
   country: string | null;
   city: string | null;

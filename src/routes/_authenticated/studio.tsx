@@ -1,4 +1,4 @@
-import {CreativeFeedbackPanel} from "@/components/studio/CreativeFeedbackPanel";
+import { CreativeFeedbackPanel } from "@/components/studio/CreativeFeedbackPanel";
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,22 +33,30 @@ export const Route = createFileRoute("/_authenticated/studio")({
 });
 
 function InteractiveStudioPage() {
-  const { name, projectId: searchProjectId, prefillTitle, prefillPrompt, quality } =
-    Route.useSearch();
+  const {
+    name,
+    projectId: searchProjectId,
+    prefillTitle,
+    prefillPrompt,
+    quality,
+  } = Route.useSearch();
   const qc = useQueryClient();
-  const initialStudio =
-    studios.find((s) => s.name === name)?.name ?? studios[1].name;
+  const initialStudio = studios.find((s) => s.name === name)?.name ?? studios[1].name;
 
   const [selectedStudio, setSelectedStudio] = useState(initialStudio);
-  const [standaloneBrandId,setStandaloneBrandId]=useState("");
-  const brandsQuery=useQuery({queryKey:["customer-brands"],queryFn:async()=>listCustomerBrandsFn({headers:await getConsoleAuthHeaders()})});
+  const [standaloneBrandId, setStandaloneBrandId] = useState("");
+  const brandsQuery = useQuery({
+    queryKey: ["customer-brands"],
+    queryFn: async () => listCustomerBrandsFn({ headers: await getConsoleAuthHeaders() }),
+  });
   const [selectedProjectId, setSelectedProjectId] = useState(searchProjectId ?? "");
   const [qualityMode, setQualityMode] = useState<"FAST" | "PRO" | "CINEMA">(quality ?? "PRO");
   const [title, setTitle] = useState(prefillTitle ?? "");
   const [prompt, setPrompt] = useState(prefillPrompt ?? "");
-  const [mediaStatus, setMediaStatus] = useState<{ status: string; mediaUrl: string | null } | null>(
-    null,
-  );
+  const [mediaStatus, setMediaStatus] = useState<{
+    status: string;
+    mediaUrl: string | null;
+  } | null>(null);
 
   const projectsQuery = useQuery({
     queryKey: ["customer-projects"],
@@ -72,11 +80,15 @@ function InteractiveStudioPage() {
       return runCustomerStudioJobFn({
         data: {
           studio: selectedStudio,
-          expectedCredits:estCredits,
+          expectedCredits: estCredits,
           title: title.trim() || `${selectedStudio} Deliverable`,
           prompt,
           qualityMode,
-          ...(selectedProjectId ? { projectId: selectedProjectId } : standaloneBrandId?{brandId:standaloneBrandId}:{}),
+          ...(selectedProjectId
+            ? { projectId: selectedProjectId }
+            : standaloneBrandId
+              ? { brandId: standaloneBrandId }
+              : {}),
         },
         headers,
       });
@@ -89,13 +101,28 @@ function InteractiveStudioPage() {
     },
   });
 
-  const [recoveredMedia, setRecoveredMedia] = useState<{ jobId: string; status: string; mediaUrl: string | null } | null>(null);
+  const [recoveredMedia, setRecoveredMedia] = useState<{
+    jobId: string;
+    status: string;
+    mediaUrl: string | null;
+  } | null>(null);
   const recoverMut = useMutation({
-    mutationFn: async (job: { provider: "ltx_studio" | "fal_ai"; jobId: string; modelId: string }) => ({ jobId: job.jobId, ...await pollStudioMediaJobFn({data:job,headers:await getConsoleAuthHeaders()}) }),
+    mutationFn: async (job: {
+      provider: "ltx_studio" | "fal_ai";
+      jobId: string;
+      modelId: string;
+    }) => ({
+      jobId: job.jobId,
+      ...(await pollStudioMediaJobFn({ data: job, headers: await getConsoleAuthHeaders() })),
+    }),
     onSuccess: setRecoveredMedia,
   });
   const pollMut = useMutation({
-    mutationFn: async (job: { provider: "ltx_studio" | "fal_ai"; jobId: string; modelId: string }) => {
+    mutationFn: async (job: {
+      provider: "ltx_studio" | "fal_ai";
+      jobId: string;
+      modelId: string;
+    }) => {
       const headers = await getConsoleAuthHeaders();
       return pollStudioMediaJobFn({ data: job, headers });
     },
@@ -116,10 +143,16 @@ function InteractiveStudioPage() {
   }
 
   const extras = extrasQuery.data;
-  const project=projectsQuery.data?.projects.find(p=>p.id===selectedProjectId);
-  const selectedBrand=selectedProjectId?project?.brand_id:standaloneBrandId;
-  const dna=selectedBrand?brandsQuery.data?.find(b=>b.id===selectedBrand):selectedProjectId&&project?.brand_name.trim().toLowerCase()!==extras?.brandDna?.brand_name.trim().toLowerCase()?null:extras?.brandDna;
-  const estCredits = extras?.studioPrices[selectedStudio]??0;
+  const project = projectsQuery.data?.projects.find((p) => p.id === selectedProjectId);
+  const selectedBrand = selectedProjectId ? project?.brand_id : standaloneBrandId;
+  const dna = selectedBrand
+    ? brandsQuery.data?.find((b) => b.id === selectedBrand)
+    : selectedProjectId &&
+        project?.brand_name.trim().toLowerCase() !==
+          extras?.brandDna?.brand_name.trim().toLowerCase()
+      ? null
+      : extras?.brandDna;
+  const estCredits = extras?.studioPrices[selectedStudio] ?? 0;
   const studioMeta = studios.find((s) => s.name === selectedStudio);
   const studioRecipes = getRecipesForStudio(selectedStudio);
 
@@ -131,9 +164,7 @@ function InteractiveStudioPage() {
           <h1 className="mt-2 font-display text-5xl md:text-6xl">
             {selectedStudio} <span className="text-primary">Workspace</span>
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            {studioMeta?.text}
-          </p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{studioMeta?.text}</p>
         </div>
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-primary/50 bg-card px-4 py-2 text-xs font-mono">
@@ -167,7 +198,10 @@ function InteractiveStudioPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <form onSubmit={handleGenerate} className="rounded-2xl border border-border bg-card p-6 space-y-4">
+        <form
+          onSubmit={handleGenerate}
+          className="rounded-2xl border border-border bg-card p-6 space-y-4"
+        >
           <div className="flex items-center justify-between">
             <p className="eyebrow">— Creative Brief</p>
             <span className="font-mono text-xs text-primary">
@@ -191,7 +225,10 @@ function InteractiveStudioPage() {
 
           {(projectsQuery.data?.projects ?? []).length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="studio-project-select" className="text-xs font-mono text-muted-foreground">
+              <label
+                htmlFor="studio-project-select"
+                className="text-xs font-mono text-muted-foreground"
+              >
                 Project:
               </label>
               <select
@@ -210,8 +247,28 @@ function InteractiveStudioPage() {
             </div>
           )}
 
-          {!selectedProjectId&&!!brandsQuery.data?.length&&<label className="block text-xs">Brand profile<select value={standaloneBrandId} onChange={e=>setStandaloneBrandId(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2"><option value="">Primary Brand DNA</option>{brandsQuery.data.map(b=><option key={b.id} value={b.id}>{b.brand_name}</option>)}</select></label>}
-          {brandsQuery.isError&&<p role="alert" className="text-xs text-destructive">Brand library unavailable.</p>}
+          {!selectedProjectId && !!brandsQuery.data?.length && (
+            <label className="block text-xs">
+              Brand profile
+              <select
+                value={standaloneBrandId}
+                onChange={(e) => setStandaloneBrandId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2"
+              >
+                <option value="">Primary Brand DNA</option>
+                {brandsQuery.data.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.brand_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {brandsQuery.isError && (
+            <p role="alert" className="text-xs text-destructive">
+              Brand library unavailable.
+            </p>
+          )}
           {studioRecipes.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-mono text-[10px] uppercase text-muted-foreground mr-1">
@@ -272,7 +329,14 @@ function InteractiveStudioPage() {
 
           <button
             type="submit"
-            disabled={runMut.isPending || !extras || estCredits<=0 || extras.creditsBalance < estCredits || !extras.entitlement.allowedStudios.includes(selectedStudio) || extras.entitlement.deliveryModel === "managed"}
+            disabled={
+              runMut.isPending ||
+              !extras ||
+              estCredits <= 0 ||
+              extras.creditsBalance < estCredits ||
+              !extras.entitlement.allowedStudios.includes(selectedStudio) ||
+              extras.entitlement.deliveryModel === "managed"
+            }
             className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-xs font-bold uppercase tracking-widest text-primary-foreground shadow-glow hover:bg-primary-glow disabled:opacity-60"
           >
             <Sparkles className="size-4" />
@@ -352,7 +416,9 @@ function InteractiveStudioPage() {
                     type="button"
                     onClick={() =>
                       setPrompt((prev) =>
-                        prev.trim() ? `${prev.trim()} — Refinement: ${pill}` : `Refine previous output: ${pill}`,
+                        prev.trim()
+                          ? `${prev.trim()} — Refinement: ${pill}`
+                          : `Refine previous output: ${pill}`,
                       )
                     }
                     className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary hover:text-primary"
@@ -371,19 +437,66 @@ function InteractiveStudioPage() {
         </div>
       </div>
 
-      {selectedStudio === "Cinema Studio" && extras?.entitlement.allowedStudios.includes("Cinema Studio") && (!selectedProjectId||!!project) && <CinemaBiblePanel key={selectedBrand||"primary"} brandId={selectedBrand||undefined}/>}
+      {selectedStudio === "Cinema Studio" &&
+        extras?.entitlement.allowedStudios.includes("Cinema Studio") &&
+        (!selectedProjectId || !!project) && (
+          <CinemaBiblePanel key={selectedBrand || "primary"} brandId={selectedBrand || undefined} />
+        )}
 
-      {!!extras?.mediaJobs.length && <section className="rounded-2xl border border-border bg-card p-5 space-y-3">
-        <h2 className="font-display text-2xl">Saved render jobs</h2>
-        <p className="text-xs text-muted-foreground">Resume a submitted render after returning to your workspace. Provider links may expire.</p>
-        {extras.mediaJobs.map(job=><div key={`${job.provider}:${job.jobId}`} className="flex flex-wrap items-center gap-3 text-sm"><span>{job.provider} · {job.modelId}</span><button type="button" disabled={recoverMut.isPending} onClick={()=>recoverMut.mutate(job)} className="rounded-full border border-border px-3 py-1 text-xs">Check render</button>{recoveredMedia?.jobId===job.jobId && <><span>{recoveredMedia.status}</span>{recoveredMedia.mediaUrl && <a href={recoveredMedia.mediaUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Open provider output</a>}</>}</div>)}
-        {recoverMut.isError && <p role="alert" className="text-sm text-destructive">{recoverMut.error.message}</p>}
-      </section>}
+      {!!extras?.mediaJobs.length && (
+        <section className="rounded-2xl border border-border bg-card p-5 space-y-3">
+          <h2 className="font-display text-2xl">Saved render jobs</h2>
+          <p className="text-xs text-muted-foreground">
+            Resume a submitted render after returning to your workspace. Provider links may expire.
+          </p>
+          {extras.mediaJobs.map((job) => (
+            <div
+              key={`${job.provider}:${job.jobId}`}
+              className="flex flex-wrap items-center gap-3 text-sm"
+            >
+              <span>
+                {job.provider} · {job.modelId}
+              </span>
+              <button
+                type="button"
+                disabled={recoverMut.isPending}
+                onClick={() => recoverMut.mutate(job)}
+                className="rounded-full border border-border px-3 py-1 text-xs"
+              >
+                Check render
+              </button>
+              {recoveredMedia?.jobId === job.jobId && (
+                <>
+                  <span>{recoveredMedia.status}</span>
+                  {recoveredMedia.mediaUrl && (
+                    <a
+                      href={recoveredMedia.mediaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline"
+                    >
+                      Open provider output
+                    </a>
+                  )}
+                </>
+              )}
+            </div>
+          ))}
+          {recoverMut.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {recoverMut.error.message}
+            </p>
+          )}
+        </section>
+      )}
       <div className="space-y-4">
         <p className="eyebrow">— Private Asset Library ({extras?.assets.length ?? 0})</p>
         <div className="grid gap-4 md:grid-cols-2">
           {(extras?.assets ?? []).map((asset) => (
-            <article key={asset.id} className="rounded-2xl border border-border bg-card p-5 space-y-3">
+            <article
+              key={asset.id}
+              className="rounded-2xl border border-border bg-card p-5 space-y-3"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-mono text-[11px] text-primary">
@@ -420,7 +533,7 @@ function InteractiveStudioPage() {
                   </button>
                 </div>
               </div>
-              <CreativeFeedbackPanel key={asset.id+":"+asset.reviewRevision} asset={asset}/>
+              <CreativeFeedbackPanel key={asset.id + ":" + asset.reviewRevision} asset={asset} />
               {asset.content_text && (
                 <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 font-sans text-xs text-muted-foreground">
                   {asset.content_text}

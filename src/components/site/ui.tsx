@@ -4,9 +4,21 @@ type To = NonNullable<LinkProps["to"]>;
 import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 
-export function CtaLink({ to, children, variant = "primary" }: { to: To; children: ReactNode; variant?: "primary" | "ghost" }) {
-  const base = "group inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] transition";
-  const style = variant === "primary" ? "bg-primary text-primary-foreground shadow-glow hover:bg-primary-glow" : "border border-border text-foreground hover:border-primary hover:text-primary";
+export function CtaLink({
+  to,
+  children,
+  variant = "primary",
+}: {
+  to: To;
+  children: ReactNode;
+  variant?: "primary" | "ghost";
+}) {
+  const base =
+    "group inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] transition";
+  const style =
+    variant === "primary"
+      ? "bg-primary text-primary-foreground shadow-glow hover:bg-primary-glow"
+      : "border border-border text-foreground hover:border-primary hover:text-primary";
   return (
     <Link to={to} className={`${base} ${style}`}>
       {children}
@@ -15,7 +27,17 @@ export function CtaLink({ to, children, variant = "primary" }: { to: To; childre
   );
 }
 
-export function SectionHead({ eyebrow, title, accent, text }: { eyebrow: string; title: string; accent?: string | undefined; text?: string | undefined }) {
+export function SectionHead({
+  eyebrow,
+  title,
+  accent,
+  text,
+}: {
+  eyebrow: string;
+  title: string;
+  accent?: string | undefined;
+  text?: string | undefined;
+}) {
   return (
     <div className="max-w-3xl">
       <p className="eyebrow">— {eyebrow}</p>

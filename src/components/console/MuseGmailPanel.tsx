@@ -73,7 +73,10 @@ export function MuseGmailPanel() {
               </p>
             ) : (
               inbox?.threads.map((t) => (
-                <div key={t.id} className="rounded-xl border border-border bg-background p-2.5 text-xs">
+                <div
+                  key={t.id}
+                  className="rounded-xl border border-border bg-background p-2.5 text-xs"
+                >
                   <p className="font-mono text-[10px] text-primary">Thread {t.id}</p>
                   <p className="mt-1 text-muted-foreground">{t.snippet}</p>
                 </div>

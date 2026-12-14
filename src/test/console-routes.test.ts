@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { routeTree } from "@/routeTree.gen";
 import { appendLegalFooter, sendEmailViaGhl } from "@/services/ghl.server";
 import { verifyStripeWebhookSignature } from "@/services/stripe.server";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { manualProspectInputSchema } from "@/lib/console-schemas";
 import { readJwtAssuranceLevel } from "@/services/supabase-console.server";
 
@@ -74,11 +74,7 @@ describe("Guardrails & Security", () => {
       false,
       ["sign"],
     );
-    const mac = await crypto.subtle.sign(
-      "HMAC",
-      key,
-      new TextEncoder().encode(`${ts}.${payload}`),
-    );
+    const mac = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${ts}.${payload}`));
     const hex = Array.from(new Uint8Array(mac), (b) => b.toString(16).padStart(2, "0")).join("");
     const header = `t=${ts},v1=${hex}`;
 
@@ -120,11 +116,25 @@ describe("Guardrails & Security", () => {
     expect(readJwtAssuranceLevel("header.%%% .signature")).toBeNull();
   });
 
-  it("enforces sliding-window rate limits", () => {
-    const key = `test-ip:${Date.now()}`;
-    expect(checkRateLimit(key, 2, 1000).allowed).toBe(true);
-    expect(checkRateLimit(key, 2, 2000).allowed).toBe(true);
-    expect(checkRateLimit(key, 2, 3000).allowed).toBe(false);
-    expect(checkRateLimit(key, 2, 62_000).allowed).toBe(true);
+  it("fails closed on edge rate-limit RPC failures and respects boolean decisions", async () => {
+    expect(
+      (
+        await checkRateLimitEdge(
+          { rpc: async () => ({ data: null, error: { message: "db_down" } }) },
+          "ip:1",
+          5,
+        )
+      ).allowed,
+    ).toBe(false);
+
+    expect(
+      (await checkRateLimitEdge({ rpc: async () => ({ data: true, error: null }) }, "ip:1", 5))
+        .allowed,
+    ).toBe(true);
+
+    expect(
+      (await checkRateLimitEdge({ rpc: async () => ({ data: false, error: null }) }, "ip:1", 5))
+        .allowed,
+    ).toBe(false);
   });
 });

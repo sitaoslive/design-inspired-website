@@ -1,4 +1,4 @@
-import {queueAcquisition} from "./acquisition.server";
+import { queueAcquisition } from "./acquisition.server";
 import {
   appendConsoleEvent,
   isMissingTableError,
@@ -102,13 +102,14 @@ export async function listProspects(filters?: {
     Boolean(p && typeof p.id === "string"),
   );
   const prospectIds = prospects.map((prospect) => prospect.id);
-  const { data: scoreRows, error: scoreError } = prospectIds.length > 0
-    ? await ctx.db
-        .from("qualification_scores")
-        .select("prospect_id, total")
-        .eq("workspace_id", ctx.workspaceId)
-        .in("prospect_id", prospectIds)
-    : { data: [], error: null };
+  const { data: scoreRows, error: scoreError } =
+    prospectIds.length > 0
+      ? await ctx.db
+          .from("qualification_scores")
+          .select("prospect_id, total")
+          .eq("workspace_id", ctx.workspaceId)
+          .in("prospect_id", prospectIds)
+      : { data: [], error: null };
 
   if (scoreError) throw new Error("Could not load prospect scores");
 
@@ -121,9 +122,7 @@ export async function listProspects(filters?: {
 
   const minScore = filters?.minScore ?? 0;
   const filtered =
-    minScore > 0
-      ? prospects.filter((p) => (scores[p.id] ?? 0) >= minScore)
-      : prospects;
+    minScore > 0 ? prospects.filter((p) => (scores[p.id] ?? 0) >= minScore) : prospects;
 
   return { prospects: filtered, scores };
 }
@@ -144,17 +143,28 @@ export async function getProspectDetail(prospectId: string) {
       .eq("id", prospectId)
       .eq("workspace_id", ctx.workspaceId)
       .single(),
-    ctx.db.from("contact_channels").select("*").eq("prospect_id", prospectId).eq("workspace_id",ctx.workspaceId),
-    ctx.db.from("qualification_scores").select("*").eq("prospect_id", prospectId).eq("workspace_id",ctx.workspaceId).maybeSingle(),
+    ctx.db
+      .from("contact_channels")
+      .select("*")
+      .eq("prospect_id", prospectId)
+      .eq("workspace_id", ctx.workspaceId),
+    ctx.db
+      .from("qualification_scores")
+      .select("*")
+      .eq("prospect_id", prospectId)
+      .eq("workspace_id", ctx.workspaceId)
+      .maybeSingle(),
     ctx.db
       .from("demos")
       .select("*")
-      .eq("prospect_id", prospectId).eq("workspace_id",ctx.workspaceId)
+      .eq("prospect_id", prospectId)
+      .eq("workspace_id", ctx.workspaceId)
       .order("created_at", { ascending: false }),
     ctx.db
       .from("messages")
       .select("*")
-      .eq("prospect_id", prospectId).eq("workspace_id",ctx.workspaceId)
+      .eq("prospect_id", prospectId)
+      .eq("workspace_id", ctx.workspaceId)
       .order("created_at", { ascending: false }),
     ctx.db
       .from("events")
@@ -207,9 +217,7 @@ export async function createManualProspect(
 
   const prospectId = String(prospect.id);
   const channelVal =
-    input.channel_kind === "email"
-      ? input.channel_value.toLowerCase()
-      : input.channel_value;
+    input.channel_kind === "email" ? input.channel_value.toLowerCase() : input.channel_value;
 
   const { error: chErr } = await ctx.db.from("contact_channels").insert({
     workspace_id: ctx.workspaceId,
@@ -235,22 +243,23 @@ export async function createManualProspect(
   return { id: prospectId };
 }
 
-export async function queueProspectDemoNow(prospectId:string):Promise<{jobId:string}>{
- const result=await queueAcquisition(prospectId);
- if(!result.jobId)throw new Error("No eligible demo: review qualification, offer margin, suppression and daily quota.");
- return {jobId:result.jobId};
+export async function queueProspectDemoNow(prospectId: string): Promise<{ jobId: string }> {
+  const result = await queueAcquisition(prospectId);
+  if (!result.jobId)
+    throw new Error(
+      "No eligible demo: review qualification, offer margin, suppression and daily quota.",
+    );
+  return { jobId: result.jobId };
 }
 
 export async function suppressDomainManual(domain: string): Promise<{ ok: boolean }> {
   const ctx = await requireWorkspaceMember();
   const normalized = domain.trim().toLowerCase();
-  const { error } = await ctx.db
-    .from("suppression_list")
-    .upsert({
-      workspace_id: ctx.workspaceId,
-      value: normalized,
-      reason: "manual",
-    });
+  const { error } = await ctx.db.from("suppression_list").upsert({
+    workspace_id: ctx.workspaceId,
+    value: normalized,
+    reason: "manual",
+  });
   if (error) throw new Error(error.message);
   return { ok: true };
 }
@@ -285,8 +294,18 @@ export async function disqualifyProspect(
   return { ok: true };
 }
 
-export async function dispatchN8nResearchRun(input:{segment:string;query:string;city?:string|undefined;limit:number}):Promise<{jobId:string;dispatched:boolean;reason?:string|undefined}>{
- const ctx=await requireWorkspaceMember();if(ctx.role!=="owner")throw new Error("Owner access required");
- if(!input.query.trim())throw new Error("Research query is required");
- return {jobId:"not_started",dispatched:false,reason:"Use the reviewed acquisition import; paid research is not enabled."};
+export async function dispatchN8nResearchRun(input: {
+  segment: string;
+  query: string;
+  city?: string | undefined;
+  limit: number;
+}): Promise<{ jobId: string; dispatched: boolean; reason?: string | undefined }> {
+  const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner access required");
+  if (!input.query.trim()) throw new Error("Research query is required");
+  return {
+    jobId: "not_started",
+    dispatched: false,
+    reason: "Use the reviewed acquisition import; paid research is not enabled.",
+  };
 }

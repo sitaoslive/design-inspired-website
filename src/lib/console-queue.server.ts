@@ -1,14 +1,8 @@
-import {queueAcquisition} from "./acquisition.server";
-import {
-  isMissingTableError,
-  requireWorkspaceMember,
-} from "@/services/supabase-console.server";
+import { queueAcquisition } from "./acquisition.server";
+import { isMissingTableError, requireWorkspaceMember } from "@/services/supabase-console.server";
 import { appendLegalFooter, sendEmailViaGhl, prepareOutreachBody } from "@/services/ghl.server";
 import { dispatchN8nJob } from "@/services/n8n.server";
-import {
-  moveProspect,
-  parseProspectStatus,
-} from "@/domain/transitions";
+import { moveProspect, parseProspectStatus } from "@/domain/transitions";
 
 function toRecord(val: unknown): Record<string, unknown> | null {
   if (typeof val === "object" && val !== null && !Array.isArray(val)) {
@@ -68,7 +62,8 @@ export async function listQueueItems(): Promise<{
     ? await ctx.db
         .from("qualification_scores")
         .select("prospect_id, total, rationale")
-        .in("prospect_id", prospectIds).eq("workspace_id",ctx.workspaceId)
+        .in("prospect_id", prospectIds)
+        .eq("workspace_id", ctx.workspaceId)
     : { data: [] };
 
   const scoreMap = new Map<string, { total: number; rationale: string }>();
@@ -89,7 +84,7 @@ export async function listQueueItems(): Promise<{
 
     let signedUrl: string | null = null;
     const storagePath = d && typeof d["storage_path"] === "string" ? d["storage_path"] : null;
-    if (storagePath&&storagePath.startsWith(ctx.workspaceId+"/")) {
+    if (storagePath && storagePath.startsWith(ctx.workspaceId + "/")) {
       const { data: signed } = await ctx.db.storage
         .from("demos")
         .createSignedUrl(storagePath, 3600);
@@ -161,7 +156,7 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
   reason?: string;
 }> {
   const ctx = await requireWorkspaceMember();
-  if(ctx.role!=="owner")throw new Error("Owner approval required");
+  if (ctx.role !== "owner") throw new Error("Owner approval required");
   const { data: msg, error } = await ctx.db
     .from("messages")
     .select("*, contact_channels(value, kind), prospects(status)")
@@ -170,20 +165,51 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
     .single();
 
   if (error || !msg) throw new Error("Message not found");
-  if(msg.status!=="draft")throw new Error("Only a draft can be approved; check existing send status before retrying.");
-  if(msg.scheduled_for&&new Date(String(msg.scheduled_for)).getTime()>Date.now())throw new Error("Follow-up is not due yet");
+  if (msg.status !== "draft")
+    throw new Error("Only a draft can be approved; check existing send status before retrying.");
+  if (msg.scheduled_for && new Date(String(msg.scheduled_for)).getTime() > Date.now())
+    throw new Error("Follow-up is not due yet");
 
-  const approvedBody=prepareOutreachBody(String(msg.body),ctx.workspaceId);
-  const {data:claim,error:claimError}=await ctx.db.rpc("claim_approved_message",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_message:messageId,p_expected:msg.updated_at,p_body:approvedBody});
-  if(claimError||!claim)return {sent:false,reason:"Draft not eligible, changed, suppressed or daily cap reached. Refresh the queue."};
-  try{
-   const result=await sendEmailViaGhl({messageStatus:"sending",to:String(claim.email),subject:String(claim.subject),bodyText:String(claim.body),idempotencyKey:String(claim.idempotencyKey)});
-   const {data:confirmed,error:confirmError}=await ctx.db.rpc("confirm_approved_message",{p_workspace:ctx.workspaceId,p_message:messageId,p_provider_id:result.ghlMessageId});
-   if(confirmError||confirmed!==true)throw new Error("provider_accepted_database_unconfirmed");
-   return {sent:true};
-  }catch{
-   await ctx.db.from("messages").update({error:"Provider outcome requires reconciliation. Do not resend."}).eq("id",messageId).eq("workspace_id",ctx.workspaceId).eq("status","sending");
-   return {sent:false,reason:"Send outcome uncertain. Reconcile the provider record before any repeat."};
+  const approvedBody = prepareOutreachBody(String(msg.body), ctx.workspaceId);
+  const { data: claim, error: claimError } = await ctx.db.rpc("claim_approved_message", {
+    p_workspace: ctx.workspaceId,
+    p_actor: ctx.userId,
+    p_message: messageId,
+    p_expected: msg.updated_at,
+    p_body: approvedBody,
+  });
+  if (claimError || !claim)
+    return {
+      sent: false,
+      reason: "Draft not eligible, changed, suppressed or daily cap reached. Refresh the queue.",
+    };
+  try {
+    const result = await sendEmailViaGhl({
+      messageStatus: "sending",
+      to: String(claim.email),
+      subject: String(claim.subject),
+      bodyText: String(claim.body),
+      idempotencyKey: String(claim.idempotencyKey),
+    });
+    const { data: confirmed, error: confirmError } = await ctx.db.rpc("confirm_approved_message", {
+      p_workspace: ctx.workspaceId,
+      p_message: messageId,
+      p_provider_id: result.ghlMessageId,
+    });
+    if (confirmError || confirmed !== true)
+      throw new Error("provider_accepted_database_unconfirmed");
+    return { sent: true };
+  } catch {
+    await ctx.db
+      .from("messages")
+      .update({ error: "Provider outcome requires reconciliation. Do not resend." })
+      .eq("id", messageId)
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("status", "sending");
+    return {
+      sent: false,
+      reason: "Send outcome uncertain. Reconcile the provider record before any repeat.",
+    };
   }
 }
 
@@ -206,10 +232,7 @@ export async function skipQueueMessage(messageId: string): Promise<{ ok: boolean
   const currentStatus = parseProspectStatus(pRec?.["status"], "demo_ready");
 
   const nextStatus = moveProspect(currentStatus, "qualified", { now: new Date() });
-  await ctx.db
-    .from("prospects")
-    .update({ status: nextStatus })
-    .eq("id", String(msg.prospect_id));
+  await ctx.db.from("prospects").update({ status: nextStatus }).eq("id", String(msg.prospect_id));
 
   return { ok: true };
 }
@@ -250,11 +273,14 @@ export async function regenerateQueueDemo(messageId: string): Promise<{ jobId: s
   return { jobId: res.jobId };
 }
 
-export async function triggerDailyQuotaPlanner():Promise<{queuedCount:number}>{const result=await queueAcquisition();return {queuedCount:result.queuedCount};}
+export async function triggerDailyQuotaPlanner(): Promise<{ queuedCount: number }> {
+  const result = await queueAcquisition();
+  return { queuedCount: result.queuedCount };
+}
 
 export async function retryFailedJob(jobId: string): Promise<{ newJobId: string }> {
   const ctx = await requireWorkspaceMember();
-  if(ctx.role!=="owner")throw new Error("Owner access required");
+  if (ctx.role !== "owner") throw new Error("Owner access required");
   const { data: job, error } = await ctx.db
     .from("jobs")
     .select("*")
@@ -263,7 +289,10 @@ export async function retryFailedJob(jobId: string): Promise<{ newJobId: string 
     .single();
   if (error || !job) throw new Error("Job not found");
 
-  if(job.status!=="failed")throw new Error("Only failed jobs may be reviewed for recovery");
-  if(job.kind==="onboarding.start"||job.kind==="engine.monthly")throw new Error("Use Paid client fulfilment to recover internal preparation jobs.");
-  throw new Error("External job may have executed. Reconcile provider evidence before submitting a new request.");
+  if (job.status !== "failed") throw new Error("Only failed jobs may be reviewed for recovery");
+  if (job.kind === "onboarding.start" || job.kind === "engine.monthly")
+    throw new Error("Use Paid client fulfilment to recover internal preparation jobs.");
+  throw new Error(
+    "External job may have executed. Reconcile provider evidence before submitting a new request.",
+  );
 }

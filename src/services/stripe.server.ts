@@ -42,7 +42,11 @@ export async function verifyStripeWebhookSignature(
 
   const tsNum = Number(timestamp);
   const nowSec = Math.floor(Date.now() / 1000);
-  if (!Number.isFinite(tsNum) || signatures.length === 0 || Math.abs(nowSec - tsNum) > toleranceSec) {
+  if (
+    !Number.isFinite(tsNum) ||
+    signatures.length === 0 ||
+    Math.abs(nowSec - tsNum) > toleranceSec
+  ) {
     return false;
   }
 
@@ -70,7 +74,7 @@ export interface CreateCheckoutInput {
   cancelUrl: string;
   creditUsdCents?: number | undefined;
   billing: "one_time" | "monthly";
-  expectedPriceCents:number;
+  expectedPriceCents: number;
 }
 
 export async function createStripeCheckoutSession(
@@ -81,8 +85,11 @@ export async function createStripeCheckoutSession(
     throw new Error("Missing STRIPE_SECRET_KEY");
   }
 
-  const priceResponse=await fetch("https://api.stripe.com/v1/prices/"+encodeURIComponent(input.stripePriceId),{headers:{Authorization:`Bearer ${secretKey}`},signal:AbortSignal.timeout(15000)});
-  if(!priceResponse.ok)throw new Error("Stripe price verification failed");
+  const priceResponse = await fetch(
+    "https://api.stripe.com/v1/prices/" + encodeURIComponent(input.stripePriceId),
+    { headers: { Authorization: `Bearer ${secretKey}` }, signal: AbortSignal.timeout(15000) },
+  );
+  if (!priceResponse.ok) throw new Error("Stripe price verification failed");
   const price = toRecord(await priceResponse.json());
   const recurring = price ? toRecord(price["recurring"]) : null;
   if (
@@ -91,7 +98,9 @@ export async function createStripeCheckoutSession(
     price["currency"] !== "usd" ||
     price["unit_amount"] !== input.expectedPriceCents ||
     (input.billing === "monthly"
-      ? price["type"] !== "recurring" || recurring?.["interval"] !== "month" || recurring?.["interval_count"] !== 1
+      ? price["type"] !== "recurring" ||
+        recurring?.["interval"] !== "month" ||
+        recurring?.["interval_count"] !== 1
       : price["type"] !== "one_time")
   ) {
     throw new Error("Stripe price does not match the saved service amount and billing terms.");
@@ -106,10 +115,16 @@ export async function createStripeCheckoutSession(
   params.set("metadata[deal_id]", input.dealId);
   params.set("metadata[offer_code]", input.offerCode);
 
-  const metadataTarget=input.billing==="monthly"?"subscription_data":"payment_intent_data";
-  for(const [key,val] of Object.entries({workspace_id:input.workspaceId,deal_id:input.dealId,offer_code:input.offerCode}))params.set(metadataTarget+"[metadata]["+key+"]",val);
-  if(input.stripeCustomerId){params.set("customer",input.stripeCustomerId);}
-  else if (input.customerEmail) {
+  const metadataTarget = input.billing === "monthly" ? "subscription_data" : "payment_intent_data";
+  for (const [key, val] of Object.entries({
+    workspace_id: input.workspaceId,
+    deal_id: input.dealId,
+    offer_code: input.offerCode,
+  }))
+    params.set(metadataTarget + "[metadata][" + key + "]", val);
+  if (input.stripeCustomerId) {
+    params.set("customer", input.stripeCustomerId);
+  } else if (input.customerEmail) {
     params.set("customer_email", input.customerEmail);
   }
 
@@ -125,16 +140,21 @@ export async function createStripeCheckoutSession(
       headers: {
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/x-www-form-urlencoded",
-        "Idempotency-Key": "trinity-coupon-"+input.dealId,
+        "Idempotency-Key": "trinity-coupon-" + input.dealId,
       },
-      signal:AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(15000),
       body: couponParams.toString(),
     });
     if (!couponRes.ok) {
       throw new Error(`stripe_coupon_failed_${couponRes.status}`);
     }
     const couponJson: unknown = await couponRes.json();
-    if (typeof couponJson === "object" && couponJson !== null && "id" in couponJson && typeof couponJson.id === "string") {
+    if (
+      typeof couponJson === "object" &&
+      couponJson !== null &&
+      "id" in couponJson &&
+      typeof couponJson.id === "string"
+    ) {
       params.set("discounts[0][coupon]", couponJson.id);
     }
   }
@@ -144,9 +164,9 @@ export async function createStripeCheckoutSession(
     headers: {
       Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
-      "Idempotency-Key": "trinity-checkout-"+input.dealId,
+      "Idempotency-Key": "trinity-checkout-" + input.dealId,
     },
-    signal:AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(15000),
     body: params.toString(),
   });
 
@@ -209,7 +229,8 @@ export async function listRecentStripePayments(sinceUnixSec: number): Promise<
     const id = "id" in item && typeof item.id === "string" ? item.id : null;
     const amount = "amount" in item && typeof item.amount === "number" ? item.amount : null;
     const created = "created" in item && typeof item.created === "number" ? item.created : null;
-    const email = "receipt_email" in item && typeof item.receipt_email === "string" ? item.receipt_email : null;
+    const email =
+      "receipt_email" in item && typeof item.receipt_email === "string" ? item.receipt_email : null;
     if (!id || amount === null || created === null) continue;
 
     const metadata: Record<string, string> = {};
@@ -224,13 +245,16 @@ export async function listRecentStripePayments(sinceUnixSec: number): Promise<
   return results;
 }
 
-export async function retrieveStripeCheckout(sessionId:string):Promise<Record<string,unknown>>{
- const key=process.env["STRIPE_SECRET_KEY"];
- if(!key)throw new Error("Stripe is not configured");
- if(!/^cs_[a-zA-Z0-9_]+$/.test(sessionId))throw new Error("Invalid checkout ID");
- const res=await fetch("https://api.stripe.com/v1/checkout/sessions/"+encodeURIComponent(sessionId),{headers:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(15000)});
- if(!res.ok)throw new Error("Could not retrieve stored checkout");
- const data=toRecord(await res.json());
- if(!data||data["id"]!==sessionId)throw new Error("Checkout identity mismatch");
- return data;
+export async function retrieveStripeCheckout(sessionId: string): Promise<Record<string, unknown>> {
+  const key = process.env["STRIPE_SECRET_KEY"];
+  if (!key) throw new Error("Stripe is not configured");
+  if (!/^cs_[a-zA-Z0-9_]+$/.test(sessionId)) throw new Error("Invalid checkout ID");
+  const res = await fetch(
+    "https://api.stripe.com/v1/checkout/sessions/" + encodeURIComponent(sessionId),
+    { headers: { Authorization: "Bearer " + key }, signal: AbortSignal.timeout(15000) },
+  );
+  if (!res.ok) throw new Error("Could not retrieve stored checkout");
+  const data = toRecord(await res.json());
+  if (!data || data["id"] !== sessionId) throw new Error("Checkout identity mismatch");
+  return data;
 }

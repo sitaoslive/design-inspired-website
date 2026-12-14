@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildNexusTaskPlan, getCapability, UNIVERSAL_CAPABILITY_REGISTRY } from "@/domain/capability-registry";
+import {
+  buildNexusTaskPlan,
+  getCapability,
+  UNIVERSAL_CAPABILITY_REGISTRY,
+} from "@/domain/capability-registry";
 import { classifyTask, redactSensitiveContext } from "@/domain/ai-router";
 import {
   chainSceneContinuityFrames,
@@ -83,7 +87,9 @@ describe("NEXUS Capability Registry, Task Planning & Security Policies", () => {
     expect(health.some((h) => h.provider === "gmail")).toBe(true);
 
     await expect(listGmailThreads()).rejects.toThrow("Missing GMAIL_ACCESS_TOKEN");
-    await expect(runLtxStudioRender({ prompt: "test" })).rejects.toThrow("Missing LTX_STUDIO_API_KEY");
+    await expect(runLtxStudioRender({ prompt: "test" })).rejects.toThrow(
+      "Missing LTX_STUDIO_API_KEY",
+    );
     await expect(runApifyActor("actor", {})).rejects.toThrow("Missing APIFY_API_TOKEN");
     await expect(runFalModel("model", {})).rejects.toThrow("Missing FAL_KEY");
     await expect(notifyFramerCms({ test: true })).rejects.toThrow("Missing FRAMER_WEBHOOK_URL");

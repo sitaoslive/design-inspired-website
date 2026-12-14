@@ -1,11 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+interface RateLimitRpcClient {
+  rpc: (
+    fn: string,
+    params: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: unknown }>;
+}
+
 /**
  * Distributed Postgres-backed rate limiter for stateless edge workers.
  * Fails closed when the distributed limiter is unavailable.
  */
 export async function checkRateLimitEdge(
-  db: SupabaseClient,
+  db: SupabaseClient | RateLimitRpcClient,
   key: string,
   limitPerMinute: number,
 ): Promise<{ allowed: boolean }> {

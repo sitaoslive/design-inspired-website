@@ -96,7 +96,9 @@ function ModelCommandCentrePage() {
       });
     },
     onSuccess: async (res) => {
-      setStatusMsg(`Test request succeeded (${res.latencyMs}ms, ${res.tokens} tokens): "${res.reply}"`);
+      setStatusMsg(
+        `Test request succeeded (${res.latencyMs}ms, ${res.tokens} tokens): "${res.reply}"`,
+      );
       await invalidate();
     },
     onError: (err) => setStatusMsg(err.message),
@@ -197,12 +199,24 @@ function ModelCommandCentrePage() {
           </div>
 
           <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
-            <p><strong>Base URL:</strong> {conn?.baseUrl ?? "https://api.v2.neokens.com/v1"}</p>
-            <p><strong>API Key:</strong> {conn?.maskedKey ?? "Not set (CONFIGURATION REQUIRED)"}</p>
-            <p><strong>Available Balance:</strong> {conn?.balanceLabel ?? "Unavailable"}</p>
-            <p><strong>Models Discovered:</strong> {d?.models.length ?? 0}</p>
-            <p><strong>Last Connected:</strong> {conn?.lastConnectedAt?.slice(0, 16) ?? "—"}</p>
-            <p><strong>Last Request:</strong> {conn?.lastRequestAt?.slice(0, 16) ?? "—"}</p>
+            <p>
+              <strong>Base URL:</strong> {conn?.baseUrl ?? "https://api.v2.neokens.com/v1"}
+            </p>
+            <p>
+              <strong>API Key:</strong> {conn?.maskedKey ?? "Not set (CONFIGURATION REQUIRED)"}
+            </p>
+            <p>
+              <strong>Available Balance:</strong> {conn?.balanceLabel ?? "Unavailable"}
+            </p>
+            <p>
+              <strong>Models Discovered:</strong> {d?.models.length ?? 0}
+            </p>
+            <p>
+              <strong>Last Connected:</strong> {conn?.lastConnectedAt?.slice(0, 16) ?? "—"}
+            </p>
+            <p>
+              <strong>Last Request:</strong> {conn?.lastRequestAt?.slice(0, 16) ?? "—"}
+            </p>
           </div>
           {conn?.balanceReason && (
             <p className="text-[11px] text-muted-foreground">{conn.balanceReason}</p>
@@ -243,9 +257,8 @@ function ModelCommandCentrePage() {
 
           {showRotateHelp && (
             <div className="rounded-xl border border-border bg-background p-3 text-xs text-muted-foreground">
-              Update <code>NEOKENS_API_KEY</code> in your server environment
-              secrets, then click <strong>Test Connection</strong>. Keys are never stored in browser
-              code or logged.
+              Update <code>NEOKENS_API_KEY</code> in your server environment secrets, then click{" "}
+              <strong>Test Connection</strong>. Keys are never stored in browser code or logged.
             </div>
           )}
         </div>
@@ -469,7 +482,11 @@ function ModelCommandCentrePage() {
               <div className="flex items-center justify-between">
                 <span className="font-mono uppercase">{item.provider}</span>
                 <span
-                  className={item.configured ? "text-emerald-400 font-semibold" : "text-primary font-semibold"}
+                  className={
+                    item.configured
+                      ? "text-emerald-400 font-semibold"
+                      : "text-primary font-semibold"
+                  }
                 >
                   {item.configured ? "READY" : "CONFIG"}
                 </span>
@@ -489,7 +506,10 @@ function ModelCommandCentrePage() {
         <p className="eyebrow">— Self-Improvement & Optimisation Proposals</p>
         <div className="grid gap-3 md:grid-cols-3">
           {(d?.proposals ?? []).map((prop) => (
-            <div key={prop.id} className="rounded-xl border border-border bg-background p-3 text-xs space-y-1">
+            <div
+              key={prop.id}
+              className="rounded-xl border border-border bg-background p-3 text-xs space-y-1"
+            >
               <p className="font-mono uppercase text-primary">{prop.category}</p>
               <p className="font-semibold">{prop.title}</p>
               <p className="text-muted-foreground">{prop.evidence}</p>

@@ -1,7 +1,16 @@
 import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, BarChart3, Brain, Cpu, Kanban, ListChecks, Sparkles, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  BarChart3,
+  Brain,
+  Cpu,
+  Kanban,
+  ListChecks,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { fetchConsoleHeaderFn } from "@/lib/console.functions";
 import { ConsoleGlobalSearch } from "@/components/console/ConsoleGlobalSearch";
@@ -103,9 +112,9 @@ function ConsoleShell() {
           <div className="mt-4 rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm">
             <p className="font-semibold text-primary">Database Setup Required</p>
             <p className="mt-1 text-muted-foreground">
-              Apply the SQL migrations in <code>supabase/migrations/</code> (or <code>docs/sql/ALL_MIGRATIONS_COMBINED.sql</code>){" "}
-              in your Supabase project, then seed your workspace in <code>workspaces</code> and{" "}
-              <code>workspace_members</code>.
+              Apply the SQL migrations in <code>supabase/migrations/</code> (or{" "}
+              <code>docs/sql/ALL_MIGRATIONS_COMBINED.sql</code>) in your Supabase project, then seed
+              your workspace in <code>workspaces</code> and <code>workspace_members</code>.
             </p>
           </div>
         )}
@@ -119,10 +128,44 @@ function ConsoleShell() {
         <section className="mt-4 rounded-xl border border-border bg-card p-4 space-y-3">
           <p className="eyebrow">— What needs your attention?</p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            <Link to="/console/muse" className="rounded-lg border border-border p-3 text-sm hover:border-primary"><strong>Ask MUSE</strong><p className="mt-1 text-xs text-muted-foreground">Plan your next move or review priorities.</p></Link>
-            <Link to="/console/queue" className="rounded-lg border border-border p-3 text-sm hover:border-primary"><strong>Review approvals</strong><p className="mt-1 text-xs text-muted-foreground">Approve creative work and outbound drafts.</p></Link>
-            <Link to="/console/pipeline" className="rounded-lg border border-border p-3 text-sm hover:border-primary"><strong>Manage clients & sales</strong><p className="mt-1 text-xs text-muted-foreground">{summary ? `${summary.repliesWaiting} replies waiting` : "Review deals and production projects."}</p></Link>
-            <Link to="/console/models" className="rounded-lg border border-border p-3 text-sm hover:border-primary"><strong>Integration setup</strong><p className="mt-1 text-xs text-muted-foreground">See missing configuration and AI budget controls.</p></Link>
+            <Link
+              to="/console/muse"
+              className="rounded-lg border border-border p-3 text-sm hover:border-primary"
+            >
+              <strong>Ask MUSE</strong>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Plan your next move or review priorities.
+              </p>
+            </Link>
+            <Link
+              to="/console/queue"
+              className="rounded-lg border border-border p-3 text-sm hover:border-primary"
+            >
+              <strong>Review approvals</strong>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Approve creative work and outbound drafts.
+              </p>
+            </Link>
+            <Link
+              to="/console/pipeline"
+              className="rounded-lg border border-border p-3 text-sm hover:border-primary"
+            >
+              <strong>Manage clients & sales</strong>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {summary
+                  ? `${summary.repliesWaiting} replies waiting`
+                  : "Review deals and production projects."}
+              </p>
+            </Link>
+            <Link
+              to="/console/models"
+              className="rounded-lg border border-border p-3 text-sm hover:border-primary"
+            >
+              <strong>Integration setup</strong>
+              <p className="mt-1 text-xs text-muted-foreground">
+                See missing configuration and AI budget controls.
+              </p>
+            </Link>
           </div>
         </section>
         <ConsoleGlobalSearch />

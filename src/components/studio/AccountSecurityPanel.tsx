@@ -41,7 +41,11 @@ export function AccountSecurityPanel() {
       next: assuranceResult.data.nextLevel,
     });
 
-    if (verified && assuranceResult.data.nextLevel === "aal2" && assuranceResult.data.currentLevel !== "aal2") {
+    if (
+      verified &&
+      assuranceResult.data.nextLevel === "aal2" &&
+      assuranceResult.data.currentLevel !== "aal2"
+    ) {
       const challenge = await supabase.auth.mfa.challenge({ factorId: verified.id });
       if (challenge.error) throw challenge.error;
       setChallengeId(challenge.data.id);
@@ -56,7 +60,8 @@ export function AccountSecurityPanel() {
       try {
         await refresh();
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not load account security.");
+        if (active)
+          setError(cause instanceof Error ? cause.message : "Could not load account security.");
       }
     })();
     return () => {
@@ -75,7 +80,8 @@ export function AccountSecurityPanel() {
       });
       if (result.error) throw result.error;
       const totp = result.data.totp;
-      if (!totp?.qr_code || !totp.secret) throw new Error("Authenticator setup details were not returned.");
+      if (!totp?.qr_code || !totp.secret)
+        throw new Error("Authenticator setup details were not returned.");
       setEnrollment({ id: result.data.id, qrCode: totp.qr_code, secret: totp.secret });
       const challenge = await supabase.auth.mfa.challenge({ factorId: result.data.id });
       if (challenge.error) throw challenge.error;
@@ -97,7 +103,9 @@ export function AccountSecurityPanel() {
       const challenge = await supabase.auth.mfa.challenge({ factorId });
       if (challenge.error) throw challenge.error;
       setChallengeId(challenge.data.id);
-      setNotice("A new verification challenge is ready. Enter the current six-digit authenticator code.");
+      setNotice(
+        "A new verification challenge is ready. Enter the current six-digit authenticator code.",
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not start verification.");
     } finally {
@@ -127,7 +135,9 @@ export function AccountSecurityPanel() {
       setNotice("Authenticator verified. This session now has elevated assurance.");
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The authenticator code could not be verified.");
+      setError(
+        cause instanceof Error ? cause.message : "The authenticator code could not be verified.",
+      );
     } finally {
       setBusy(false);
     }
@@ -141,8 +151,8 @@ export function AccountSecurityPanel() {
       <p className="eyebrow">— Account security</p>
       <h2 className="mt-1 font-display text-3xl">Authenticator protection</h2>
       <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-        Protect your account with a time-based authenticator code. Workspace owners may need a verified
-        second factor before opening sensitive console tools.
+        Protect your account with a time-based authenticator code. Workspace owners may need a
+        verified second factor before opening sensitive console tools.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2 text-xs">
@@ -172,7 +182,9 @@ export function AccountSecurityPanel() {
           </div>
           <div className="space-y-2 text-sm">
             <p className="font-semibold">Scan this QR code</p>
-            <p className="text-muted-foreground">If you cannot scan it, enter this setup key manually:</p>
+            <p className="text-muted-foreground">
+              If you cannot scan it, enter this setup key manually:
+            </p>
             <code className="block break-all rounded-lg border border-border bg-background p-3 text-xs">
               {enrollment.secret}
             </code>
@@ -181,7 +193,10 @@ export function AccountSecurityPanel() {
       )}
 
       {(enrollment || needsChallenge) && (
-        <form onSubmit={(event) => void verify(event)} className="mt-5 flex max-w-md flex-col gap-3">
+        <form
+          onSubmit={(event) => void verify(event)}
+          className="mt-5 flex max-w-md flex-col gap-3"
+        >
           <label className="text-sm">
             Six-digit authenticator code
             <input
@@ -220,10 +235,20 @@ export function AccountSecurityPanel() {
       )}
 
       {factor && !needsChallenge && !enrollment && aal.current === "aal2" && (
-        <p className="mt-5 text-sm text-primary">Your authenticator is verified for this session.</p>
+        <p className="mt-5 text-sm text-primary">
+          Your authenticator is verified for this session.
+        </p>
       )}
-      {notice && <p role="status" className="mt-4 text-sm text-primary">{notice}</p>}
-      {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
+      {notice && (
+        <p role="status" className="mt-4 text-sm text-primary">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

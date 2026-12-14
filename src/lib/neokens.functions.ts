@@ -15,12 +15,19 @@ export const getModelCommandCentreFn = createServerFn({ method: "GET" }).handler
 );
 
 export const testAndSyncNeokensFn = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ overrideKey: z.string().max(300).optional() }).optional().parse(d))
+  .inputValidator((d) =>
+    z
+      .object({ overrideKey: z.string().max(300).optional() })
+      .optional()
+      .parse(d),
+  )
   .handler(async ({ data }) => testAndSyncNeokens(data?.overrideKey));
 
 export const runNeokensSmokeTestFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
-    z.object({ modelId: z.string().min(1).max(200), overrideKey: z.string().max(300).optional() }).parse(d),
+    z
+      .object({ modelId: z.string().min(1).max(200), overrideKey: z.string().max(300).optional() })
+      .parse(d),
   )
   .handler(async ({ data }) => runNeokensWizardSmokeTest(data.modelId, data.overrideKey));
 

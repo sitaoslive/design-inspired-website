@@ -5,7 +5,24 @@ import { FinalCta } from "@/components/site/FinalCta";
 
 export const Route = createFileRoute("/about")({
   component: About,
-  head: () => ({ meta: [{ title: "About — Trinity AI" }, { name: "description", content: "Trinity AI is built by Trinity AD, combining a world-class creative agency with advanced AI production." }, { property: "og:title", content: "About — Trinity AI" }, { property: "og:description", content: "Trinity AI is built by Trinity AD, combining a world-class creative agency with advanced AI production." }, { property: "og:url", content: "/about" }], links: [{ rel: "canonical", href: "/about" }] }),
+  head: () => ({
+    meta: [
+      { title: "About — Trinity AI" },
+      {
+        name: "description",
+        content:
+          "Trinity AI is built by Trinity AD, combining a world-class creative agency with advanced AI production.",
+      },
+      { property: "og:title", content: "About — Trinity AI" },
+      {
+        property: "og:description",
+        content:
+          "Trinity AI is built by Trinity AD, combining a world-class creative agency with advanced AI production.",
+      },
+      { property: "og:url", content: "/about" },
+    ],
+    links: [{ rel: "canonical", href: "/about" }],
+  }),
 });
 
 const values = [
@@ -26,7 +43,12 @@ function About() {
         timecode="03:45:11:02"
       />
       <section className="mx-auto grid max-w-7xl gap-16 px-5 py-24 md:grid-cols-2 md:items-center">
-        <img src={founder.url} alt="Creative director portrait" loading="lazy" className="aspect-[4/5] w-full rounded-2xl border border-border object-cover grayscale" />
+        <img
+          src={founder.url}
+          alt="Creative director portrait"
+          loading="lazy"
+          className="aspect-[4/5] w-full rounded-2xl border border-border object-cover grayscale"
+        />
         <div>
           <SectionHead eyebrow="What we believe" title="Ordinary is" accent="the enemy." />
           <div className="mt-10 space-y-8">

@@ -7,7 +7,11 @@ import {
   routeUniversalCreativeRequest,
 } from "@/domain/industry-templates";
 
-export function UniversalCreateCard({ brandIndustryHint }: { brandIndustryHint?: string | undefined }) {
+export function UniversalCreateCard({
+  brandIndustryHint,
+}: {
+  brandIndustryHint?: string | undefined;
+}) {
   const navigate = useNavigate();
   const [requestText, setRequestText] = useState("");
   const [selectedIndustryId, setSelectedIndustryId] = useState(
@@ -17,9 +21,7 @@ export function UniversalCreateCard({ brandIndustryHint }: { brandIndustryHint?:
   const activeIndustry =
     INDUSTRY_TEMPLATES.find((t) => t.id === selectedIndustryId) ??
     matchIndustryTemplate("restaurants");
-  const previewRoute = requestText.trim()
-    ? routeUniversalCreativeRequest(requestText)
-    : null;
+  const previewRoute = requestText.trim() ? routeUniversalCreativeRequest(requestText) : null;
 
   function launchStudio(params: {
     studio: string;
@@ -123,7 +125,9 @@ export function UniversalCreateCard({ brandIndustryHint }: { brandIndustryHint?:
                 {rec.title}
                 <ArrowRight className="size-3.5 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary" />
               </p>
-              <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{rec.promptTemplate}</p>
+              <p className="mt-1 text-xs text-muted-foreground line-clamp-2">
+                {rec.promptTemplate}
+              </p>
             </button>
           ))}
         </div>

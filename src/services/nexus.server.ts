@@ -1,5 +1,5 @@
-import {readMuseBusinessSnapshot} from "./muse-business.server";
-import {readProviderRequestId} from "@/domain/provider-observation";
+import { readMuseBusinessSnapshot } from "./muse-business.server";
+import { readProviderRequestId } from "@/domain/provider-observation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   buildNexusTaskPlan,
@@ -40,12 +40,22 @@ export async function reserveWorkspaceBudget(
 ): Promise<{ reserved: boolean; reservationId?: string; reason?: string }> {
   if (!Number.isSafeInteger(cents) || cents < 0) return { reserved: false, reason: "invalid_cost" };
   const { data, error } = await db.rpc("reserve_nexus_budget", {
-    p_workspace: workspaceId, p_graph: graphId, p_cents: cents,
+    p_workspace: workspaceId,
+    p_graph: graphId,
+    p_cents: cents,
   });
   if (error || !data || data.reserved !== true) {
-    return { reserved: false, reason: error ? "budget_reservation_failed" : String(data?.reason ?? "budget_reservation_failed") };
+    return {
+      reserved: false,
+      reason: error
+        ? "budget_reservation_failed"
+        : String(data?.reason ?? "budget_reservation_failed"),
+    };
   }
-  return { reserved: true, ...(typeof data.reservationId === "string" ? { reservationId: data.reservationId } : {}) };
+  return {
+    reserved: true,
+    ...(typeof data.reservationId === "string" ? { reservationId: data.reservationId } : {}),
+  };
 }
 
 export async function releaseBudgetReservation(
@@ -53,16 +63,21 @@ export async function releaseBudgetReservation(
   reservationId?: string,
 ): Promise<void> {
   if (!reservationId) return;
-  await db
-    .from("budget_reservations")
-    .update({ status: "released" })
-    .eq("id", reservationId);
+  await db.from("budget_reservations").update({ status: "released" }).eq("id", reservationId);
 }
 
-export async function finishNexusGraph(db:SupabaseClient,workspaceId:string,graphId:string):Promise<{status:string;summary:string}> {
- const {data,error}=await db.rpc("finish_nexus_graph",{p_workspace:workspaceId,p_graph:graphId});
- if(error||!data||!["completed","waiting_provider","failed"].includes(String(data.status)))throw new Error("Execution needs reconciliation. Do not retry automatically.");
- return {status:String(data.status),summary:String(data.summary)};
+export async function finishNexusGraph(
+  db: SupabaseClient,
+  workspaceId: string,
+  graphId: string,
+): Promise<{ status: string; summary: string }> {
+  const { data, error } = await db.rpc("finish_nexus_graph", {
+    p_workspace: workspaceId,
+    p_graph: graphId,
+  });
+  if (error || !data || !["completed", "waiting_provider", "failed"].includes(String(data.status)))
+    throw new Error("Execution needs reconciliation. Do not retry automatically.");
+  return { status: String(data.status), summary: String(data.summary) };
 }
 export interface NodeExecutionReport {
   stepOrder: number;
@@ -93,21 +108,33 @@ export async function executeNexusCapabilityNodes(params: {
 
   for (const step of params.steps) {
     if (params.graphId) {
-      const {data:claimed,error}=await params.db.from("nexus_task_nodes").update({status:"running"}).eq("graph_id",params.graphId).eq("workspace_id",params.workspaceId).eq("step_order",step.stepOrder).in("status",["queued","awaiting_approval"]).select("id").maybeSingle();
-      if(error||!claimed) throw new Error("Task step unavailable or already claimed");
+      const { data: claimed, error } = await params.db
+        .from("nexus_task_nodes")
+        .update({ status: "running" })
+        .eq("graph_id", params.graphId)
+        .eq("workspace_id", params.workspaceId)
+        .eq("step_order", step.stepOrder)
+        .in("status", ["queued", "awaiting_approval"])
+        .select("id")
+        .maybeSingle();
+      if (error || !claimed) throw new Error("Task step unavailable or already claimed");
     }
     let nodeStatus: "succeeded" | "blocked" | "failed" | "waiting_provider" = "succeeded";
     let summary = "";
     let stepCost = 0;
-    let requestId:string|null=null;
-    let providerModel:string|null=null;
+    let requestId: string | null = null;
+    let providerModel: string | null = null;
 
     try {
       if (!getCapability(step.capabilityId)) {
         nodeStatus = "blocked";
         summary = "Unknown capability. No action executed.";
       } else if (step.capabilityId === "gmail_inbox") {
-        if (!process.env["TRINITY_PLATFORM_OWNER_USER_ID"] || params.userId !== process.env["TRINITY_PLATFORM_OWNER_USER_ID"]) throw new Error("Mailbox access requires the designated platform owner");
+        if (
+          !process.env["TRINITY_PLATFORM_OWNER_USER_ID"] ||
+          params.userId !== process.env["TRINITY_PLATFORM_OWNER_USER_ID"]
+        )
+          throw new Error("Mailbox access requires the designated platform owner");
         const res = await listGmailThreads("in:inbox", 5);
         summary =
           res.threads.length === 0
@@ -123,7 +150,9 @@ export async function executeNexusCapabilityNodes(params: {
           limit: 10,
         });
         nodeStatus = res.apifyRunTriggered ? "waiting_provider" : "blocked";
-        summary = res.apifyRunTriggered ? `Research submitted; results not yet ingested: ${res.message}` : `Research not executed: ${res.message}`;
+        summary = res.apifyRunTriggered
+          ? `Research submitted; results not yet ingested: ${res.message}`
+          : `Research not executed: ${res.message}`;
         stepCost = res.apifyRunTriggered ? step.estimatedCostCents : 0;
       } else if (step.capabilityId === "ltx_video") {
         const res = await runLtxStudioRender({
@@ -131,16 +160,22 @@ export async function executeNexusCapabilityNodes(params: {
           aspect_ratio: "16:9",
         });
         nodeStatus = "waiting_provider";
-        requestId=readProviderRequestId(res);providerModel="ltx_video";
-        summary=requestId?"Render submitted; use Check provider result.":"Submission returned no verifiable request ID; manual reconciliation required.";
+        requestId = readProviderRequestId(res);
+        providerModel = "ltx_video";
+        summary = requestId
+          ? "Render submitted; use Check provider result."
+          : "Submission returned no verifiable request ID; manual reconciliation required.";
         stepCost = step.estimatedCostCents;
       } else if (step.capabilityId === "fal_image") {
         const res = await runFalModel("fal-ai/flux/schnell", {
           prompt: params.objective,
         });
         nodeStatus = "waiting_provider";
-        requestId=readProviderRequestId(res);providerModel="fal-ai/flux/schnell";
-        summary=requestId?"Image submitted; use Check provider result.":"Submission returned no verifiable request ID; manual reconciliation required.";
+        requestId = readProviderRequestId(res);
+        providerModel = "fal-ai/flux/schnell";
+        summary = requestId
+          ? "Image submitted; use Check provider result."
+          : "Submission returned no verifiable request ID; manual reconciliation required.";
         stepCost = step.estimatedCostCents;
       } else if (step.capabilityId === "framer_web") {
         await notifyFramerCms({
@@ -152,10 +187,15 @@ export async function executeNexusCapabilityNodes(params: {
         summary = "Framer handoff submitted; publication not verified.";
       } else if (step.capabilityId === "ghl_crm") {
         nodeStatus = "blocked";
-        summary = "No outreach sent or queued. Use the individual message approval flow in Studio Console Queue.";
+        summary =
+          "No outreach sent or queued. Use the individual message approval flow in Studio Console Queue.";
       } else if (step.capabilityId === "deterministic_engine") {
-        const evidence=await readMuseBusinessSnapshot(params.db,params.workspaceId,params.userId);
-        summary="Live recorded business snapshot: "+JSON.stringify(evidence);
+        const evidence = await readMuseBusinessSnapshot(
+          params.db,
+          params.workspaceId,
+          params.userId,
+        );
+        summary = "Live recorded business snapshot: " + JSON.stringify(evidence);
       } else if (step.capabilityId === "neokens_inference") {
         const ai = await executeIntelligentTask({
           db: params.db,
@@ -193,22 +233,25 @@ export async function executeNexusCapabilityNodes(params: {
     });
 
     if (params.graphId) {
-      const {data:saved,error:saveError}=await params.db
+      const { data: saved, error: saveError } = await params.db
         .from("nexus_task_nodes")
         .update({
           status: nodeStatus === "succeeded" ? "completed" : nodeStatus,
           output_summary: summary,
           actual_cost_cents: stepCost,
-          provider_request_id:requestId,
-          provider_model_id:providerModel,
+          provider_request_id: requestId,
+          provider_model_id: providerModel,
         })
         .eq("graph_id", params.graphId)
-        .eq("workspace_id",params.workspaceId)
-        .eq("step_order", step.stepOrder).eq("status","running").select("id").maybeSingle();
-      if(saveError||!saved)throw new Error("Task result requires reconciliation");
+        .eq("workspace_id", params.workspaceId)
+        .eq("step_order", step.stepOrder)
+        .eq("status", "running")
+        .select("id")
+        .maybeSingle();
+      if (saveError || !saved) throw new Error("Task result requires reconciliation");
     }
     // Sequential dependencies cannot execute until the previous step is verified.
-    if(nodeStatus!=="succeeded")break;
+    if (nodeStatus !== "succeeded") break;
   }
 
   return { reports, totalCostCents, modelId: lastModelId, provider: lastProvider };
@@ -222,7 +265,13 @@ export async function runNexusOrchestration(params: {
   objective: string;
   businessContext: string;
 }): Promise<NexusExecutionOutcome> {
-  const dedupeKey = JSON.stringify([params.workspaceId, params.userId, params.mode, params.objective, params.businessContext]);
+  const dedupeKey = JSON.stringify([
+    params.workspaceId,
+    params.userId,
+    params.mode,
+    params.objective,
+    params.businessContext,
+  ]);
   const existing = IN_FLIGHT_FINGERPRINTS.get(dedupeKey);
   if (existing) {
     return existing;
@@ -244,7 +293,12 @@ export async function runNexusOrchestration(params: {
           "You are MUSE, the personal executive assistant of Trinity AI. Develop a concise, structured execution plan using the provided Company Context and Proposed Steps. Do not execute external actions. Never invent numbers not in context.",
         prompt: `Context:\n${params.businessContext}\n\nProposed Steps:\n${plan.steps.map((s) => `${s.stepOrder}. [${s.capabilityId}] ${s.description}`).join("\n")}\n\nObjective: ${params.objective}`,
         cacheNamespace: "muse_plan",
-        cacheKey: JSON.stringify(["plan-v2",params.userId,params.objective,params.businessContext]),
+        cacheKey: JSON.stringify([
+          "plan-v2",
+          params.userId,
+          params.objective,
+          params.businessContext,
+        ]),
       });
 
       return {
@@ -274,7 +328,12 @@ export async function runNexusOrchestration(params: {
           "You are MUSE, the owner's personal executive assistant. Answer concisely using ONLY the verified business context provided. Distinguish verified facts from recommendations. Never expose credentials or internal chain-of-thought.",
         prompt: `Verified Context:\n${params.businessContext}\n\nOwner Question: ${params.objective}`,
         cacheNamespace: "muse_ask",
-        cacheKey: JSON.stringify(["ask-v2",params.userId,params.objective,params.businessContext]),
+        cacheKey: JSON.stringify([
+          "ask-v2",
+          params.userId,
+          params.objective,
+          params.businessContext,
+        ]),
       });
 
       return {
@@ -292,10 +351,24 @@ export async function runNexusOrchestration(params: {
     }
 
     // A graph is visible only after all steps and its budget are committed.
-    const {data:prepared,error:prepareError}=await params.db.rpc("prepare_nexus_execution",{p_workspace:params.workspaceId,p_actor:params.userId,p_objective:params.objective,p_steps:plan.steps,p_context:params.businessContext});
-    if(prepareError||!prepared||typeof prepared.graphId!=="string"||!["running","awaiting_approval"].includes(String(prepared.status)))throw new Error("Execution could not be prepared. Check available budget and migration 0022.");
-    const graphId=prepared.graphId;
-    if (prepared.status==="awaiting_approval") {
+    const { data: prepared, error: prepareError } = await params.db.rpc("prepare_nexus_execution", {
+      p_workspace: params.workspaceId,
+      p_actor: params.userId,
+      p_objective: params.objective,
+      p_steps: plan.steps,
+      p_context: params.businessContext,
+    });
+    if (
+      prepareError ||
+      !prepared ||
+      typeof prepared.graphId !== "string" ||
+      !["running", "awaiting_approval"].includes(String(prepared.status))
+    )
+      throw new Error(
+        "Execution could not be prepared. Check available budget and migration 0022.",
+      );
+    const graphId = prepared.graphId;
+    if (prepared.status === "awaiting_approval") {
       return {
         graphId,
         mode: "EXECUTE",
@@ -320,7 +393,11 @@ export async function runNexusOrchestration(params: {
       steps: plan.steps,
     });
 
-    const {status:finalStatus,summary:summaryText}=await finishNexusGraph(params.db,params.workspaceId,graphId);
+    const { status: finalStatus, summary: summaryText } = await finishNexusGraph(
+      params.db,
+      params.workspaceId,
+      graphId,
+    );
 
     return {
       graphId,

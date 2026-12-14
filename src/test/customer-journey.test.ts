@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  matchIndustryTemplate,
-  routeUniversalCreativeRequest,
-} from "@/domain/industry-templates";
+import { matchIndustryTemplate, routeUniversalCreativeRequest } from "@/domain/industry-templates";
 import { assertStudioEntitlement, resolvePlanEntitlement } from "@/domain/entitlements";
 import {
   buildCustomerNotifications,
@@ -58,13 +55,26 @@ describe("Full Customer Journey & n8n Signature Wiring", () => {
 
     const qualityOk = evaluateDeterministicAssetQuality({
       studio: "Cinema Studio",
-      content: "Scene 1: Warm tungsten key light across matte espresso crema, slow 35mm dolly push.",
+      content:
+        "Scene 1: Warm tungsten key light across matte espresso crema, slow 35mm dolly push.",
     });
     expect(qualityOk.passed).toBe(true);
 
     const chained = chainSceneContinuityFrames([
-      { sceneNumber: 1, title: "Open", prompt: "Wide establishing shot", durationSec: 5, status: "planned" },
-      { sceneNumber: 2, title: "Hero", prompt: "Macro product reveal", durationSec: 5, status: "planned" },
+      {
+        sceneNumber: 1,
+        title: "Open",
+        prompt: "Wide establishing shot",
+        durationSec: 5,
+        status: "planned",
+      },
+      {
+        sceneNumber: 2,
+        title: "Hero",
+        prompt: "Macro product reveal",
+        durationSec: 5,
+        status: "planned",
+      },
     ]);
     expect(chained[1]?.startFrameRef).toBe(chained[0]?.endFrameRef);
   });

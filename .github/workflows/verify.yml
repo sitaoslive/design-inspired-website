@@ -16,6 +16,7 @@ jobs:
           node-version: "22"
       - run: npm ci
       - run: npm run lint
+      - run: npx prettier --check src/
       - run: npx tsc --noEmit
       - run: npm run test
       - run: npm run build

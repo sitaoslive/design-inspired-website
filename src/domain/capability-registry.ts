@@ -20,8 +20,14 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
   {
     toolId: "deterministic_engine",
     provider: "trinity_core",
-    description: "Deterministic calculations, sorting, filtering, deduplication, validation, and rule evaluation.",
-    supportedOperations: ["calculate_pricing", "validate_schema", "deduplicate", "check_state_transition"],
+    description:
+      "Deterministic calculations, sorting, filtering, deduplication, validation, and rule evaluation.",
+    supportedOperations: [
+      "calculate_pricing",
+      "validate_schema",
+      "deduplicate",
+      "check_state_transition",
+    ],
     excludedResponsibilities: ["open_ended_generation"],
     requiresApproval: false,
     cacheEligible: false,
@@ -34,7 +40,12 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     toolId: "neokens_inference",
     provider: "neokens",
     description: "Language-model inference and structured text generation via Neokens V2.",
-    supportedOperations: ["chat_completion", "anthropic_messages", "list_models", "structured_json"],
+    supportedOperations: [
+      "chat_completion",
+      "anthropic_messages",
+      "list_models",
+      "structured_json",
+    ],
     excludedResponsibilities: ["arbitrary_external_actions", "direct_email_send"],
     requiresApproval: false,
     cacheEligible: true,
@@ -180,7 +191,8 @@ export function buildNexusTaskPlan(objective: string): {
     tier: 0,
     requiresApproval: false,
     estimatedCostCents: 0,
-    description: "Query Company Brain, active goals, and live database state before external calls.",
+    description:
+      "Query Company Brain, active goals, and live database state before external calls.",
   });
 
   if (lower.includes("research") || lower.includes("prospect") || lower.includes("competitor")) {
@@ -191,7 +203,8 @@ export function buildNexusTaskPlan(objective: string): {
       tier: 1,
       requiresApproval: false,
       estimatedCostCents: 15,
-      description: "Check research cache and run incremental Apify discovery only for missing records.",
+      description:
+        "Check research cache and run incremental Apify discovery only for missing records.",
     });
   }
 
@@ -222,7 +235,8 @@ export function buildNexusTaskPlan(objective: string): {
       tier: 2,
       requiresApproval: true,
       estimatedCostCents: 10,
-      description: "Generate sitemap/copy spec and execute supported Framer CMS sync (approval gated).",
+      description:
+        "Generate sitemap/copy spec and execute supported Framer CMS sync (approval gated).",
     });
   } else if (lower.includes("email") || lower.includes("outreach") || lower.includes("follow")) {
     steps.push({

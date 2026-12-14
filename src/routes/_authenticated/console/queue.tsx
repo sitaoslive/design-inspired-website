@@ -1,4 +1,4 @@
-import {PaidDeliveryPanel} from "@/components/console/PaidDeliveryPanel";
+import { PaidDeliveryPanel } from "@/components/console/PaidDeliveryPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
@@ -147,7 +147,11 @@ function ApprovalQueuePage() {
       const key = e.key.toLowerCase();
       if (key === "a") {
         e.preventDefault();
-        if(!approveMut.isPending&&window.confirm("Approve this message and send it through the configured provider?"))approveMut.mutate(active.messageId);
+        if (
+          !approveMut.isPending &&
+          window.confirm("Approve this message and send it through the configured provider?")
+        )
+          approveMut.mutate(active.messageId);
       } else if (key === "r") {
         e.preventDefault();
         regenMut.mutate(active.messageId);
@@ -192,11 +196,27 @@ function ApprovalQueuePage() {
         </div>
       )}
 
-      <PaidDeliveryPanel/>
-      {approveMut.isError&&<p role="alert" className="text-sm text-destructive">{approveMut.error.message}</p>}
-      {retryJobMut.isError&&<p role="alert" className="text-sm text-destructive">{retryJobMut.error.message}</p>}
-      <p className="text-xs text-muted-foreground">Sending requires a configured physical business address, verified HTTPS unsubscribe mechanism and workspace-specific provider connection. Uncertain sends require reconciliation.</p>
-      {queueQuery.isError&&<p role="alert" className="text-sm text-destructive">{queueQuery.error.message}</p>}
+      <PaidDeliveryPanel />
+      {approveMut.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {approveMut.error.message}
+        </p>
+      )}
+      {retryJobMut.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {retryJobMut.error.message}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Sending requires a configured physical business address, verified HTTPS unsubscribe
+        mechanism and workspace-specific provider connection. Uncertain sends require
+        reconciliation.
+      </p>
+      {queueQuery.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {queueQuery.error.message}
+        </p>
+      )}
       {items.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card p-12 text-center">
           <p className="font-display text-2xl">No outreach drafts waiting.</p>
@@ -215,7 +235,9 @@ function ApprovalQueuePage() {
                   type="button"
                   onClick={() => setSelectedId(item.messageId)}
                   className={`w-full rounded-xl border p-3 text-left transition ${
-                    selected ? "border-primary bg-primary/10" : "border-border hover:border-primary/50"
+                    selected
+                      ? "border-primary bg-primary/10"
+                      : "border-border hover:border-primary/50"
                   }`}
                 >
                   <p className="font-medium">{item.companyName}</p>
@@ -322,7 +344,14 @@ function ApprovalQueuePage() {
                   <button
                     type="button"
                     disabled={approveMut.isPending}
-                    onClick={() => {if(window.confirm("Approve this message and send it through the configured provider?"))approveMut.mutate(active.messageId);}}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Approve this message and send it through the configured provider?",
+                        )
+                      )
+                        approveMut.mutate(active.messageId);
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-primary-foreground shadow-glow hover:bg-primary-glow"
                   >
                     <Check className="size-3.5" /> Approve & Send (A)

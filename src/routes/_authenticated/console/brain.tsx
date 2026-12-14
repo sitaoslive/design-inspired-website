@@ -99,7 +99,11 @@ function BrainAndCeoPage() {
     },
   });
 
-  const evidenceMut=useMutation({mutationFn:async(taskId:string)=>runSpecialistReviewFn({headers:await getConsoleAuthHeaders(),data:{taskId}}),onSuccess:()=>qc.invalidateQueries({queryKey:["console-brain-goals"]})});
+  const evidenceMut = useMutation({
+    mutationFn: async (taskId: string) =>
+      runSpecialistReviewFn({ headers: await getConsoleAuthHeaders(), data: { taskId } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-brain-goals"] }),
+  });
   const taskStatusMut = useMutation({
     mutationFn: async (input: {
       taskId: string;
@@ -138,8 +142,20 @@ function BrainAndCeoPage() {
 
   const data = query.data;
 
-  if(query.isPending)return <p role="status">Loading Company Brain…</p>;
-  if(query.isError)return <div role="alert" className="space-y-2"><p>{query.error.message}</p><button type="button" onClick={()=>void query.refetch()} className="underline text-primary">Retry</button></div>;
+  if (query.isPending) return <p role="status">Loading Company Brain…</p>;
+  if (query.isError)
+    return (
+      <div role="alert" className="space-y-2">
+        <p>{query.error.message}</p>
+        <button
+          type="button"
+          onClick={() => void query.refetch()}
+          className="underline text-primary"
+        >
+          Retry
+        </button>
+      </div>
+    );
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
@@ -181,7 +197,11 @@ function BrainAndCeoPage() {
             {ceoMut.isPending ? "Thinking…" : "Ask Trinity CEO"}
           </button>
         </form>
-        {ceoMut.isError&&<p role="alert" className="text-sm text-destructive">{ceoMut.error.message}</p>}
+        {ceoMut.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {ceoMut.error.message}
+          </p>
+        )}
         {ceoMut.data && (
           <div className="mt-4 rounded-xl border border-border bg-background p-4 text-sm">
             <p className="mb-2 font-mono text-[11px] text-muted-foreground">
@@ -223,7 +243,10 @@ function BrainAndCeoPage() {
           </div>
           <div className="space-y-2">
             {(data?.brainEntries ?? []).map((entry) => (
-              <div key={entry.id} className="rounded-xl border border-border bg-background p-3 flex items-start justify-between gap-2">
+              <div
+                key={entry.id}
+                className="rounded-xl border border-border bg-background p-3 flex items-start justify-between gap-2"
+              >
                 <div>
                   <p className="text-xs font-mono text-primary">{entry.category}</p>
                   <p className="font-medium text-sm">{entry.title}</p>
@@ -278,11 +301,15 @@ function BrainAndCeoPage() {
           </button>
           <div className="space-y-2">
             {(data?.goals ?? []).map((g) => (
-              <div key={g.id} className="rounded-xl border border-border bg-background p-3 text-sm flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={g.id}
+                className="rounded-xl border border-border bg-background p-3 text-sm flex flex-wrap items-center justify-between gap-2"
+              >
                 <div>
                   <p className="font-medium">{g.title}</p>
                   <p className="text-xs text-muted-foreground">
-                    {g.current_value}/{g.target_value} {g.metric} · {g.status} · Agent: {g.owner_agent}
+                    {g.current_value}/{g.target_value} {g.metric} · {g.status} · Agent:{" "}
+                    {g.owner_agent}
                   </p>
                 </div>
                 <div className="flex gap-1.5">
@@ -291,7 +318,8 @@ function BrainAndCeoPage() {
                     onClick={() =>
                       updateGoalMut.mutate({
                         goalId: g.id,
-                        currentValue: g.current_value + Math.max(1, Math.round(g.target_value * 0.1)),
+                        currentValue:
+                          g.current_value + Math.max(1, Math.round(g.target_value * 0.1)),
                         status: "active",
                       })
                     }
@@ -323,9 +351,20 @@ function BrainAndCeoPage() {
 
       <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
         <p className="eyebrow">— Specialist Task Registry ({data?.agentTasks.length ?? 0})</p>
-        <p className="text-xs text-muted-foreground">Run a specialist review to retrieve current database evidence without AI tokens. Completing the recommended action still requires your confirmation.</p>
-        {evidenceMut.isError&&<p role="alert" className="text-xs text-destructive">{evidenceMut.error.message}</p>}
-        {taskStatusMut.isError&&<p role="alert" className="text-xs text-destructive">{taskStatusMut.error.message}</p>}
+        <p className="text-xs text-muted-foreground">
+          Run a specialist review to retrieve current database evidence without AI tokens.
+          Completing the recommended action still requires your confirmation.
+        </p>
+        {evidenceMut.isError && (
+          <p role="alert" className="text-xs text-destructive">
+            {evidenceMut.error.message}
+          </p>
+        )}
+        {taskStatusMut.isError && (
+          <p role="alert" className="text-xs text-destructive">
+            {taskStatusMut.error.message}
+          </p>
+        )}
         <div className="grid gap-2 md:grid-cols-[1fr_200px_auto]">
           <input
             placeholder="Assign task (e.g. Research 20 beauty brands in Miami)"
@@ -373,15 +412,58 @@ function BrainAndCeoPage() {
               <div>
                 <span className="font-mono text-primary">[{t.agent}]</span>{" "}
                 <strong>{t.title}</strong> · status: {t.status}
-                {t.review_id&&<p className="mt-1 text-muted-foreground">Daily review priority · Requires human action</p>}
-                {t.result_summary&&<p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.result_summary}</p>}
-                {t.evidence&&<div className="mt-2 space-y-2 rounded-lg border border-border p-3"><p className="font-semibold">Evidence checked: {new Date(t.evidence.capturedAt).toLocaleString()}</p><p>{t.evidence.unit==="cents"?formatUsdFromCents(t.evidence.value):`${t.evidence.value} matching records`}</p>{t.evidence.records.map(r=><div key={r.id} className="border-t border-border pt-1"><strong>{r.label}</strong><p>{r.detail}</p></div>)}{t.evidence.unit==="records"&&t.evidence.value>t.evidence.records.length&&<p className="text-muted-foreground">Showing up to 20 matching records.</p>}<p>{t.evidence.nextAction}</p></div>}
+                {t.review_id && (
+                  <p className="mt-1 text-muted-foreground">
+                    Daily review priority · Requires human action
+                  </p>
+                )}
+                {t.result_summary && (
+                  <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
+                    {t.result_summary}
+                  </p>
+                )}
+                {t.evidence && (
+                  <div className="mt-2 space-y-2 rounded-lg border border-border p-3">
+                    <p className="font-semibold">
+                      Evidence checked: {new Date(t.evidence.capturedAt).toLocaleString()}
+                    </p>
+                    <p>
+                      {t.evidence.unit === "cents"
+                        ? formatUsdFromCents(t.evidence.value)
+                        : `${t.evidence.value} matching records`}
+                    </p>
+                    {t.evidence.records.map((r) => (
+                      <div key={r.id} className="border-t border-border pt-1">
+                        <strong>{r.label}</strong>
+                        <p>{r.detail}</p>
+                      </div>
+                    ))}
+                    {t.evidence.unit === "records" &&
+                      t.evidence.value > t.evidence.records.length && (
+                        <p className="text-muted-foreground">Showing up to 20 matching records.</p>
+                      )}
+                    <p>{t.evidence.nextAction}</p>
+                  </div>
+                )}
               </div>
-              {t.review_id&&["queued","running"].includes(t.status)&&<button type="button" disabled={evidenceMut.isPending||taskStatusMut.isPending} onClick={()=>evidenceMut.mutate(t.id)} className="rounded-full bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50">{evidenceMut.isPending&&evidenceMut.variables===t.id?"Checking…":t.evidence?"Refresh review":"Run specialist review"}</button>}
+              {t.review_id && ["queued", "running"].includes(t.status) && (
+                <button
+                  type="button"
+                  disabled={evidenceMut.isPending || taskStatusMut.isPending}
+                  onClick={() => evidenceMut.mutate(t.id)}
+                  className="rounded-full bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50"
+                >
+                  {evidenceMut.isPending && evidenceMut.variables === t.id
+                    ? "Checking…"
+                    : t.evidence
+                      ? "Refresh review"
+                      : "Run specialist review"}
+                </button>
+              )}
               {t.status !== "completed" && (
                 <button
                   type="button"
-                  disabled={taskStatusMut.isPending||evidenceMut.isPending}
+                  disabled={taskStatusMut.isPending || evidenceMut.isPending}
                   onClick={() => taskStatusMut.mutate({ taskId: t.id, status: "completed" })}
                   className="rounded-full border border-border px-3 py-1 hover:border-primary"
                 >

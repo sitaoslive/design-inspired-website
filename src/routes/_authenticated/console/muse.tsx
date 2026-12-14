@@ -1,15 +1,11 @@
-import {MuseBusinessPanel} from "@/components/console/MuseBusinessPanel";
-import {NexusExecutionPanel} from "@/components/console/NexusExecutionPanel";
+import { MuseBusinessPanel } from "@/components/console/MuseBusinessPanel";
+import { NexusExecutionPanel } from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Check, MessageSquarePlus, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import {
-  decideNexusGraphFn,
-  getMuseStateFn,
-  sendMuseMessageFn,
-} from "@/lib/muse.functions";
+import { decideNexusGraphFn, getMuseStateFn, sendMuseMessageFn } from "@/lib/muse.functions";
 import type { MuseInteractionMode } from "@/services/nexus.server";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { MuseGmailPanel } from "@/components/console/MuseGmailPanel";
@@ -21,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/console/muse")({
 function MuseAssistantPage() {
   const qc = useQueryClient();
   const [selectedConvId, setSelectedConvId] = useState<string | undefined>(undefined);
-  const [newThread,setNewThread] = useState(false);
+  const [newThread, setNewThread] = useState(false);
   const [mode, setMode] = useState<MuseInteractionMode>("ASK");
   const [input, setInput] = useState("");
 
@@ -43,7 +39,9 @@ function MuseAssistantPage() {
         data: {
           mode,
           message: input,
-          ...(!newThread && (selectedConvId ?? stateQuery.data?.activeConversationId) ? { conversationId: (selectedConvId ?? stateQuery.data?.activeConversationId)! } : {}),
+          ...(!newThread && (selectedConvId ?? stateQuery.data?.activeConversationId)
+            ? { conversationId: (selectedConvId ?? stateQuery.data?.activeConversationId)! }
+            : {}),
         },
         headers,
       });
@@ -61,7 +59,12 @@ function MuseAssistantPage() {
       const headers = await getConsoleAuthHeaders();
       return decideNexusGraphFn({ data: vars, headers });
     },
-    onSettled: async()=>{await Promise.all([qc.invalidateQueries({queryKey:["console-muse"]}),qc.invalidateQueries({queryKey:["nexus-execution"]})]);},
+    onSettled: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["console-muse"] }),
+        qc.invalidateQueries({ queryKey: ["nexus-execution"] }),
+      ]);
+    },
   });
 
   function handleSend(e: FormEvent) {
@@ -99,14 +102,26 @@ function MuseAssistantPage() {
         </div>
       </div>
 
-      <MuseBusinessPanel conversationId={newThread?undefined:selectedConvId??state?.activeConversationId??undefined} disabled={sendMut.isPending||stateQuery.isError} onConversation={id=>{setNewThread(false);setSelectedConvId(id);}}/>
+      <MuseBusinessPanel
+        conversationId={
+          newThread ? undefined : (selectedConvId ?? state?.activeConversationId ?? undefined)
+        }
+        disabled={sendMut.isPending || stateQuery.isError}
+        onConversation={(id) => {
+          setNewThread(false);
+          setSelectedConvId(id);
+        }}
+      />
       <div className="grid gap-6 lg:grid-cols-[240px_1fr_320px]">
         {/* Conversations */}
         <div className="rounded-2xl border border-border bg-card p-3 space-y-2">
           <button
             type="button"
             disabled={sendMut.isPending}
-            onClick={() => { setNewThread(true); setSelectedConvId(undefined); }}
+            onClick={() => {
+              setNewThread(true);
+              setSelectedConvId(undefined);
+            }}
             className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary/50 py-2 text-xs font-bold uppercase text-primary"
           >
             <MessageSquarePlus className="size-3.5" /> New Thread
@@ -116,7 +131,10 @@ function MuseAssistantPage() {
               key={c.id}
               type="button"
               disabled={sendMut.isPending}
-              onClick={() => { setNewThread(false); setSelectedConvId(c.id); }}
+              onClick={() => {
+                setNewThread(false);
+                setSelectedConvId(c.id);
+              }}
               className={`w-full truncate rounded-xl border px-3 py-2 text-left text-xs ${
                 !newThread && (selectedConvId ?? state?.activeConversationId) === c.id
                   ? "border-primary bg-primary/10"
@@ -156,8 +174,16 @@ function MuseAssistantPage() {
             )}
           </div>
 
-          {stateQuery.isError && <p role="alert" className="text-sm text-destructive">{stateQuery.error.message}</p>}
-          {sendMut.isError && <p role="alert" className="text-sm text-destructive">{sendMut.error.message}</p>}
+          {stateQuery.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {stateQuery.error.message}
+            </p>
+          )}
+          {sendMut.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {sendMut.error.message}
+            </p>
+          )}
           <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-border pt-4">
             <input
               aria-label="Message MUSE"
@@ -184,20 +210,44 @@ function MuseAssistantPage() {
               <ShieldAlert className="size-4 text-primary" />
               <p className="eyebrow">— NEXUS Task Graphs & Approvals</p>
             </div>
-            {decideMut.isError && <p role="alert" className="text-xs text-destructive">{decideMut.error.message}</p>}
+            {decideMut.isError && (
+              <p role="alert" className="text-xs text-destructive">
+                {decideMut.error.message}
+              </p>
+            )}
             {(state?.taskGraphs ?? []).length === 0 ? (
               <p className="text-xs text-muted-foreground">No active task graphs.</p>
             ) : (
               state?.taskGraphs.map((g) => (
-                <div key={g.id} className="rounded-xl border border-border bg-background p-3 text-xs space-y-2">
+                <div
+                  key={g.id}
+                  className="rounded-xl border border-border bg-background p-3 text-xs space-y-2"
+                >
                   <p className="font-medium">{g.objective}</p>
                   <p className="text-muted-foreground">
-                    Status: <strong className="text-primary">{g.status==="waiting_provider"?"Waiting for provider result":g.status.replaceAll("_"," ")}</strong> · Est.{" "}
-                    {formatUsdFromCents(g.estimated_cost_cents)}
+                    Status:{" "}
+                    <strong className="text-primary">
+                      {g.status === "waiting_provider"
+                        ? "Waiting for provider result"
+                        : g.status.replaceAll("_", " ")}
+                    </strong>{" "}
+                    · Est. {formatUsdFromCents(g.estimated_cost_cents)}
                   </p>
-                  {g.result_summary && <details><summary className="cursor-pointer text-primary">Execution details</summary><p className="mt-2 whitespace-pre-wrap break-words text-muted-foreground">{g.result_summary}</p></details>}
-                  {g.status==="waiting_provider"&&<p className="text-muted-foreground">Submitted, not completed. Budget remains reserved until reconciliation. Do not submit again.</p>}
-                  <NexusExecutionPanel graphId={g.id}/>
+                  {g.result_summary && (
+                    <details>
+                      <summary className="cursor-pointer text-primary">Execution details</summary>
+                      <p className="mt-2 whitespace-pre-wrap break-words text-muted-foreground">
+                        {g.result_summary}
+                      </p>
+                    </details>
+                  )}
+                  {g.status === "waiting_provider" && (
+                    <p className="text-muted-foreground">
+                      Submitted, not completed. Budget remains reserved until reconciliation. Do not
+                      submit again.
+                    </p>
+                  )}
+                  <NexusExecutionPanel graphId={g.id} />
                   {g.status === "awaiting_approval" && (
                     <div className="flex gap-2">
                       <button

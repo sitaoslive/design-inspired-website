@@ -139,9 +139,7 @@ export async function claimWebhookReceipt(
   provider: "stripe" | "ghl" | "n8n",
   eventId: string,
 ): Promise<boolean> {
-  const { error } = await db
-    .from("webhook_receipts")
-    .insert({ provider, event_id: eventId });
+  const { error } = await db.from("webhook_receipts").insert({ provider, event_id: eventId });
   if (!error) return true;
   if (error.code === "23505") return false;
   throw new Error(`webhook_receipts_claim_failed: ${error.message}`);
@@ -152,9 +150,5 @@ export async function releaseWebhookReceipt(
   provider: "stripe" | "ghl" | "n8n",
   eventId: string,
 ): Promise<void> {
-  await db
-    .from("webhook_receipts")
-    .delete()
-    .eq("provider", provider)
-    .eq("event_id", eventId);
+  await db.from("webhook_receipts").delete().eq("provider", provider).eq("event_id", eventId);
 }

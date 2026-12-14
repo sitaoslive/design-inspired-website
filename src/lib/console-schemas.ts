@@ -105,7 +105,11 @@ export const ghlWebhookSchema = z
   .object({
     event_id: z.string().trim().min(1).max(200),
     type: z.enum(["inbound_reply", "opt_out", "dnd", "bounce", "complaint"]),
-    email: z.string().trim().email().transform((v) => v.toLowerCase()),
+    email: z
+      .string()
+      .trim()
+      .email()
+      .transform((v) => v.toLowerCase()),
     domain: z.string().trim().optional(),
     ghl_message_id: z.string().trim().optional(),
     occurred_at: z.string().optional(),
@@ -122,7 +126,14 @@ export const revisionRequestInputSchema = z
 
 export const brainEntryInputSchema = z
   .object({
-    category: z.enum(["brand_dna", "playbook", "offer_insight", "objection", "win_loss", "agent_note"]),
+    category: z.enum([
+      "brand_dna",
+      "playbook",
+      "offer_insight",
+      "objection",
+      "win_loss",
+      "agent_note",
+    ]),
     title: z.string().trim().min(1).max(200),
     content: z.string().trim().min(1).max(20000),
     tags: z.array(z.string().trim().min(1).max(50)).max(20).default([]),

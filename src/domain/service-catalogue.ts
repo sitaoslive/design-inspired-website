@@ -72,7 +72,13 @@ export function buildCustomerNotifications(input: {
   creditsBalance: number;
   hasBrandDna: boolean;
   projectCount: number;
-}): Array<{ id: string; level: "info" | "warning"; message: string; actionLabel: string; to: string }> {
+}): Array<{
+  id: string;
+  level: "info" | "warning";
+  message: string;
+  actionLabel: string;
+  to: string;
+}> {
   const alerts: Array<{
     id: string;
     level: "info" | "warning";
@@ -94,7 +100,8 @@ export function buildCustomerNotifications(input: {
     alerts.push({
       id: "missing_dna",
       level: "info",
-      message: "Complete your Trinity Brand DNA (or auto-fill from your website) so every studio adapts to your brand.",
+      message:
+        "Complete your Trinity Brand DNA (or auto-fill from your website) so every studio adapts to your brand.",
       actionLabel: "Open Studios",
       to: "/studio",
     });
@@ -103,7 +110,8 @@ export function buildCustomerNotifications(input: {
     alerts.push({
       id: "first_project",
       level: "info",
-      message: "Create your first project or use the AI Project Planner to track progress across studios.",
+      message:
+        "Create your first project or use the AI Project Planner to track progress across studios.",
       actionLabel: "AI Project Planner",
       to: "/start",
     });

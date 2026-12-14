@@ -65,12 +65,7 @@ function withSecurityHeaders(response: Response): Response {
   }
   if (!headers.has("Content-Security-Policy")) {
     const extraConnect = resolveSupabaseConnectOrigins().join(" ");
-    const connectSrc = [
-      "'self'",
-      "https://*.supabase.co",
-      "wss://*.supabase.co",
-      extraConnect,
-    ]
+    const connectSrc = ["'self'", "https://*.supabase.co", "wss://*.supabase.co", extraConnect]
       .filter(Boolean)
       .join(" ");
     headers.set(

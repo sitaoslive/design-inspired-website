@@ -3,7 +3,9 @@ import { studioMatchCopy, studios } from "./site-content";
 
 export const studioNames: readonly string[] = studios.map((s) => s.name);
 export const AUTO_STUDIO = studioMatchCopy.automaticChoice;
-const studioSchema = z.string().refine((s) => studioNames.includes(s), "Choose an available studio");
+const studioSchema = z
+  .string()
+  .refine((s) => studioNames.includes(s), "Choose an available studio");
 export const MAX_FILES = 4;
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -23,7 +25,10 @@ export const planInputSchema = z.object({
   references: z
     .array(referenceSchema)
     .max(MAX_FILES, `Up to ${MAX_FILES} files`)
-    .refine((r) => r.every((f) => IMAGE_TYPES.includes(f.type) || TEXT_TYPES.includes(f.type)), "Only images or text files"),
+    .refine(
+      (r) => r.every((f) => IMAGE_TYPES.includes(f.type) || TEXT_TYPES.includes(f.type)),
+      "Only images or text files",
+    ),
 });
 export type PlanInput = z.infer<typeof planInputSchema>;
 
@@ -42,18 +47,37 @@ export type ProjectPlan = z.infer<typeof planSchema>;
 export const planJsonSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["bestFit", "title", "summary", "concept", "recommendedStudios", "phases", "referenceInsights", "nextStep"],
+  required: [
+    "bestFit",
+    "title",
+    "summary",
+    "concept",
+    "recommendedStudios",
+    "phases",
+    "referenceInsights",
+    "nextStep",
+  ],
   properties: {
     bestFit: {
-      type: "object", additionalProperties: false, required: ["studio", "explanation"],
-      properties: { studio: { type: "string", enum: studioNames }, explanation: { type: "string" } },
+      type: "object",
+      additionalProperties: false,
+      required: ["studio", "explanation"],
+      properties: {
+        studio: { type: "string", enum: studioNames },
+        explanation: { type: "string" },
+      },
     },
     title: { type: "string" },
     summary: { type: "string" },
     concept: { type: "string" },
     recommendedStudios: {
       type: "array",
-      items: { type: "object", additionalProperties: false, required: ["studio", "role"], properties: { studio: { type: "string" }, role: { type: "string" } } },
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["studio", "role"],
+        properties: { studio: { type: "string" }, role: { type: "string" } },
+      },
     },
     phases: {
       type: "array",
@@ -61,7 +85,10 @@ export const planJsonSchema = {
         type: "object",
         additionalProperties: false,
         required: ["name", "deliverables"],
-        properties: { name: { type: "string" }, deliverables: { type: "array", items: { type: "string" } } },
+        properties: {
+          name: { type: "string" },
+          deliverables: { type: "array", items: { type: "string" } },
+        },
       },
     },
     referenceInsights: { type: "array", items: { type: "string" } },

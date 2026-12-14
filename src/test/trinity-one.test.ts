@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  matchIndustryTemplate,
-  routeUniversalCreativeRequest,
-} from "@/domain/industry-templates";
+import { matchIndustryTemplate, routeUniversalCreativeRequest } from "@/domain/industry-templates";
 import { isSafePublicWebsiteUrl } from "@/lib/studios.server";
 import {
   buildCustomerNotifications,

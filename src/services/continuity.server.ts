@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {buildCinemaDraft,cinemaSceneSchema} from "@/domain/cinema-plan";
+import { buildCinemaDraft, cinemaSceneSchema } from "@/domain/cinema-plan";
 
 export interface SceneSpec {
   sceneNumber: number;
@@ -22,7 +22,10 @@ export interface VisualIdentitySpec {
 }
 
 export function chainSceneContinuityFrames(scenes: readonly SceneSpec[]): SceneSpec[] {
-  return scenes.map((scene,idx)=>({...scene,startFrameRef:scene.startFrameRef??(idx>0?scenes[idx-1]?.endFrameRef:undefined)}));
+  return scenes.map((scene, idx) => ({
+    ...scene,
+    startFrameRef: scene.startFrameRef ?? (idx > 0 ? scenes[idx - 1]?.endFrameRef : undefined),
+  }));
 }
 
 export function evaluateDeterministicAssetQuality(input: {
@@ -55,19 +58,24 @@ export async function createProductionBible(params: {
   aspectRatio: string;
   visualIdentity: VisualIdentitySpec;
   brief: string;
-  brandId?:string|undefined;
-  referenceIds?:string[]|undefined;
-  knowledgeRevision?:number|null|undefined;
+  brandId?: string | undefined;
+  referenceIds?: string[] | undefined;
+  knowledgeRevision?: number | null | undefined;
 }): Promise<{ id: string; scenes: SceneSpec[] }> {
-  const chained:SceneSpec[]=buildCinemaDraft(params.brief,Object.entries(params.visualIdentity).map(([key,value])=>key+": "+value).join("\n"));
+  const chained: SceneSpec[] = buildCinemaDraft(
+    params.brief,
+    Object.entries(params.visualIdentity)
+      .map(([key, value]) => key + ": " + value)
+      .join("\n"),
+  );
 
   const { data, error } = await params.db
     .from("video_production_bibles")
     .insert({
       user_id: params.userId,
-      brand_id:params.brandId??null,
-      reference_ids:params.referenceIds??[],
-      dna_knowledge_revision:params.knowledgeRevision??null,
+      brand_id: params.brandId ?? null,
+      reference_ids: params.referenceIds ?? [],
+      dna_knowledge_revision: params.knowledgeRevision ?? null,
       title: params.title,
       aspect_ratio: params.aspectRatio,
       visual_identity: params.visualIdentity,
@@ -104,13 +112,25 @@ export async function regenerateSingleBibleScene(params: {
     throw new Error(`Regeneration budget exhausted (${used}/${budget}).`);
   }
 
-  const scenes=cinemaSceneSchema.array().parse(bible.scenes);
-  const target=scenes.find(s=>s.sceneNumber===params.sceneNumber);
-  if(!target)throw new Error("Scene not found");
-  target.prompt=(target.prompt+"\nRevision direction: "+params.feedback).slice(0,8000);
-  target.status="planned";
+  const scenes = cinemaSceneSchema.array().parse(bible.scenes);
+  const target = scenes.find((s) => s.sceneNumber === params.sceneNumber);
+  if (!target) throw new Error("Scene not found");
+  target.prompt = (target.prompt + "\nRevision direction: " + params.feedback).slice(0, 8000);
+  target.status = "planned";
   delete target.rejectionReason;
-  const {data:saved,error:saveError}=await params.db.from("video_production_bibles").update({scenes,regenerations_used:used+1,revision:Number(bible.revision)+1,updated_at:new Date().toISOString()}).eq("id",params.bibleId).eq("user_id",params.userId).eq("revision",bible.revision).select("id").maybeSingle();
-  if(saveError||!saved)throw new Error("Scene changed. Reload the saved production plan.");
-  return {scenes,regenerationsUsed:used+1,regenerationBudget:budget};
+  const { data: saved, error: saveError } = await params.db
+    .from("video_production_bibles")
+    .update({
+      scenes,
+      regenerations_used: used + 1,
+      revision: Number(bible.revision) + 1,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", params.bibleId)
+    .eq("user_id", params.userId)
+    .eq("revision", bible.revision)
+    .select("id")
+    .maybeSingle();
+  if (saveError || !saved) throw new Error("Scene changed. Reload the saved production plan.");
+  return { scenes, regenerationsUsed: used + 1, regenerationBudget: budget };
 }

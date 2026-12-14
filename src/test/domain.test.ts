@@ -65,12 +65,12 @@ describe("domain/transitions", () => {
   });
 
   it("enforces message legal footer and human approval", () => {
-    expect(() => moveMessage("draft", "approved", { footerIncluded: false, approvedBy: "u1" })).toThrow(
-      "legal_footer_required",
-    );
-    expect(() => moveMessage("draft", "approved", { footerIncluded: true, approvedBy: null })).toThrow(
-      "human_approval_required",
-    );
+    expect(() =>
+      moveMessage("draft", "approved", { footerIncluded: false, approvedBy: "u1" }),
+    ).toThrow("legal_footer_required");
+    expect(() =>
+      moveMessage("draft", "approved", { footerIncluded: true, approvedBy: null }),
+    ).toThrow("human_approval_required");
     expect(moveMessage("draft", "approved", { footerIncluded: true, approvedBy: "u1" })).toBe(
       "approved",
     );

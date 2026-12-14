@@ -69,7 +69,10 @@ async function fetchWithTimeout(
   }
 }
 
-export async function runApifyActor(actorId: string, input: Record<string, unknown>): Promise<unknown> {
+export async function runApifyActor(
+  actorId: string,
+  input: Record<string, unknown>,
+): Promise<unknown> {
   const token = process.env["APIFY_API_TOKEN"];
   if (!token) throw new Error("Missing APIFY_API_TOKEN");
 
@@ -115,7 +118,10 @@ export async function getApifyDatasetItems(
   return Array.isArray(data) ? data : [];
 }
 
-export async function runFalModel(modelId: string, input: Record<string, unknown>): Promise<unknown> {
+export async function runFalModel(
+  modelId: string,
+  input: Record<string, unknown>,
+): Promise<unknown> {
   const key = process.env["FAL_KEY"];
   if (!key) throw new Error("Missing FAL_KEY");
 

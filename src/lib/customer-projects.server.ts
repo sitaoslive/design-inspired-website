@@ -24,9 +24,7 @@ export interface CustomerProjectRow {
   updated_at: string;
 }
 
-function defaultStudioProgress(
-  recommended?: readonly string[],
-): Record<string, StudioStageStatus> {
+function defaultStudioProgress(recommended?: readonly string[]): Record<string, StudioStageStatus> {
   const out: Record<string, StudioStageStatus> = {};
   const list = recommended && recommended.length > 0 ? recommended : studios.map((s) => s.name);
   for (const name of list) {
@@ -56,13 +54,14 @@ function parsePlanJson(raw: unknown): CustomerPlanJson {
   if (typeof rec["nextStep"] === "string") out.nextStep = rec["nextStep"];
   if (Array.isArray(rec["phases"])) {
     out.phases = rec["phases"]
-      .filter((p): p is { name: string; deliverables: string[] } =>
-        typeof p === "object" &&
-        p !== null &&
-        "name" in p &&
-        typeof p.name === "string" &&
-        "deliverables" in p &&
-        Array.isArray(p.deliverables),
+      .filter(
+        (p): p is { name: string; deliverables: string[] } =>
+          typeof p === "object" &&
+          p !== null &&
+          "name" in p &&
+          typeof p.name === "string" &&
+          "deliverables" in p &&
+          Array.isArray(p.deliverables),
       )
       .map((p) => ({
         name: p.name,
@@ -96,7 +95,7 @@ export async function listCustomerProjects(): Promise<{
     user_id: String(row.user_id),
     title: String(row.title),
     brand_name: String(row.brand_name),
-    brand_id: typeof row.brand_id==="string"?row.brand_id:null,
+    brand_id: typeof row.brand_id === "string" ? row.brand_id : null,
     best_fit_studio: String(row.best_fit_studio),
     goals: String(row.goals ?? ""),
     plan_json: parsePlanJson(row.plan_json),
@@ -119,11 +118,16 @@ export async function createCustomerProject(input: {
 }): Promise<{ id: string }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
-  let brandName=input.brandName;
-  if(input.brandId){
-    const {data:brand,error}=await db.from("customer_brands").select("brand_name").eq("id",input.brandId).eq("user_id",userId).single();
-    if(error||!brand)throw new Error("Brand unavailable");
-    brandName=String(brand.brand_name);
+  let brandName = input.brandName;
+  if (input.brandId) {
+    const { data: brand, error } = await db
+      .from("customer_brands")
+      .select("brand_name")
+      .eq("id", input.brandId)
+      .eq("user_id", userId)
+      .single();
+    if (error || !brand) throw new Error("Brand unavailable");
+    brandName = String(brand.brand_name);
   }
   const progress = defaultStudioProgress(input.recommendedStudios);
 
@@ -133,7 +137,7 @@ export async function createCustomerProject(input: {
       user_id: userId,
       title: input.title,
       brand_name: brandName,
-      brand_id:input.brandId??null,
+      brand_id: input.brandId ?? null,
       best_fit_studio: input.bestFitStudio,
       goals: input.goals,
       plan_json: input.planJson ?? {},

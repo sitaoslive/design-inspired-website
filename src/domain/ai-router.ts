@@ -147,11 +147,13 @@ export function selectModelForTask(params: {
   if (effectiveMode === "economy") {
     const economyDesignated = capable.find((m) => m.designation === "economy");
     if (economyDesignated) return economyDesignated;
-    return capable.toSorted((a, b) => {
-      const ca = a.inputPricePer1mCents ?? Number.MAX_SAFE_INTEGER;
-      const cb = b.inputPricePer1mCents ?? Number.MAX_SAFE_INTEGER;
-      return ca - cb;
-    })[0] ?? null;
+    return (
+      capable.toSorted((a, b) => {
+        const ca = a.inputPricePer1mCents ?? Number.MAX_SAFE_INTEGER;
+        const cb = b.inputPricePer1mCents ?? Number.MAX_SAFE_INTEGER;
+        return ca - cb;
+      })[0] ?? null
+    );
   }
 
   if (effectiveMode === "premium") {
@@ -183,7 +185,10 @@ export function selectFallbackModel(
  */
 export function redactSensitiveContext(text: string): string {
   return text
-    .replace(/\b(sk|nk|rk|pk_live|sk_live|whsec|sb_secret|ghp)_[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_SECRET]")
+    .replace(
+      /\b(sk|nk|rk|pk_live|sk_live|whsec|sb_secret|ghp)_[A-Za-z0-9_-]{8,}\b/g,
+      "[REDACTED_SECRET]",
+    )
     .replace(/Bearer\s+[A-Za-z0-9._-]{12,}/gi, "Bearer [REDACTED_TOKEN]")
     .replace(/(password|api_key|apikey|secret)\s*[:=]\s*["']?[^\s"']{4,}/gi, "$1=[REDACTED]");
 }

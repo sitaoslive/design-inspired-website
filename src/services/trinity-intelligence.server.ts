@@ -149,29 +149,33 @@ export async function executeIntelligentTask(
 
   // 2. Check configured budget limits (if DB + workspaceId present)
   if (params.db && params.workspaceId) {
-    const [{ data: cfg, error: configError }, { data: todayLogs, error: logsError }] = await Promise.all([
-      params.db
-        .from("neokens_gateway_config")
-        .select("daily_limit_cents,weekly_limit_cents,monthly_limit_cents,status")
-        .eq("workspace_id", params.workspaceId)
-        .maybeSingle(),
-      params.db
-        .from("ai_execution_logs")
-        .select("actual_cost_usd_cents, estimated_cost_usd_cents")
-        .eq("workspace_id", params.workspaceId)
-        .gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00Z`),
-    ]);
+    const [{ data: cfg, error: configError }, { data: todayLogs, error: logsError }] =
+      await Promise.all([
+        params.db
+          .from("neokens_gateway_config")
+          .select("daily_limit_cents,weekly_limit_cents,monthly_limit_cents,status")
+          .eq("workspace_id", params.workspaceId)
+          .maybeSingle(),
+        params.db
+          .from("ai_execution_logs")
+          .select("actual_cost_usd_cents, estimated_cost_usd_cents")
+          .eq("workspace_id", params.workspaceId)
+          .gte("created_at", `${new Date().toISOString().slice(0, 10)}T00:00:00Z`),
+      ]);
 
-    if(configError || logsError || !cfg) throw new Error("AI spending configuration unavailable");
-    if(cfg.weekly_limit_cents===0||cfg.monthly_limit_cents===0)throw new Error("AI spending is disabled by the configured budget");
+    if (configError || logsError || !cfg) throw new Error("AI spending configuration unavailable");
+    if (cfg.weekly_limit_cents === 0 || cfg.monthly_limit_cents === 0)
+      throw new Error("AI spending is disabled by the configured budget");
     const dailyLimit = Number(cfg.daily_limit_cents);
-    if(!Number.isSafeInteger(dailyLimit)||dailyLimit<0)throw new Error("Invalid AI spending limit");
+    if (!Number.isSafeInteger(dailyLimit) || dailyLimit < 0)
+      throw new Error("Invalid AI spending limit");
     let spentToday = 0;
     for (const row of todayLogs ?? []) {
       spentToday += Number(row.actual_cost_usd_cents ?? row.estimated_cost_usd_cents ?? 0);
     }
     if (dailyLimit === 0 || (dailyLimit > 0 && spentToday >= dailyLimit)) {
-      const code = dailyLimit === 0 ? "emergency_spending_stop_active" : "daily_budget_limit_reached";
+      const code =
+        dailyLimit === 0 ? "emergency_spending_stop_active" : "daily_budget_limit_reached";
       await params.db.from("ai_execution_logs").insert({
         request_id: requestId,
         workspace_id: params.workspaceId,
@@ -199,7 +203,7 @@ export async function executeIntelligentTask(
       .select("*")
       .eq("workspace_id", params.workspaceId)
       .eq("enabled", true);
-    if(registryError)throw new Error("AI model registry unavailable");
+    if (registryError) throw new Error("AI model registry unavailable");
     if (rows && rows.length > 0) {
       registryModels = rows.map((r) => ({
         provider: String(r.provider),
@@ -303,8 +307,12 @@ export async function executeIntelligentTask(
     latencyMs = Date.now() - started;
   }
 
-  const actualModel = registryModels.find(m=>m.provider===usedProvider&&m.modelId===usedModel);
-  const estCost = actualModel ? estimateModelCostCents(inputTokens, outputTokens, actualModel) : null;
+  const actualModel = registryModels.find(
+    (m) => m.provider === usedProvider && m.modelId === usedModel,
+  );
+  const estCost = actualModel
+    ? estimateModelCostCents(inputTokens, outputTokens, actualModel)
+    : null;
 
   if (params.db && params.workspaceId) {
     await params.db.from("ai_execution_logs").insert({

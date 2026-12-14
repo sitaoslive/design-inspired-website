@@ -136,9 +136,7 @@ export const getPipelineFn = createServerFn({ method: "GET" }).handler(async () 
 );
 
 export const createProposalCheckoutFn = createServerFn({ method: "POST" })
-  .inputValidator((d) =>
-    proposalCreateSchema.extend({ origin: z.string().url() }).parse(d),
-  )
+  .inputValidator((d) => proposalCreateSchema.extend({ origin: z.string().url() }).parse(d))
   .handler(async ({ data }) => createProposalAndCheckout(data));
 
 export const markProspectLostFn = createServerFn({ method: "POST" })
@@ -255,19 +253,51 @@ export const searchConsoleWorkspaceFn = createServerFn({ method: "GET" })
 
 export const getIntegrationSetupFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await requireWorkspaceMember();
-  if (ctx.role !== "owner") throw new Error("Integration setup is available to the workspace owner.");
+  if (ctx.role !== "owner")
+    throw new Error("Integration setup is available to the workspace owner.");
   return getIntegrationsHealth();
 });
 
-export const getDailyOperationsReviewFn=createServerFn({method:"GET"}).handler(()=>getDailyOperationsReview());
-export const runDailyOperationsReviewFn=createServerFn({method:"POST"}).handler(()=>runDailyOperationsReview());
+export const getDailyOperationsReviewFn = createServerFn({ method: "GET" }).handler(() =>
+  getDailyOperationsReview(),
+);
+export const runDailyOperationsReviewFn = createServerFn({ method: "POST" }).handler(() =>
+  runDailyOperationsReview(),
+);
 
-export const submitProjectIntakeFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({token:z.string().regex(/^[a-f0-9]{64}$/),brief:z.string().trim().min(1).max(5000),answers:z.array(z.string().trim().min(1).max(2000)).max(30),expectedVersion:z.number().int().min(0)}).parse(d)).handler(({data})=>submitProjectIntake(data));
-export const getOwnerProjectIntakeFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({projectId:z.string().uuid()}).parse(d)).handler(({data})=>getOwnerProjectIntake(data.projectId));
-export const acceptProjectIntakeFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({projectId:z.string().uuid(),version:z.number().int().positive()}).parse(d)).handler(({data})=>acceptProjectIntake(data.projectId,data.version));
-export const revokeProjectPortalFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({projectId:z.string().uuid()}).parse(d)).handler(({data})=>revokeProjectPortal(data.projectId));
+export const submitProjectIntakeFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z
+      .object({
+        token: z.string().regex(/^[a-f0-9]{64}$/),
+        brief: z.string().trim().min(1).max(5000),
+        answers: z.array(z.string().trim().min(1).max(2000)).max(30),
+        expectedVersion: z.number().int().min(0),
+      })
+      .parse(d),
+  )
+  .handler(({ data }) => submitProjectIntake(data));
+export const getOwnerProjectIntakeFn = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ projectId: z.string().uuid() }).parse(d))
+  .handler(({ data }) => getOwnerProjectIntake(data.projectId));
+export const acceptProjectIntakeFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ projectId: z.string().uuid(), version: z.number().int().positive() }).parse(d),
+  )
+  .handler(({ data }) => acceptProjectIntake(data.projectId, data.version));
+export const revokeProjectPortalFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ projectId: z.string().uuid() }).parse(d))
+  .handler(({ data }) => revokeProjectPortal(data.projectId));
 
-export const runSpecialistReviewFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({taskId:z.string().uuid()}).parse(d)).handler(({data})=>runSpecialistReview(data.taskId));
+export const runSpecialistReviewFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ taskId: z.string().uuid() }).parse(d))
+  .handler(({ data }) => runSpecialistReview(data.taskId));
 
-export const getReviewScheduleFn=createServerFn({method:"GET"}).handler(()=>getReviewSchedule());
-export const saveReviewScheduleFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({enabled:z.boolean(),hour:z.number().int().min(0).max(23)}).parse(d)).handler(({data})=>saveReviewSchedule(data));
+export const getReviewScheduleFn = createServerFn({ method: "GET" }).handler(() =>
+  getReviewSchedule(),
+);
+export const saveReviewScheduleFn = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ enabled: z.boolean(), hour: z.number().int().min(0).max(23) }).parse(d),
+  )
+  .handler(({ data }) => saveReviewSchedule(data));
