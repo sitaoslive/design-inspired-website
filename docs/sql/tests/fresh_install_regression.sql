@@ -526,3 +526,18 @@ begin
  if (select status from public.projects where id=p)<>'in_review' then raise exception 'release failed'; end if;
 end $$;
 select 'Service factory workflow regression checks passed' as result;
+
+do $$
+declare u uuid; balance_before bigint;
+begin
+ select c.user_id into strict u from public.customer_billing_contracts c where stripe_subscription_id='sub_customer_fixture';
+ -- The initial full refund from migration 0039's fixture now removes 40 credits.
+ if public.customer_credit_balance(u)<>40 then raise exception 'full refund credit reversal missing'; end if;
+ perform public.apply_trinity_stripe_event('evt_customer_refund_old','charge.refunded',now(),jsonb_build_object('payment_intent','pi_customer_first','currency','usd','amount_refunded',5000));
+ if public.customer_credit_balance(u)<>40 then raise exception 'old refund reversed credits twice'; end if;
+ perform public.apply_trinity_stripe_event('evt_customer_refund_partial','charge.refunded',now(),jsonb_build_object('payment_intent','pi_customer_second','currency','usd','amount_refunded',4950));
+ if public.customer_credit_balance(u)<>20 then raise exception 'proportional refund reversal failed'; end if;
+ perform public.apply_trinity_stripe_event('evt_customer_refund_partial_repeat','charge.refunded',now(),jsonb_build_object('payment_intent','pi_customer_second','currency','usd','amount_refunded',4950));
+ if public.customer_credit_balance(u)<>20 then raise exception 'duplicate cumulative refund reversed again'; end if;
+end $$;
+select 'Customer refund credit reversal regression checks passed' as result;

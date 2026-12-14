@@ -104,7 +104,7 @@ export function AdminSettingsPanel(){
   {d.canEditCatalogue&&<CustomerAccessEditor/>}
   <h4 className="font-semibold">Agency services</h4><OfferEditor enabled={d.canEditCatalogue} onSaved={refresh}/>{d.offers.map(o=><OfferEditor key={JSON.stringify(o)} offer={o} enabled={d.canEditCatalogue} onSaved={refresh}/>)}
   <h4 className="font-semibold">Studio credit prices</h4><p className="text-xs text-muted-foreground">New requests use these prices. Existing jobs and their recorded charges are unchanged.</p><div className="grid gap-2 sm:grid-cols-2">{d.studioPrices.map(p=><StudioCreditEditor key={p.operation+":"+p.revision} price={p} enabled={d.canEditCatalogue} onSaved={refresh}/>)}</div>
-  <h4 className="font-semibold">Customer plans</h4><p className="text-xs text-muted-foreground">These edits update published pricing and actual studio access. Stripe subscription billing and automatic monthly credit renewals are separate.</p>{d.plans.map(p=><PlanEditor key={JSON.stringify(p)} plan={p} enabled={d.canEditCatalogue} onSaved={refresh}/>)}
+  <h4 className="font-semibold">Customer plans</h4><p className="text-xs text-muted-foreground">These edits update published pricing and actual studio access. Configure paid plan prices and credit renewals here. Existing contracts retain their agreed terms.</p>{d.plans.map(p=><PlanEditor key={JSON.stringify(p)} plan={p} enabled={d.canEditCatalogue} onSaved={refresh}/>)}
  </>}</>}
  </section>;
 }
