@@ -169,3 +169,23 @@ begin
  if has_function_privilege('authenticated','public.prepare_cinema_scene_render(uuid,uuid,integer,integer)','execute') then raise exception 'unsafe render preparation privilege'; end if;
 end $$;
 select 'Cinema scene render preparation regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; p uuid; r jsonb;
+begin
+ insert into public.prospects(workspace_id,company_name,domain,segment,source,source_url,status) values(w,'Scheduled draft','scheduled.example','ecommerce','manual','https://scheduled.example','demo_ready') returning id into p;
+ insert into public.qualification_scores(prospect_id,workspace_id,design_score,opportunity_score,fit_score,rationale,model) values(p,w,4,4,4,'Fixture','test');
+ insert into public.contact_channels(workspace_id,prospect_id,kind,value,source_url) values(w,p,'email','hello@scheduled.example','https://scheduled.example');
+ insert into public.demos(workspace_id,prospect_id,kind,status,storage_path,quality_score) values(w,p,'spec_ad','ready','fixture/path.mp4',0.9);
+ perform public.save_commercial_draft_schedule(w,a,true,1);
+ if (select enabled from public.workspace_review_schedules where workspace_id=w) then raise exception 'draft preference enabled scheduler'; end if;
+ perform public.save_workspace_review_schedule(w,a,true,0);
+ update public.workspace_review_schedules set last_run_day=null,last_attempt_at=null,last_attempt_day=null,attempt_count=0 where workspace_id=w;
+ r:=public.run_due_workspace_reviews();
+ if (r->>'succeeded')::int<>1 then raise exception 'scheduled commercial preparation failed'; end if;
+ if not exists(select 1 from public.messages where prospect_id=p and status='draft' and approved_at is null and sent_at is null) then raise exception 'scheduled draft missing or sent'; end if;
+ if not exists(select 1 from public.workspace_review_schedules where workspace_id=w and last_drafts_created=1) then raise exception 'scheduled result missing'; end if;
+ perform public.run_due_workspace_reviews();
+ if (select count(*) from public.messages where prospect_id=p)<>1 then raise exception 'duplicate scheduled draft'; end if;
+end $$;
+select 'Scheduled commercial draft preparation regression checks passed' as result;
