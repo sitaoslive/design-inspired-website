@@ -496,7 +496,7 @@ begin
  insert into public.deals(workspace_id,prospect_id,offer_code,amount_usd_cents,stage) values(w,pr,v_code,v_price,'proposal_sent') returning id into d;
  update public.offers set production_workflow='[]' where code=v_code;
  if (select service_scope_snapshot->'workflow' from public.deals where id=d) is distinct from recipe then raise exception 'recipe snapshot changed'; end if;
- insert into public.projects(workspace_id,client_id,deal_id,offer_code) values(w,c,d,v_code) returning id into p;
+ insert into public.projects(workspace_id,client_id,deal_id,offer_code,revision_rounds_included) values(w,c,d,v_code,1) returning id into p;
  insert into public.project_intakes(project_id,brief,answers) values(p,'Fixture brief','[]');
  perform public.accept_project_intake(w,a,p,1);
  select id into st1 from public.project_service_steps where project_id=p and step_number=1;
