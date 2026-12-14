@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { verifyHmac } from "@/lib/hmac";
+import { readBoundedRequestText } from "@/lib/http.server";
 import { ghlWebhookSchema } from "@/lib/console-schemas";
 import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { logEvent, newRequestId } from "@/lib/logger";
@@ -12,7 +13,11 @@ export const Route = createFileRoute("/api/v1/webhooks/ghl")({
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         const requestId = newRequestId();
-        const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+        const ip = (
+          request.headers.get("cf-connecting-ip")?.trim() ||
+          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+          "unknown"
+        ).slice(0, 64);
         const db = getConsoleAdminClient();
         if (!(await checkRateLimitEdge(db, `ghl:${ip}`, 60)).allowed) {
           return Response.json(
@@ -21,7 +26,22 @@ export const Route = createFileRoute("/api/v1/webhooks/ghl")({
           );
         }
 
-        const raw = await request.text();
+        let raw: string;
+        try {
+          const body = await readBoundedRequestText(request, 1_048_576);
+          if (body === null) {
+            return Response.json(
+              { error: { code: "payload_too_large", request_id: requestId } },
+              { status: 413 },
+            );
+          }
+          raw = body;
+        } catch {
+          return Response.json(
+            { error: { code: "invalid_body", request_id: requestId } },
+            { status: 400 },
+          );
+        }
         const secret = process.env["GHL_WEBHOOK_SECRET"] ?? "";
         const sig = request.headers.get("x-ghl-signature") ?? request.headers.get("x-trinity-signature");
 
