@@ -1,3 +1,4 @@
+import {getRequest} from "@tanstack/react-start/server";
 import {serviceScopeSnapshotSchema,type ServiceScopeSnapshot} from "@/domain/proposal";
 import { getCommercialSettings } from "@/services/commercial-settings.server";
 import type { RevenueOffer } from "@/domain/revenue-agent";
@@ -590,6 +591,11 @@ export async function generateProjectPortalLink(
   origin: string,
 ): Promise<{ portalUrl: string }> {
   const ctx = await requireWorkspaceMember();
+  if(ctx.role!=="owner")throw new Error("Owner access required to create client links");
+  const requestOrigin = getRequest()?.url;
+  const trustedOrigin=process.env["TRINITY_PUBLIC_ORIGIN"] || requestOrigin;
+  if(!trustedOrigin || new URL(trustedOrigin).origin!==new URL(origin).origin)throw new Error("Portal origin does not match the configured application URL");
+  const appOrigin=new URL(trustedOrigin).origin;
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   const rawToken = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -607,5 +613,5 @@ export async function generateProjectPortalLink(
     .eq("workspace_id", ctx.workspaceId).select("id").maybeSingle();
 
   if (error || !data) throw new Error("Project unavailable");
-  return { portalUrl: `${origin}/portal/${rawToken}` };
+  return { portalUrl: `${appOrigin}/portal/${rawToken}` };
 }
