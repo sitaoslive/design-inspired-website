@@ -1,12 +1,14 @@
 import { z } from "zod";
 
-export const hostedProfileSchema = z.object({
-  business: z.string().trim().min(2).max(120),
-  objective: z.enum(["sales","customer_service","business_guidance"]),
-  language: z.enum(["en","es","bilingual"]),
-  tone: z.string().trim().min(2).max(300),
-  approvedKnowledge: z.string().trim().min(20).max(12000),
-}).strict();
+export const hostedProfileSchema = z
+  .object({
+    business: z.string().trim().min(2).max(120),
+    objective: z.enum(["sales", "customer_service", "business_guidance"]),
+    language: z.enum(["en", "es", "bilingual"]),
+    tone: z.string().trim().min(2).max(300),
+    approvedKnowledge: z.string().trim().min(20).max(12000),
+  })
+  .strict();
 
 export const HOSTED_AGENT_POLICY = [
   "You are a virtual assistant for the configured business, not Trinity HQ.",

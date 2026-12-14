@@ -266,7 +266,9 @@ export async function sendMuseMessage(input: {
   const { brain, decisions } = rankedMemorySchema.parse(rawMemory);
 
   const ownerGrowthContext = await readOwnerGrowthContext(ctx.db, ctx.workspaceId, ctx.userId);
-  const semantic = await semanticRecall(ctx.db, ctx.workspaceId, ctx.userId, input.message).catch(() => []);
+  const semantic = await semanticRecall(ctx.db, ctx.workspaceId, ctx.userId, input.message).catch(
+    () => [],
+  );
   const businessContext = [
     "Current database snapshot (recorded data, not independently reconciled billing): " +
       JSON.stringify(snapshot),
