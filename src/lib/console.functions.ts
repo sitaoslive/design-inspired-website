@@ -1,3 +1,5 @@
+import { requireWorkspaceMember } from "@/services/supabase-console.server";
+import { getIntegrationsHealth } from "@/services/external-adapters.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
@@ -241,3 +243,9 @@ export const submitPortalRevisionFn = createServerFn({ method: "POST" })
 export const searchConsoleWorkspaceFn = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ query: z.string().trim().min(1).max(120) }).parse(d))
   .handler(async ({ data }) => searchConsoleWorkspace(data.query));
+
+export const getIntegrationSetupFn = createServerFn({ method: "GET" }).handler(async () => {
+  const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Integration setup is available to the workspace owner.");
+  return getIntegrationsHealth();
+});
