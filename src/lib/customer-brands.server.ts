@@ -1,15 +1,12 @@
-import {getRequest} from "@tanstack/react-start/server";
 import {getConsoleAdminClient} from "@/services/supabase-console.server";
+import {requireCustomerUserId} from "./customer-auth.server";
 import {buildDiscovery} from "@/domain/adaptive-onboarding";
 import type {BrandDnaRow} from "./studios.server";
 export interface CustomerBrand extends BrandDnaRow {id:string;industry:string}
 export async function requireBrandCustomer(){
  const db=getConsoleAdminClient();
- const token=getRequest()?.headers.get("authorization");
- if(!token?.startsWith("Bearer "))throw new Error("Please sign in first");
- const {data,error}=await db.auth.getUser(token.slice(7).trim());
- if(error||!data.user)throw new Error("Invalid session");
- return {db,userId:data.user.id};
+ const userId=await requireCustomerUserId();
+ return {db,userId};
 }
 function readString(value: unknown, fallback = ""): string {
  return typeof value === "string" ? value : fallback;
