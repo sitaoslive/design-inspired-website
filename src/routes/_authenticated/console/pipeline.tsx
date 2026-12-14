@@ -1,3 +1,4 @@
+import {ProjectIntakePanel} from "@/components/console/ProjectIntakePanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -291,6 +292,7 @@ function PipelinePage() {
                   Portal Link
                 </button>
               </div>
+              <ProjectIntakePanel projectId={pr.id}/>
             </div>
           ))}
         </div>
