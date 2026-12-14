@@ -17,7 +17,8 @@ export function HostedAgentFactoryPanel() {
     queryFn: async () => listHostedAdminFn({ headers: await getConsoleAuthHeaders() }),
   });
   const create = useMutation({
-    mutationFn: async (data: ClientDraft) => provisionHostedAgentFn({ data, headers: await getConsoleAuthHeaders() }),
+    mutationFn: async (data: ClientDraft) =>
+      provisionHostedAgentFn({ data, headers: await getConsoleAuthHeaders() }),
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
   const change = useMutation({
@@ -67,7 +68,12 @@ export function HostedAgentFactoryPanel() {
           2. Add new client assistant
         </summary>
         <div className="mt-3">
-          <ClientProvisionWizard pending={create.isPending} created={create.isSuccess} onCreate={(draft)=>create.mutate(draft)} onReset={()=>create.reset()} />
+          <ClientProvisionWizard
+            pending={create.isPending}
+            created={create.isSuccess}
+            onCreate={(draft) => create.mutate(draft)}
+            onReset={() => create.reset()}
+          />
         </div>
       </details>
       {(q.error || create.error || change.error) && (
@@ -75,10 +81,23 @@ export function HostedAgentFactoryPanel() {
           {q.error?.message || create.error?.message || change.error?.message}
         </p>
       )}
-      <button type="button" className="text-sm text-primary underline" onClick={() => {
-        const url=new URL("/account?view=business",window.location.origin);
-        void navigator.clipboard.writeText(url.href).then(()=>setLinkStatus("Business dashboard link copied.")).catch(()=>setLinkStatus("Copy unavailable. Open your verified app origin followed by /account?view=business."));
-      }}>Copy client dashboard link</button>
+      <button
+        type="button"
+        className="text-sm text-primary underline"
+        onClick={() => {
+          const url = new URL("/account?view=business", window.location.origin);
+          void navigator.clipboard
+            .writeText(url.href)
+            .then(() => setLinkStatus("Business dashboard link copied."))
+            .catch(() =>
+              setLinkStatus(
+                "Copy unavailable. Open your verified app origin followed by /account?view=business.",
+              ),
+            );
+        }}
+      >
+        Copy client dashboard link
+      </button>
       {q.data?.map((a) => (
         <article key={a.id} className="space-y-2 rounded-lg border border-border p-3 text-sm">
           <p className="font-semibold">
