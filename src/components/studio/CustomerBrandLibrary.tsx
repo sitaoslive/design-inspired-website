@@ -1,3 +1,4 @@
+import {BrandMaterialsPanel} from "./BrandMaterialsPanel";
 import {useState} from "react";
 import {useMutation,useQueryClient} from "@tanstack/react-query";
 import {getConsoleAuthHeaders} from "@/lib/console-client";
@@ -39,7 +40,7 @@ export function CustomerBrandLibrary({brands,projects,error,loading}:{brands:Cus
  {loading&&<p role="status">Loading brands…</p>}{error&&<p role="alert" className="text-destructive text-xs">{error}</p>}
  {!loading&&!error&&<><div className="flex flex-wrap gap-2">{brands.map(b=><button key={b.id} type="button" onClick={()=>{setAdding(false);setSelected(b.id);link.reset();}} className={`rounded-full border px-4 py-2 text-sm ${selected===b.id?"border-primary text-primary":"border-border"}`}>{b.brand_name}</button>)}<button type="button" className={btn} onClick={()=>{setAdding(true);setSelected("");}}>+ New brand</button></div>
  {adding&&<BrandEditor key="new" onSaved={()=>setAdding(false)}/>}
- {brand&&<><BrandEditor key={brand.id} brand={brand} onSaved={()=>{}}/>{matching.length>0&&<div className="space-y-2 border-t border-border pt-3"><h3 className="text-sm font-semibold">Link matching existing projects</h3>{matching.map(p=><div key={p.id} className="flex items-center justify-between gap-2 text-sm"><span>{p.title}</span><button type="button" className={btn} disabled={link.isPending} onClick={()=>link.mutate({projectId:p.id,brandId:brand.id})}>Link project</button></div>)}<p className="text-xs text-muted-foreground">Prior unlinked assets stay separate; future generation uses this profile.</p>{link.isError&&<p role="alert" className="text-destructive text-xs">{link.error.message}</p>}</div>}</>}
+ {brand&&<><BrandEditor key={brand.id} brand={brand} onSaved={()=>{}}/><BrandMaterialsPanel key={brand.id+"-materials"} brandId={brand.id}/>{matching.length>0&&<div className="space-y-2 border-t border-border pt-3"><h3 className="text-sm font-semibold">Link matching existing projects</h3>{matching.map(p=><div key={p.id} className="flex items-center justify-between gap-2 text-sm"><span>{p.title}</span><button type="button" className={btn} disabled={link.isPending} onClick={()=>link.mutate({projectId:p.id,brandId:brand.id})}>Link project</button></div>)}<p className="text-xs text-muted-foreground">Prior unlinked assets stay separate; future generation uses this profile.</p>{link.isError&&<p role="alert" className="text-destructive text-xs">{link.error.message}</p>}</div>}</>}
  </>}
  </section>;
 }
