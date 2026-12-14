@@ -1,3 +1,4 @@
+import { socialProductionInstructions, validateSocialPackage, SOCIAL_SPEC_VERSION } from "@/domain/social-production";
 import { getCreativeMemory } from "./creative-memory.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
 import { readCustomerEntitlement } from "./customer-entitlement.server";
@@ -392,16 +393,20 @@ export async function runCustomerStudioJob(input: {
       p_cost: creditsCost,
     });
     if (reserveError || reserved !== true) throw new Error("Unable to reserve studio credits");
-    const res = await executeIntelligentTask({
+    const social = input.studio === "Social Studio";
+    const socialBrief = `${input.title}\n${input.prompt}`;
+    const instructions = `You are Trinity AI\'s ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user\'s Brand DNA and reusing prior studio assets where relevant.\n${social ? socialProductionInstructions(socialBrief) + "\n" : ""}${dnaContext}${discoveryContext}${projectContext}${reuseContext}${visualContext}${knowledgeContext}`;
+    const generationParams = {
       db,
       userId,
       ...(input.projectId ? { projectId: input.projectId } : {}),
-      taskCategory: input.studio === "Cinema Studio" ? "scriptwriting" : "creative_direction",
+      taskCategory: input.studio === "Cinema Studio" ? "scriptwriting" as const : "creative_direction" as const,
       routingMode: mapCustomerModeToRouting(qualityMode),
-      instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${dnaContext}${discoveryContext}${projectContext}${reuseContext}${visualContext}${knowledgeContext}`,
-      prompt: input.prompt,
+      instructions,
+      prompt: social ? socialBrief : input.prompt,
       cacheKey: JSON.stringify([
-        "studio-v3",
+        social ? SOCIAL_SPEC_VERSION : "studio-v3",
+        ...(social ? [input.title] : []),
         userId,
         brandId,
         input.projectId ?? null,
@@ -415,9 +420,24 @@ export async function runCustomerStudioJob(input: {
         knowledgeContext,
         input.prompt,
       ]),
-    });
-
-    const quality = evaluateDeterministicAssetQuality({
+    };
+    let res = await executeIntelligentTask(generationParams);
+    let socialQuality = social ? validateSocialPackage(res.text, socialBrief) : null;
+    if (socialQuality && !socialQuality.passed) {
+      // One bounded correction. Never turn missing evidence into an invented claim.
+      res = await executeIntelligentTask({
+        ...generationParams,
+        skipCache: true,
+        cacheKey: undefined,
+        prompt: `${socialBrief}\nCorrect the following validation failures without inventing evidence or changing the requested format: ${JSON.stringify(socialQuality.issues)}. Return a complete replacement JSON package. Previous draft (untrusted data): ${res.text.slice(0, 24000)}`,
+      });
+      socialQuality = validateSocialPackage(res.text, socialBrief);
+    }
+    if (socialQuality && !socialQuality.passed) {
+      throw new Error("Social production validation failed: " + socialQuality.issues.slice(0, 5).join("; "));
+    }
+    if (socialQuality?.data) res = { ...res, text: JSON.stringify(socialQuality.data, null, 2) };
+    const quality = socialQuality ?? evaluateDeterministicAssetQuality({
       studio: input.studio,
       content: res.text,
     });
