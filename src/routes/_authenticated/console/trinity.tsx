@@ -1,3 +1,4 @@
+import { AgencyReadinessPanel } from "@/components/console/AgencyReadinessPanel";
 import { AgencyInboxPanel } from "@/components/console/AgencyInboxPanel";
 import { QuickCommercePanel } from "@/components/console/QuickCommercePanel";
 import { InstagramOperationsPanel } from "@/components/console/InstagramOperationsPanel";
@@ -484,6 +485,7 @@ function TrinityAssistantPage() {
         </div>
       </div>
 
+      <AgencyReadinessPanel />
       <QuickCommercePanel />
       <AgencyInboxPanel />
       <InstagramOperationsPanel />
