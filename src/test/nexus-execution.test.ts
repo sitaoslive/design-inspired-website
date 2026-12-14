@@ -38,7 +38,9 @@ describe("Nexus execution truthfulness", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rpcFetch.mockReset();
-    rpcFetch.mockResolvedValue(Response.json({ message: "Procedure unavailable" }, { status: 400 }));
+    rpcFetch.mockResolvedValue(
+      Response.json({ message: "Procedure unavailable" }, { status: 400 }),
+    );
   });
   it("does not substitute inference for unsupported billing or unknown actions", async () => {
     for (const id of ["stripe_billing", "not_a_capability"]) {
@@ -66,7 +68,9 @@ describe("Nexus execution truthfulness", () => {
     rpcFetch.mockResolvedValueOnce(Response.json({ created: 2, remainingQueueCapacity: 3 }));
     const result = await run([step("ghl_crm", 1)]);
     expect(result.reports[0]?.status).toBe("succeeded");
-    expect(result.reports[0]?.summary).toContain("Prepared 2 reviewable sales drafts. No outreach sent.");
+    expect(result.reports[0]?.summary).toContain(
+      "Prepared 2 reviewable sales drafts. No outreach sent.",
+    );
     expect(rpcFetch).toHaveBeenCalledTimes(1);
     const [url, init] = rpcFetch.mock.calls[0] ?? [];
     const request = url instanceof Request ? url.url : url instanceof URL ? url.href : url;

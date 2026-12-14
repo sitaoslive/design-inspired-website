@@ -12,7 +12,13 @@ export interface RevenueOffer {
 export function revenueOfferMargin(offer: RevenueOffer): number | null {
   const price = offer.priceUsdCents;
   const cost = offer.estimatedInternalCostCents;
-  if (!Number.isSafeInteger(price) || price <= 0 || cost === null || !Number.isSafeInteger(cost) || cost < 0)
+  if (
+    !Number.isSafeInteger(price) ||
+    price <= 0 ||
+    cost === null ||
+    !Number.isSafeInteger(cost) ||
+    cost < 0
+  )
     return null;
   return Math.floor(((price - cost) * 100) / price);
 }
@@ -43,11 +49,14 @@ export function analyzeRevenueGap(input: {
   const targetCents = input.targetCents ?? MONTHLY_REVENUE_TARGET_CENTS;
   if (!Number.isSafeInteger(targetCents) || targetCents <= 0)
     throw new Error("Invalid revenue target");
-  if (!Number.isSafeInteger(input.collectedMonthCents)) throw new Error("Invalid collected revenue");
+  if (!Number.isSafeInteger(input.collectedMonthCents))
+    throw new Error("Invalid collected revenue");
   const collectedCents = input.collectedMonthCents;
   const gapCents = Math.max(0, targetCents - collectedCents);
   const attainmentPct =
-    targetCents > 0 ? Math.max(0, Math.min(100, Math.round((collectedCents / targetCents) * 100))) : 0;
+    targetCents > 0
+      ? Math.max(0, Math.min(100, Math.round((collectedCents / targetCents) * 100)))
+      : 0;
 
   const recommendedMix = (input.catalogue ?? UNIVERSAL_SERVICE_CATALOGUE)
     .filter((s) => Number.isSafeInteger(s.priceUsdCents) && s.priceUsdCents > 0)

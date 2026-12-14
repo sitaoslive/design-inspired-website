@@ -469,10 +469,22 @@ export async function getDashboardData(): Promise<{
           .order("created_at", { ascending: false })
           .limit(20)
       : Promise.resolve({ data: [], error: null }),
-    ctx.db.from("prospects").select("id", { count: "exact", head: true }).eq("workspace_id", ctx.workspaceId).eq("status", "replied"),
+    ctx.db
+      .from("prospects")
+      .select("id", { count: "exact", head: true })
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("status", "replied"),
   ]);
 
-  if (error || paymentsError || subscriptionsError || timeLogsError || inquiriesError || repliesError || repliesWaiting === null)
+  if (
+    error ||
+    paymentsError ||
+    subscriptionsError ||
+    timeLogsError ||
+    inquiriesError ||
+    repliesError ||
+    repliesWaiting === null
+  )
     throw new Error("Workspace dashboard data is unavailable");
 
   let revenueThisMonthCents = 0;

@@ -56,9 +56,17 @@ describe("Owner-configured commercial data", () => {
 
 describe("Revenue and margin integrity", () => {
   it("does not round an under-margin offer up into eligibility", () => {
-    const offer = { code: "below", name: "Below threshold", priceUsdCents: 10000, estimatedInternalCostCents: 3501 };
+    const offer = {
+      code: "below",
+      name: "Below threshold",
+      priceUsdCents: 10000,
+      estimatedInternalCostCents: 3501,
+    };
     expect(revenueOfferMargin(offer)).toBe(64);
-    expect(planRevenueRecovery({ gapCents: 10000, availableUnits: { below: 1 }, catalogue: [offer] }).allocations).toEqual([]);
+    expect(
+      planRevenueRecovery({ gapCents: 10000, availableUnits: { below: 1 }, catalogue: [offer] })
+        .allocations,
+    ).toEqual([]);
     expect(revenueOfferMargin({ ...offer, estimatedInternalCostCents: -1 })).toBeNull();
   });
   it("accounts for negative net revenue and prioritizes recorded waiting replies", () => {
