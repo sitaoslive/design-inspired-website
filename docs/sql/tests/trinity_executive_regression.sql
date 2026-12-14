@@ -167,6 +167,8 @@ begin
 end $$;
 select 'TRINITY inbound sales regression passed' as result;
 
+-- Disposable auth fixture omits email; match the production Supabase auth.users shape.
+alter table auth.users add column if not exists email text;
 \ir ../migrations/20260101000058_content_sprint_checkout.sql
 \ir ../migrations/20260101000059_content_sprint_worker.sql
 do $$
