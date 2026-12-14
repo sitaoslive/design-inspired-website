@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { getDashboardFn } from "@/lib/console.functions";
 import { getSaasFunnelSummaryFn } from "@/lib/customer-projects.functions";
 import { formatUsdFromCents, MONTHLY_REVENUE_TARGET_CENTS } from "@/domain/pricing";
-import { analyzeRevenueGap } from "@/domain/revenue-agent";
+import { UNIVERSAL_SERVICE_CATALOGUE } from "@/domain/service-catalogue";
+import { analyzeRevenueGap, planRevenueRecovery } from "@/domain/revenue-agent";
 
 export const Route = createFileRoute("/_authenticated/console/dashboard")({
   component: ConsoleDashboardPage,
@@ -28,6 +30,7 @@ function ConsoleDashboardPage() {
     },
   });
 
+  const [capacity,setCapacity] = useState<Record<string,number>>({});
   const funnel = funnelQuery.data;
 
   const data = query.data;
@@ -41,10 +44,13 @@ function ConsoleDashboardPage() {
   const revAgent = analyzeRevenueGap({
     collectedMonthCents: data?.revenueThisMonthCents ?? 0,
     activeMrrCents: data?.mrrCents ?? 0,
-    repliesWaiting: replies,
+    repliesWaiting: 0,
     wowUpgradeEligibleCount: 0,
   });
 
+  const scenario = data ? planRevenueRecovery({gapCents:revAgent.gapCents,availableUnits:capacity}) : null;
+  if (query.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading workspace financial data…</p>;
+  if (query.isError || !data) return <div role="alert" className="rounded-xl border border-border bg-card p-5"><p>Financial data unavailable.</p><button type="button" onClick={()=>void query.refetch()} className="mt-3 text-primary underline">Retry</button></div>;
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-5">
@@ -101,7 +107,7 @@ function ConsoleDashboardPage() {
             <div key={m.code} className="rounded-xl border border-border bg-background p-3 text-xs">
               <p className="font-semibold">{m.name}</p>
               <p className="mt-1 font-mono text-primary">
-                {m.unitsNeeded} deals to close gap · {m.marginPct}% margin
+                {m.unitsNeeded} deals if using only this offer · {m.marginPct}% estimated margin
               </p>
             </div>
           ))}
@@ -113,6 +119,13 @@ function ConsoleDashboardPage() {
         </ul>
       </div>
 
+      <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
+        <p className="eyebrow">— Revenue recovery planner</p>
+        <h3 className="font-display text-2xl">Plan within your delivery capacity</h3>
+        <p className="text-xs text-muted-foreground">Enter the number of additional projects your team can deliver this month. These are planning assumptions, not booked sales. No outreach or payment is triggered.</p>
+        <div className="grid gap-3 md:grid-cols-2">{UNIVERSAL_SERVICE_CATALOGUE.map(offer=><label key={offer.code} className="block rounded-xl border border-border p-3 text-sm">{offer.name}<input type="number" min={0} max={10000} step={1} value={capacity[offer.code]??0} onChange={e=>setCapacity(prev=>({...prev,[offer.code]:Math.min(10000,Math.max(0,Math.floor(Number(e.target.value)||0)))}))} className="mt-2 w-full rounded-lg border border-border bg-background p-2"/></label>)}</div>
+        {scenario && <div className="space-y-2 text-sm"><p>Potential revenue: <strong>{formatUsdFromCents(scenario.potentialRevenueCents)}</strong> · Remaining gap: <strong>{formatUsdFromCents(scenario.uncoveredGapCents)}</strong></p>{scenario.allocations.map(row=><p key={row.code}>{UNIVERSAL_SERVICE_CATALOGUE.find(o=>o.code===row.code)?.name}: {row.units} projects · {formatUsdFromCents(row.potentialRevenueCents)} potential revenue · {formatUsdFromCents(row.estimatedCostCents)} estimated internal cost</p>)}<p className="text-xs text-muted-foreground">Scenario only. Owner approval required before any sales action.</p></div>}
+      </section>
       <div className="grid gap-6 md:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-5">
           <p className="eyebrow">— Revenue by Offer (This Month)</p>
@@ -183,7 +196,7 @@ function ConsoleDashboardPage() {
             <p className="mt-2 font-display text-3xl">{funnel?.planSwitches ?? 0}</p>
           </div>
           <div className="rounded-xl border border-border bg-background p-4">
-            <p className="eyebrow">Active Plan Users</p>
+            <p className="eyebrow">Users with saved plan selections</p>
             <p className="mt-2 font-display text-3xl">
               {(funnel?.activeSelectionsByPlan["spark"] ?? 0) +
                 (funnel?.activeSelectionsByPlan["director"] ?? 0) +
@@ -197,7 +210,7 @@ function ConsoleDashboardPage() {
               <p className="eyebrow">{slug} plan</p>
               <p className="mt-2 text-sm">
                 Sign-ups: <strong className="text-primary">{funnel?.signupsByPlan[slug] ?? 0}</strong>{" "}
-                · Current active: <strong>{funnel?.activeSelectionsByPlan[slug] ?? 0}</strong>
+                · Saved selections: <strong>{funnel?.activeSelectionsByPlan[slug] ?? 0}</strong>
               </p>
             </div>
           ))}
