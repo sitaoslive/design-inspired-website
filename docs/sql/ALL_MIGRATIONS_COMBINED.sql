@@ -1536,7 +1536,7 @@ alter table public.agent_tasks add column if not exists evidence_at timestamptz;
 -- Read-only, zero-token execution of a known internal specialist review.
 -- A completed analysis is distinct from completion of the recommended action.
 create or replace function public.run_specialist_review(p_workspace uuid,p_actor uuid,p_task uuid)
-returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $
+returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
 declare t public.agent_tasks%rowtype; w public.workspaces%rowtype; report jsonb; records jsonb:='[]'; n bigint:=0; collected bigint:=0; v_next_action text; day_local date; month_start timestamptz;
 begin
  if not exists(select 1 from public.workspace_members where workspace_id=p_workspace and user_id=p_actor and role='owner') then raise exception 'owner_required'; end if;
@@ -1576,7 +1576,7 @@ begin
  update public.agent_tasks set evidence=report,evidence_at=now(),updated_at=now() where id=t.id and workspace_id=p_workspace;
  insert into public.events(workspace_id,actor,entity,entity_id,type,payload) values(p_workspace,'user:'||p_actor::text,'agent_task',t.id,'agent.review_completed',jsonb_build_object('kind',t.review_kind,'value',n));
  return report;
-end $;
+end $$;
 revoke all on function public.run_specialist_review(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.run_specialist_review(uuid,uuid,uuid) to service_role;
 commit;
