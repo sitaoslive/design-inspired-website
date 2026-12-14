@@ -100,12 +100,16 @@ export function advanceInstagramState(plan: InstagramPlan, state: InstagramState
 }
 
 export function readInstagramMetric(raw: unknown): number | null {
-  if (!raw || typeof raw !== "object") return null;
-  const record = raw as Record<string, unknown>;
-  const rows = Array.isArray(record["data"]) ? record["data"] : [];
-  const item = rows[0] as Record<string, unknown> | undefined;
-  const values = Array.isArray(item?.["values"]) ? item["values"] : [];
-  const value = (values[0] as Record<string, unknown> | undefined)?.["value"] ?? (item?.["total_value"] as Record<string, unknown> | undefined)?.["value"];
+  const shape = z.object({
+    data: z.array(z.object({
+      values: z.array(z.object({ value: z.unknown() })).optional(),
+      total_value: z.object({ value: z.unknown() }).optional(),
+    })),
+  });
+  const parsed = shape.safeParse(raw);
+  if (!parsed.success) return null;
+  const row = parsed.data.data[0];
+  const value = row?.values?.[0]?.value ?? row?.total_value?.value;
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
