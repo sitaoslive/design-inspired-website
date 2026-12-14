@@ -16,7 +16,13 @@ jobs:
           node-version: "22"
       - run: npm ci
       - run: npm run lint
-      - run: npx prettier --check src/
+      - name: Check formatting (show exact patch on failure)
+        run: |
+          if ! npx prettier --check src/; then
+            npx prettier --write src/ >/dev/null
+            git diff -- src/
+            exit 1
+          fi
       - run: npx tsc --noEmit
       - run: npm run test
       - run: npm run build

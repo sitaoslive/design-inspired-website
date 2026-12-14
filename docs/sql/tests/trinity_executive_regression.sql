@@ -49,3 +49,38 @@ begin
  perform public.save_workspace_review_schedule(w,a,false,0);
 end $$;
 select 'TRINITY executive intelligence regression passed' as result;
+
+\ir ../migrations/20260101000048_nexus_durable_worker.sql
+\ir ../migrations/20260101000049_nexus_provider_polling.sql
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; g uuid; n uuid; tok uuid; r jsonb; job jsonb;
+ plan jsonb:='[{"stepOrder":1,"capabilityId":"deterministic_engine","assignedAgent":"trinity_ceo","tier":0,"requiresApproval":false,"estimatedCostCents":0,"description":"Fixture snapshot"},{"stepOrder":2,"capabilityId":"ltx_video","assignedAgent":"video_director","tier":3,"requiresApproval":true,"estimatedCostCents":10,"description":"Fixture render"}]';
+begin
+ if has_function_privilege('authenticated','public.claim_nexus_worker_step()','execute') or has_function_privilege('authenticated','public.claim_nexus_provider_poll()','execute') then raise exception 'worker exposed'; end if;
+ r:=public.enqueue_nexus_execution(w,a,'Worker fixture',plan,'Fixture');
+ g:=(r->>'graphId')::uuid;
+ if r->>'status'<>'awaiting_approval' then raise exception 'approval bypass'; end if;
+ if not public.enqueue_approved_nexus_graph(w,a,g) then raise exception 'enqueue failed'; end if;
+ job:=public.claim_nexus_worker_step();
+ if (job->>'graphId')::uuid is distinct from g or job->'step'->>'capabilityId'<>'deterministic_engine' then raise exception 'invalid first claim: %',job; end if;
+ n:=(job->>'nodeId')::uuid; tok:=(job->>'token')::uuid;
+ if public.claim_nexus_worker_step() is not null then raise exception 'duplicate claim'; end if;
+ update public.nexus_task_nodes set status='completed',actual_cost_cents=0 where id=n;
+ r:=public.advance_nexus_worker_step(g,tok);
+ if r->>'status'<>'queued' then raise exception 'next step not queued'; end if;
+ job:=public.claim_nexus_worker_step();
+ if job->'step'->>'capabilityId'<>'ltx_video' then raise exception 'dependency not advanced'; end if;
+ n:=(job->>'nodeId')::uuid;
+ update public.nexus_task_graphs set lease_expires_at=now()-interval '1 minute' where id=g;
+ if public.recover_nexus_worker_jobs()<>1 then raise exception 'expired lease not recovered'; end if;
+ if not exists(select 1 from public.nexus_task_nodes where id=n and status='waiting_provider' and attempt_count=1) then raise exception 'ambiguous provider request replayed'; end if;
+ if public.claim_nexus_worker_step() is not null then raise exception 'ambiguous request claimed'; end if;
+ update public.nexus_task_nodes set provider_request_id='fixture-provider-request',provider_model_id='ltx_video' where id=n;
+ job:=public.claim_nexus_provider_poll();
+ if (job->>'nodeId')::uuid is distinct from n then raise exception 'provider poll not claimed'; end if;
+ if public.claim_nexus_provider_poll() is not null then raise exception 'duplicate poll'; end if;
+ if not public.record_nexus_provider_observation(w,a,g,n,'fixture-provider-request','{"state":"result_available","resultUrl":"https://example.com/fixture.mp4"}') then raise exception 'provider evidence not recorded'; end if;
+ if not exists(select 1 from public.budget_reservations where graph_id=g and status='reserved') then raise exception 'unknown cost released'; end if;
+end $$;
+select 'NEXUS durable worker regression passed' as result;

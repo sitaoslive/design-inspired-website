@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { executeNexusCapabilityNodes } from "./nexus.server";
 import { getConsoleAdminClient } from "./supabase-console.server";
+import { pollSavedNexusRequest } from "./nexus-provider-poll.server";
 
 const claimSchema = z.object({
   graphId: z.string().uuid(),
@@ -26,9 +27,16 @@ export async function runNexusWorkerTick() {
   const db = getConsoleAdminClient();
   const { data: recovered, error: recoveryError } = await db.rpc("recover_nexus_worker_jobs");
   if (recoveryError) throw new Error("NEXUS recovery unavailable");
+  let polled = false;
+  let pollFailed = false;
+  try {
+    polled = await pollSavedNexusRequest(db);
+  } catch {
+    pollFailed = true;
+  }
   const { data, error } = await db.rpc("claim_nexus_worker_step");
   if (error) throw new Error("NEXUS queue unavailable");
-  if (!data) return { recovered: Number(recovered), processed: 0 };
+  if (!data) return { recovered: Number(recovered), processed: 0, polled, pollFailed };
   const job = claimSchema.parse(data);
   await executeNexusCapabilityNodes({
     db,
@@ -45,5 +53,5 @@ export async function runNexusWorkerTick() {
     p_token: job.token,
   });
   if (settleError) throw new Error("NEXUS step requires reconciliation");
-  return { recovered: Number(recovered), processed: 1 };
+  return { recovered: Number(recovered), processed: 1, polled, pollFailed };
 }
