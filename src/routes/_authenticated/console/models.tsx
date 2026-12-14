@@ -1,3 +1,4 @@
+import { IntegrationSetupPanel } from "@/components/console/IntegrationSetupPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -179,6 +180,7 @@ function ModelCommandCentrePage() {
         </div>
       )}
 
+      <IntegrationSetupPanel />
       {/* A. AI Gateway & Connection Wizard */}
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
