@@ -1,3 +1,4 @@
+import {MuseBusinessPanel} from "@/components/console/MuseBusinessPanel";
 import {NexusExecutionPanel} from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -98,6 +99,7 @@ function MuseAssistantPage() {
         </div>
       </div>
 
+      <MuseBusinessPanel conversationId={newThread?undefined:selectedConvId??state?.activeConversationId??undefined} disabled={sendMut.isPending||stateQuery.isError} onConversation={id=>{setNewThread(false);setSelectedConvId(id);}}/>
       <div className="grid gap-6 lg:grid-cols-[240px_1fr_320px]">
         {/* Conversations */}
         <div className="rounded-2xl border border-border bg-card p-3 space-y-2">
@@ -148,7 +150,7 @@ function MuseAssistantPage() {
                   <p className="mb-1 font-mono text-[10px] uppercase text-muted-foreground">
                     {msg.role === "owner" ? "Owner" : "MUSE"} · {msg.mode}
                   </p>
-                  <pre className="whitespace-pre-wrap font-sans">{msg.content}</pre>
+                  <pre className="whitespace-pre-wrap break-words font-sans">{msg.content}</pre>
                 </div>
               ))
             )}
@@ -158,6 +160,8 @@ function MuseAssistantPage() {
           {sendMut.isError && <p role="alert" className="text-sm text-destructive">{sendMut.error.message}</p>}
           <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-border pt-4">
             <input
+              aria-label="Message MUSE"
+              maxLength={4000}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={`[${mode}] Ask MUSE or give an executive objective…`}

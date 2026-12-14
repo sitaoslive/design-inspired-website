@@ -298,3 +298,25 @@ begin
  if has_table_privilege('authenticated','public.brand_knowledge_versions','select') then raise exception 'knowledge exposed'; end if;
 end $$;
 select 'Brand knowledge version regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; u uuid:='00000000-0000-4000-8000-000000000022'; req uuid:=gen_random_uuid(); result jsonb; duplicate jsonb; conv uuid;
+begin
+ result:=public.run_muse_internal_action(w,a,req,null,'snapshot',1);
+ conv:=(result->>'conversationId')::uuid;
+ if result->'snapshot'->>'targetCents'<>'4000000' then raise exception 'incorrect business snapshot'; end if;
+ duplicate:=public.run_muse_internal_action(w,a,req,null,'snapshot',1);
+ if duplicate is distinct from result or (select count(*) from public.muse_messages where conversation_id=conv)<>2 then raise exception 'duplicate internal action'; end if;
+ begin
+  perform public.run_muse_internal_action(w,a,req,null,'prepare_drafts',1);
+  raise exception 'expected request conflict';
+ exception when others then if sqlerrm<>'request_conflict' then raise; end if; end;
+ begin
+  perform public.get_muse_business_snapshot(w,u);
+  raise exception 'expected owner restriction';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ result:=public.run_muse_internal_action(w,a,gen_random_uuid(),conv,'daily_review',1);
+ if result->>'conversationId'<>conv::text then raise exception 'action not saved to conversation'; end if;
+ if has_table_privilege('authenticated','public.muse_messages','insert') then raise exception 'untrusted conversation write'; end if;
+end $$;
+select 'MUSE internal business action regression checks passed' as result;

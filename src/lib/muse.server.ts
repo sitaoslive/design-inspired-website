@@ -1,3 +1,4 @@
+import {readMuseBusinessSnapshot,museSnapshotSchema} from "@/services/muse-business.server";
 import {z} from "zod";
 import {normalizeProviderObservation} from "@/domain/provider-observation";
 import {getFalRequestStatus,getFalRequestResult,getLtxGenerationStatus} from "@/services/external-adapters.server";
@@ -23,6 +24,7 @@ import { analyzeRevenueGap } from "@/domain/revenue-agent";
 
 export async function getMuseWorkspaceState(conversationId?: string) {
   const ctx = await requireWorkspaceMember();
+  if(ctx.role!=="owner")throw new Error("Owner access required for MUSE");
 
   const [
     { data: conversations, error },
@@ -33,7 +35,7 @@ export async function getMuseWorkspaceState(conversationId?: string) {
     ctx.db
       .from("muse_conversations")
       .select("id, title, project_id, updated_at")
-      .eq("workspace_id", ctx.workspaceId)
+      .eq("workspace_id", ctx.workspaceId).eq("owner_user_id",ctx.userId)
       .order("updated_at", { ascending: false })
       .limit(20),
     ctx.db
@@ -79,13 +81,14 @@ export async function getMuseWorkspaceState(conversationId?: string) {
     conversationId ||
     (conversations && conversations[0] ? String(conversations[0].id) : null);
 
+  if(activeId){const {data:owned,error:ownedError}=await ctx.db.from("muse_conversations").select("id").eq("id",activeId).eq("workspace_id",ctx.workspaceId).eq("owner_user_id",ctx.userId).maybeSingle();if(ownedError||!owned)throw new Error("Conversation unavailable");}
   const { data: messages, error: messagesError } = activeId
     ? await ctx.db
         .from("muse_messages")
         .select("id, role, mode, content, graph_id, created_at")
         .eq("conversation_id", activeId)
         .eq("workspace_id", ctx.workspaceId)
-        .order("created_at", { ascending: true })
+        .order("created_at", { ascending: false })
         .limit(100)
     : { data: [], error: null };
   if(messagesError)throw new Error("Conversation history unavailable");
@@ -98,7 +101,7 @@ export async function getMuseWorkspaceState(conversationId?: string) {
       updated_at: String(c.updated_at),
     })),
     activeConversationId: activeId,
-    messages: (messages ?? []).map((m) => ({
+    messages: (messages ?? []).reverse().map((m) => ({
       id: String(m.id),
       role: m.role === "owner" ? ("owner" as const) : ("muse" as const),
       mode:
@@ -135,10 +138,10 @@ export async function sendMuseMessage(input: {
 }) {
   const ctx = await requireWorkspaceMember();
 
-  if(input.mode==='EXECUTE' && ctx.role!=='owner')throw new Error('Owner access required to execute tasks');
+  if(ctx.role!=='owner')throw new Error('Owner access required for MUSE');
   let convId = input.conversationId;
   if (convId) {
-    const { data: conversation, error } = await ctx.db.from("muse_conversations").select("id").eq("id", convId).eq("workspace_id", ctx.workspaceId).maybeSingle();
+    const { data: conversation, error } = await ctx.db.from("muse_conversations").select("id").eq("id", convId).eq("workspace_id", ctx.workspaceId).eq("owner_user_id",ctx.userId).maybeSingle();
     if (error || !conversation) throw new Error("Conversation unavailable");
   }
   if (!convId) {
@@ -167,39 +170,14 @@ export async function sendMuseMessage(input: {
 
   if (messageError) throw new Error("Could not save MUSE message");
 
-  // Gather compact relevant business context (Token Intelligence)
-  const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
-  const [{ data: brain, error: brainError }, { data: goals, error: goalsError }, { data: payments, error: paymentsError }, { count: repliedCount, error: repliesError }] =
-    await Promise.all([
-      ctx.db
-        .from("company_brain_entries")
-        .select("category, title, content")
-        .eq("workspace_id", ctx.workspaceId)
-        .limit(8),
-      ctx.db
-        .from("studio_goals")
-        .select("title, metric, current_value, target_value, owner_agent")
-        .eq("workspace_id", ctx.workspaceId)
-        .eq("status", "active")
-        .limit(8),
-      ctx.db
-        .from("payments")
-        .select("amount_usd_cents, refunded_usd_cents")
-        .eq("workspace_id", ctx.workspaceId)
-        .gte("paid_at", monthStart),
-      ctx.db
-        .from("prospects")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", ctx.workspaceId)
-        .eq("status", "replied"),
-    ]);
-
-  if (brainError || goalsError || paymentsError || repliesError) throw new Error("Could not verify MUSE business context");
-  let monthRevCents = 0;
-  for (const p of payments ?? []) {
-    monthRevCents += Number(p.amount_usd_cents ?? 0) - Number(p.refunded_usd_cents ?? 0);
-  }
-
+  // Exact live aggregates, plus bounded owner-provided context.
+  const [snapshot,{data:brain,error:brainError},{data:goals,error:goalsError}]=await Promise.all([
+   readMuseBusinessSnapshot(ctx.db,ctx.workspaceId,ctx.userId),
+   ctx.db.from("company_brain_entries").select("category,title,content").eq("workspace_id",ctx.workspaceId).limit(8),
+   ctx.db.from("studio_goals").select("title,metric,current_value,target_value,owner_agent").eq("workspace_id",ctx.workspaceId).eq("status","active").limit(8),
+  ]);
+  if(brainError||goalsError)throw new Error("Could not verify MUSE business context");
+  const monthRevCents=snapshot.collectedCents,repliedCount=snapshot.replies;
   const commercial = await getCommercialSettings(ctx.db,ctx.workspaceId);
   const revGap = analyzeRevenueGap({
     ...commercial,
@@ -210,6 +188,7 @@ export async function sendMuseMessage(input: {
   });
 
   const businessContext = [
+    "Current database snapshot (recorded data, not independently reconciled billing): "+JSON.stringify(snapshot),
     `Verified Financial Snapshot (${(revGap.targetCents / 100).toFixed(2)} Target): Collected = $${(monthRevCents / 100).toFixed(2)} (${revGap.attainmentPct}%), Remaining Gap = $${(revGap.gapCents / 100).toFixed(2)}, Replies waiting = ${repliedCount ?? 0}`,
     `Revenue Agent Recovery Focus: ${revGap.recoveryActions.join(" | ")}`,
     "MRR, upgrade eligibility and delivery capacity are not verified in this context. Do not present them as zero or recommend committed sales quantities.",
@@ -250,7 +229,7 @@ export async function sendMuseMessage(input: {
   await ctx.db
     .from("muse_conversations")
     .update({ updated_at: new Date().toISOString() })
-    .eq("id", convId);
+    .eq("id", convId).eq("workspace_id",ctx.workspaceId).eq("owner_user_id",ctx.userId);
 
   return {
     conversationId: convId,
@@ -415,4 +394,18 @@ export async function resumeNexusRemaining(graphId:string){
  const plan=resumeSchema.parse(data);
  await executeNexusCapabilityNodes({db:ctx.db,workspaceId:ctx.workspaceId,userId:ctx.userId,graphId,objective:plan.objective,businessContext:plan.context,steps:plan.steps});
  return finishNexusGraph(ctx.db,ctx.workspaceId,graphId);
+}
+
+export async function getMuseBusinessSnapshot(){
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ return readMuseBusinessSnapshot(ctx.db,ctx.workspaceId,ctx.userId);
+}
+const internalActionResult=z.object({conversationId:z.string().uuid(),action:z.enum(["snapshot","daily_review","prepare_drafts"]),snapshot:museSnapshotSchema,message:z.string()});
+export async function runMuseInternalAction(input:{requestId:string;conversationId?:string|undefined;action:"snapshot"|"daily_review"|"prepare_drafts";limit:number}){
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data,error}=await ctx.db.rpc("run_muse_internal_action",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_request:input.requestId,p_conversation:input.conversationId??null,p_action:input.action,p_limit:input.limit});
+ if(error||!data)throw new Error("Internal action not confirmed. Retry the same request or review conversation history.");
+ return internalActionResult.parse(data);
 }

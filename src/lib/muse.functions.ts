@@ -5,6 +5,8 @@ import {
   decideNexusTaskGraph,
   fetchMuseGmailInbox,
   getMuseWorkspaceState,
+  getMuseBusinessSnapshot,
+  runMuseInternalAction,
   getNexusExecutionDetails,
   checkNexusProviderResult,
   resolveNexusProviderResult,
@@ -64,3 +66,6 @@ export const checkNexusProviderResultFn=createServerFn({method:"POST"}).inputVal
 
 export const resolveNexusProviderResultFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({graphId:z.string().uuid(),nodeId:z.string().uuid(),costCents:z.number().int().min(0).max(100000000),evidence:z.string().trim().min(3).max(500)}).parse(d)).handler(({data})=>resolveNexusProviderResult(data));
 export const resumeNexusRemainingFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({graphId:z.string().uuid()}).parse(d)).handler(({data})=>resumeNexusRemaining(data.graphId));
+
+export const getMuseBusinessSnapshotFn=createServerFn({method:"GET"}).handler(()=>getMuseBusinessSnapshot());
+export const runMuseInternalActionFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({requestId:z.string().uuid(),conversationId:z.string().uuid().optional(),action:z.enum(["snapshot","daily_review","prepare_drafts"]),limit:z.number().int().min(1).max(5)}).parse(d)).handler(({data})=>runMuseInternalAction(data));

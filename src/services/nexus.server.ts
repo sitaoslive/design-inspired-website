@@ -1,3 +1,4 @@
+import {readMuseBusinessSnapshot} from "./muse-business.server";
 import {readProviderRequestId} from "@/domain/provider-observation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -153,7 +154,8 @@ export async function executeNexusCapabilityNodes(params: {
         nodeStatus = "blocked";
         summary = "No outreach sent or queued. Use the individual message approval flow in Studio Console Queue.";
       } else if (step.capabilityId === "deterministic_engine") {
-        summary = "Used the supplied business context. No independent database query or external action executed.";
+        const evidence=await readMuseBusinessSnapshot(params.db,params.workspaceId,params.userId);
+        summary="Live recorded business snapshot: "+JSON.stringify(evidence);
       } else if (step.capabilityId === "neokens_inference") {
         const ai = await executeIntelligentTask({
           db: params.db,
