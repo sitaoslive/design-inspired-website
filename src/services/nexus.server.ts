@@ -35,60 +35,14 @@ export async function reserveWorkspaceBudget(
   graphId: string | null,
   cents: number,
 ): Promise<{ reserved: boolean; reservationId?: string; reason?: string }> {
-  const todayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`;
-  const [{ data: cfg }, { data: activeRes }, { data: todayLogs }] = await Promise.all([
-    db
-      .from("neokens_gateway_config")
-      .select("daily_limit_cents")
-      .eq("workspace_id", workspaceId)
-      .maybeSingle(),
-    db
-      .from("budget_reservations")
-      .select("reserved_cents")
-      .eq("workspace_id", workspaceId)
-      .eq("status", "reserved"),
-    db
-      .from("ai_execution_logs")
-      .select("actual_cost_usd_cents, estimated_cost_usd_cents")
-      .eq("workspace_id", workspaceId)
-      .gte("created_at", todayStart),
-  ]);
-
-  const dailyLimit = typeof cfg?.daily_limit_cents === "number" ? cfg.daily_limit_cents : 5000;
-  if (dailyLimit === 0) {
-    return { reserved: false, reason: "emergency_spending_stop_active" };
+  if (!Number.isSafeInteger(cents) || cents < 0) return { reserved: false, reason: "invalid_cost" };
+  const { data, error } = await db.rpc("reserve_nexus_budget", {
+    p_workspace: workspaceId, p_graph: graphId, p_cents: cents,
+  });
+  if (error || !data || data.reserved !== true) {
+    return { reserved: false, reason: error ? "budget_reservation_failed" : String(data?.reason ?? "budget_reservation_failed") };
   }
-  if (cents <= 0) return { reserved: true };
-
-  let currentlyReserved = 0;
-  for (const r of activeRes ?? []) {
-    currentlyReserved += Number(r.reserved_cents ?? 0);
-  }
-  let spentToday = 0;
-  for (const log of todayLogs ?? []) {
-    spentToday += Number(log.actual_cost_usd_cents ?? log.estimated_cost_usd_cents ?? 0);
-  }
-
-  if (dailyLimit > 0 && spentToday + currentlyReserved + cents > dailyLimit) {
-    return { reserved: false, reason: "daily_budget_limit_exceeded" };
-  }
-
-  const { data, error } = await db
-    .from("budget_reservations")
-    .insert({
-      workspace_id: workspaceId,
-      graph_id: graphId,
-      reserved_cents: cents,
-      status: "reserved",
-    })
-    .select("id")
-    .single();
-
-  if (error || !data) {
-    return { reserved: false, reason: "budget_reservation_failed" };
-  }
-
-  return { reserved: true, reservationId: String(data.id) };
+  return { reserved: true, ...(typeof data.reservationId === "string" ? { reservationId: data.reservationId } : {}) };
 }
 
 export async function releaseBudgetReservation(
@@ -234,7 +188,7 @@ export async function runNexusOrchestration(params: {
   objective: string;
   businessContext: string;
 }): Promise<NexusExecutionOutcome> {
-  const dedupeKey = `${params.workspaceId}:${params.mode}:${params.objective.trim().toLowerCase()}`;
+  const dedupeKey = JSON.stringify([params.workspaceId, params.userId, params.mode, params.objective, params.businessContext]);
   const existing = IN_FLIGHT_FINGERPRINTS.get(dedupeKey);
   if (existing) {
     return existing;
