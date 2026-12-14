@@ -1,3 +1,4 @@
+import { ProspectQualificationForm } from "@/components/console/ProspectQualificationForm";
 import { readFormValue } from "@/components/console/AdminSettingsFormUtils";
 import { AcquisitionPanel } from "@/components/console/AcquisitionPanel";
 import { PaidResearchPanel } from "@/components/console/PaidResearchPanel";
@@ -9,7 +10,6 @@ import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
   addProspectContactFn,
   createManualProspectFn,
-  qualifyProspectFn,
   disqualifyProspectFn,
   getProspectDetailFn,
   listProspectsFn,
@@ -102,25 +102,6 @@ function ProspectsPage() {
     }) => {
       const headers = await getConsoleAuthHeaders();
       return addProspectContactFn({ data: input, headers });
-    },
-    onSuccess: async () => {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["console-prospect-detail", selectedId] }),
-        qc.invalidateQueries({ queryKey: ["console-prospects"] }),
-      ]);
-    },
-  });
-
-  const qualifyMut = useMutation({
-    mutationFn: async (input: {
-      prospectId: string;
-      offerCode: string;
-      designScore: number;
-      opportunityScore: number;
-      rationale: string;
-    }) => {
-      const headers = await getConsoleAuthHeaders();
-      return qualifyProspectFn({ data: input, headers });
     },
     onSuccess: async () => {
       await Promise.all([
@@ -509,112 +490,7 @@ function ProspectsPage() {
                     : "Not yet qualified. Score the opportunity and confirm a profitable offer."}
                 </p>
               </div>
-              {detailQuery.data.prospect.status !== "do_not_contact" &&
-                detailQuery.data.prospect.status !== "disqualified" && (
-                  <form
-                    className="space-y-2 rounded-xl border border-border p-3"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const form = new FormData(event.currentTarget);
-                      qualifyMut.mutate({
-                        prospectId: String(detailQuery.data.prospect.id),
-                        offerCode: readFormValue(form, "offerCode"),
-                        designScore: Number(form.get("designScore")),
-                        opportunityScore: Number(form.get("opportunityScore")),
-                        rationale: readFormValue(form, "rationale"),
-                      });
-                    }}
-                  >
-                    <label className="block text-xs font-semibold">
-                      Profitable offer
-                      <select
-                        name="offerCode"
-                        required
-                        className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs"
-                      >
-                        {detailQuery.data.offers
-                          .filter((offer) => offer.profitable)
-                          .map((offer) => (
-                            <option key={offer.code} value={offer.code}>
-                              {offer.name} · ${(offer.priceUsdCents / 100).toFixed(0)}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    {detailQuery.data.offers.filter((offer) => offer.profitable).length === 0 && (
-                      <p className="text-xs text-destructive">
-                        No active profitable offer matches this segment. Update the offer catalogue
-                        first.
-                      </p>
-                    )}
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="text-xs font-semibold">
-                        Design / brand opportunity
-                        <select
-                          name="designScore"
-                          defaultValue="3"
-                          className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs"
-                        >
-                          {[1, 2, 3, 4, 5].map((value) => (
-                            <option key={value} value={value}>
-                              {value}/5
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="text-xs font-semibold">
-                        Commercial opportunity
-                        <select
-                          name="opportunityScore"
-                          defaultValue="3"
-                          className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs"
-                        >
-                          {[1, 2, 3, 4, 5].map((value) => (
-                            <option key={value} value={value}>
-                              {value}/5
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                    <textarea
-                      name="rationale"
-                      required
-                      minLength={10}
-                      maxLength={2000}
-                      rows={3}
-                      placeholder="Explain the public evidence, fit, visible opportunity and why this offer makes commercial sense."
-                      className="w-full rounded-lg border border-border bg-background p-2 text-xs"
-                    />
-                    <button
-                      type="submit"
-                      disabled={
-                        qualifyMut.isPending ||
-                        detailQuery.data.offers.every((offer) => !offer.profitable) ||
-                        !detailQuery.data.channels.some((channel) => channel.kind === "email")
-                      }
-                      className="rounded-full bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50"
-                    >
-                      {qualifyMut.isPending ? "Scoring…" : "Save owner qualification"}
-                    </button>
-                    {!detailQuery.data.channels.some((channel) => channel.kind === "email") && (
-                      <p className="text-[10px] text-muted-foreground">
-                        Add a published business email with its evidence source before
-                        qualification.
-                      </p>
-                    )}
-                    {qualifyMut.isError && (
-                      <p role="alert" className="text-xs text-destructive">
-                        {qualifyMut.error.message}
-                      </p>
-                    )}
-                    {qualifyMut.isSuccess && (
-                      <p role="status" className="text-xs text-primary">
-                        Score saved: {qualifyMut.data.total}/15 · {qualifyMut.data.status}
-                      </p>
-                    )}
-                  </form>
-                )}
+              <ProspectQualificationForm key={String(detailQuery.data.prospect.id)} detail={detailQuery.data} />
               <div>
                 <p className="eyebrow">— Events Timeline</p>
                 <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-xs text-muted-foreground">
