@@ -16,3 +16,33 @@ do $$begin
  if (select count(*) from public.plans)<>3 then raise exception 'default plans missing'; end if;
 end $$;
 select 'Full SQL installation regression checks passed' as result;
+
+-- Exercise the actual complete schema, not the smaller credit fixtures.
+insert into auth.users(id) values ('00000000-0000-4000-8000-000000000021'),('00000000-0000-4000-8000-000000000022');
+insert into public.workspaces(id,name) values('00000000-0000-4000-8000-000000000023','Test workspace'),('00000000-0000-4000-8000-000000000024','Other workspace');
+insert into public.workspace_members(workspace_id,user_id,role) values('00000000-0000-4000-8000-000000000023','00000000-0000-4000-8000-000000000021','owner');
+insert into public.prospects(workspace_id,company_name,domain,segment,source,source_url,status) values('00000000-0000-4000-8000-000000000023','Visible','visible.example','ecommerce','manual','https://visible.example','replied'),('00000000-0000-4000-8000-000000000024','Hidden','hidden.example','ecommerce','manual','https://hidden.example','replied');
+insert into public.agent_tasks(id,workspace_id,agent,title,review_kind) values('00000000-0000-4000-8000-000000000025','00000000-0000-4000-8000-000000000023','closer','Review replies','reply');
+grant usage on schema public to service_role;
+grant select on public.workspaces,public.workspace_members,public.prospects to service_role;
+grant select,update on public.agent_tasks to service_role;
+grant insert on public.events to service_role;
+grant usage on all sequences in schema public to service_role;
+set role service_role;
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; t uuid:='00000000-0000-4000-8000-000000000025'; e jsonb;
+begin
+ e:=public.run_specialist_review(w,a,t);
+ if (e->>'value')::int<>1 or e->'records'->0->>'label'<>'Visible' then raise exception 'tenant isolation or review count failed'; end if;
+ if (select status from public.agent_tasks where id=t)<>'queued' then raise exception 'analysis incorrectly completed action'; end if;
+ if (select evidence from public.agent_tasks where id=t) is distinct from e then raise exception 'evidence not persisted'; end if;
+ begin
+  perform public.run_specialist_review(w,'00000000-0000-4000-8000-000000000022',t);
+  raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+end $$;
+reset role;
+do $$begin
+ if has_function_privilege('authenticated','public.run_specialist_review(uuid,uuid,uuid)','execute') then raise exception 'unsafe specialist execution privilege'; end if;
+end $$;
+select 'Specialist evidence regression checks passed' as result;

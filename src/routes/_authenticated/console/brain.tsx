@@ -10,6 +10,7 @@ import {
   deleteBrainEntryFn,
   getBrainAndGoalsFn,
   runCeoBriefingFn,
+  runSpecialistReviewFn,
   updateAgentTaskStatusFn,
   updateStudioGoalFn,
 } from "@/lib/console.functions";
@@ -74,7 +75,7 @@ function BrainAndCeoPage() {
         data: {
           title: goalTitle,
           metric: goalMetric,
-          targetValue: Number(goalTarget) || 100,
+          targetValue: Number(goalTarget),
           currentValue: 0,
           ownerAgent: "trinity_ceo",
         },
@@ -98,6 +99,7 @@ function BrainAndCeoPage() {
     },
   });
 
+  const evidenceMut=useMutation({mutationFn:async(taskId:string)=>runSpecialistReviewFn({headers:await getConsoleAuthHeaders(),data:{taskId}}),onSuccess:()=>qc.invalidateQueries({queryKey:["console-brain-goals"]})});
   const taskStatusMut = useMutation({
     mutationFn: async (input: {
       taskId: string;
@@ -136,6 +138,8 @@ function BrainAndCeoPage() {
 
   const data = query.data;
 
+  if(query.isPending)return <p role="status">Loading Company Brain…</p>;
+  if(query.isError)return <div role="alert" className="space-y-2"><p>{query.error.message}</p><button type="button" onClick={()=>void query.refetch()} className="underline text-primary">Retry</button></div>;
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
@@ -177,6 +181,7 @@ function BrainAndCeoPage() {
             {ceoMut.isPending ? "Thinking…" : "Ask Trinity CEO"}
           </button>
         </form>
+        {ceoMut.isError&&<p role="alert" className="text-sm text-destructive">{ceoMut.error.message}</p>}
         {ceoMut.data && (
           <div className="mt-4 rounded-xl border border-border bg-background p-4 text-sm">
             <p className="mb-2 font-mono text-[11px] text-muted-foreground">
@@ -318,7 +323,8 @@ function BrainAndCeoPage() {
 
       <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
         <p className="eyebrow">— Specialist Task Registry ({data?.agentTasks.length ?? 0})</p>
-        <p className="text-xs text-muted-foreground">Queued tasks require review and manual action. Marking a task done is a human acknowledgement, not proof of autonomous execution.</p>
+        <p className="text-xs text-muted-foreground">Run a specialist review to retrieve current database evidence without AI tokens. Completing the recommended action still requires your confirmation.</p>
+        {evidenceMut.isError&&<p role="alert" className="text-xs text-destructive">{evidenceMut.error.message}</p>}
         {taskStatusMut.isError&&<p role="alert" className="text-xs text-destructive">{taskStatusMut.error.message}</p>}
         <div className="grid gap-2 md:grid-cols-[1fr_200px_auto]">
           <input
@@ -362,18 +368,20 @@ function BrainAndCeoPage() {
           {(data?.agentTasks ?? []).map((t) => (
             <div
               key={t.id}
-              className="flex items-center justify-between rounded-xl border border-border bg-background px-4 py-2.5 text-xs"
+              className="space-y-3 rounded-xl border border-border bg-background px-4 py-3 text-xs"
             >
               <div>
                 <span className="font-mono text-primary">[{t.agent}]</span>{" "}
                 <strong>{t.title}</strong> · status: {t.status}
                 {t.review_id&&<p className="mt-1 text-muted-foreground">Daily review priority · Requires human action</p>}
                 {t.result_summary&&<p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.result_summary}</p>}
+                {t.evidence&&<div className="mt-2 space-y-2 rounded-lg border border-border p-3"><p className="font-semibold">Evidence checked: {new Date(t.evidence.capturedAt).toLocaleString()}</p><p>{t.evidence.unit==="cents"?formatUsdFromCents(t.evidence.value):`${t.evidence.value} matching records`}</p>{t.evidence.records.map(r=><div key={r.id} className="border-t border-border pt-1"><strong>{r.label}</strong><p>{r.detail}</p></div>)}{t.evidence.unit==="records"&&t.evidence.value>t.evidence.records.length&&<p className="text-muted-foreground">Showing up to 20 matching records.</p>}<p>{t.evidence.nextAction}</p></div>}
               </div>
+              {t.review_id&&["queued","running"].includes(t.status)&&<button type="button" disabled={evidenceMut.isPending||taskStatusMut.isPending} onClick={()=>evidenceMut.mutate(t.id)} className="rounded-full bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50">{evidenceMut.isPending&&evidenceMut.variables===t.id?"Checking…":t.evidence?"Refresh review":"Run specialist review"}</button>}
               {t.status !== "completed" && (
                 <button
                   type="button"
-                  disabled={taskStatusMut.isPending}
+                  disabled={taskStatusMut.isPending||evidenceMut.isPending}
                   onClick={() => taskStatusMut.mutate({ taskId: t.id, status: "completed" })}
                   className="rounded-full border border-border px-3 py-1 hover:border-primary"
                 >

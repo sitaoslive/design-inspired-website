@@ -1,11 +1,12 @@
 import {
-  isMissingTableError,
   requireWorkspaceMember,
 } from "@/services/supabase-console.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
 import { getIntegrationsHealth, type AdapterHealth } from "@/services/external-adapters.server";
+import {z} from "zod";
 import type { CompanyBrainRow, StudioGoalRow } from "@/lib/console-types";
 
+const evidenceSchema=z.object({kind:z.string(),value:z.number().int(),unit:z.enum(["cents","records"]),records:z.array(z.object({id:z.string(),label:z.string(),detail:z.string()})),nextAction:z.string(),capturedAt:z.string(),collectedCents:z.number().nullable()});
 export interface AgentTaskRow {
   id: string;
   agent: StudioGoalRow["owner_agent"];
@@ -14,6 +15,7 @@ export interface AgentTaskRow {
   result_summary: string | null;
   created_at: string;
   review_id?: string | null;
+  evidence: z.infer<typeof evidenceSchema> | null;
 }
 
 export async function getBrainAndGoalsData(): Promise<{
@@ -40,7 +42,7 @@ export async function getBrainAndGoalsData(): Promise<{
       .order("created_at", { ascending: false }),
     ctx.db
       .from("agent_tasks")
-      .select("id, agent, title, status, result_summary, created_at, review_id")
+      .select("id, agent, title, status, result_summary, created_at, review_id, evidence")
       .eq("workspace_id", ctx.workspaceId)
       .order("created_at", { ascending: false })
       .limit(30),
@@ -53,20 +55,7 @@ export async function getBrainAndGoalsData(): Promise<{
       .limit(500),
   ]);
 
-  if (error) {
-    if (isMissingTableError(error)) {
-      return {
-        brainEntries: [],
-        goals: [],
-        agentTasks: [],
-        integrations,
-        modelCostThisMonthCents: 0,
-        cacheHitRatePct: 0,
-      };
-    }
-    throw new Error(error.message);
-  }
-
+  if(error)throw new Error("Company Brain data unavailable. Check database migrations.");
   if(goalsError||tasksError||usageError)throw new Error("Company Brain data unavailable");
   let totalCost = 0;
   let hits = 0;
@@ -93,6 +82,7 @@ export async function getBrainAndGoalsData(): Promise<{
     result_summary: typeof t.result_summary === "string" ? t.result_summary : null,
     created_at: String(t.created_at),
     review_id:typeof t.review_id==="string"?t.review_id:null,
+    evidence:t.evidence==null?null:evidenceSchema.parse(t.evidence),
   }));
 
   return {
@@ -308,4 +298,12 @@ export async function runDailyOperationsReview() {
  const {data,error}=await ctx.db.rpc("run_daily_operations_review",{p_workspace:ctx.workspaceId,p_actor:ctx.userId});
  if(error||!data)throw new Error("Daily review could not be generated. Check workspace timezone and database configuration.");
  return {ok:true};
+}
+
+export async function runSpecialistReview(taskId:string){
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data,error}=await ctx.db.rpc("run_specialist_review",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_task:taskId});
+ if(error||!data)throw new Error("Review unavailable. Check the task state and migration 0019.");
+ return evidenceSchema.parse(data);
 }

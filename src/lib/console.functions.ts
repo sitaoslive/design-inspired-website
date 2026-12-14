@@ -49,6 +49,7 @@ import {
   getBrainAndGoalsData,
   getDailyOperationsReview,
   runDailyOperationsReview,
+  runSpecialistReview,
   updateAgentTaskStatus,
   updateStudioGoalProgress,
 } from "./console-brain.server";
@@ -263,3 +264,5 @@ export const submitProjectIntakeFn=createServerFn({method:"POST"}).inputValidato
 export const getOwnerProjectIntakeFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({projectId:z.string().uuid()}).parse(d)).handler(({data})=>getOwnerProjectIntake(data.projectId));
 export const acceptProjectIntakeFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({projectId:z.string().uuid(),version:z.number().int().positive()}).parse(d)).handler(({data})=>acceptProjectIntake(data.projectId,data.version));
 export const revokeProjectPortalFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({projectId:z.string().uuid()}).parse(d)).handler(({data})=>revokeProjectPortal(data.projectId));
+
+export const runSpecialistReviewFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({taskId:z.string().uuid()}).parse(d)).handler(({data})=>runSpecialistReview(data.taskId));
