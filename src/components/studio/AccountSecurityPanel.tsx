@@ -89,11 +89,12 @@ export function AccountSecurityPanel() {
   }
 
   async function refreshChallenge() {
-    if (!factor) return;
+    const factorId = enrollment?.id ?? factor?.id;
+    if (!factorId) return;
     setBusy(true);
     setError(null);
     try {
-      const challenge = await supabase.auth.mfa.challenge({ factorId: factor.id });
+      const challenge = await supabase.auth.mfa.challenge({ factorId });
       if (challenge.error) throw challenge.error;
       setChallengeId(challenge.data.id);
       setNotice("A new verification challenge is ready. Enter the current six-digit authenticator code.");
@@ -204,7 +205,7 @@ export function AccountSecurityPanel() {
             >
               {busy ? "Verifying…" : enrollment ? "Verify and enable" : "Verify session"}
             </button>
-            {!enrollment && factor && (
+            {activeFactorId && (
               <button
                 type="button"
                 disabled={busy}
