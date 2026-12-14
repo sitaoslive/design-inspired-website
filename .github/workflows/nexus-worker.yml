@@ -1,0 +1,29 @@
+name: NEXUS durable worker
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nexus-worker-production
+  cancel-in-progress: false
+jobs:
+  tick:
+    if: vars.TRINITY_NEXUS_WORKER_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Process one bounded worker tick
+        env:
+          WORKER_URL: ${{ vars.TRINITY_NEXUS_WORKER_URL }}
+          CRON_SECRET: ${{ secrets.TRINITY_CRON_SECRET }}
+        run: |
+          set -eu
+          test -n "$CRON_SECRET"
+          case "$WORKER_URL" in
+            https://*/api/v1/internal/nexus-worker) ;;
+            *) echo "Invalid HTTPS worker URL"; exit 1 ;;
+          esac
+          curl --fail-with-body --silent --show-error --max-time 180 \
+            --request POST --header "Authorization: Bearer $CRON_SECRET" "$WORKER_URL"

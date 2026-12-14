@@ -26,6 +26,7 @@ describe("Console & Portal routes", () => {
     const paths = [
       "/console",
       "/console/muse",
+      "/console/trinity",
       "/console/queue",
       "/console/prospects",
       "/console/pipeline",
