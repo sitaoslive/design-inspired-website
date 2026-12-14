@@ -32,7 +32,10 @@ type Input = {
   confirmedFrames: true;
 };
 export async function renderSocialMotion(input: Input) {
-  const userId = await requireCustomerUserId();
+  return renderOwnedSocialMotion(input, await requireCustomerUserId());
+}
+
+export async function renderOwnedSocialMotion(input: Input, userId: string) {
   const db = getConsoleAdminClient();
   if (process.env["TRINITY_SOCIAL_VIDEO_ENABLED"] !== "true" || !process.env["FAL_KEY"])
     throw new Error("Social motion rendering is disabled");
@@ -148,7 +151,7 @@ export async function renderSocialMotion(input: Input) {
     })
     .select("id")
     .maybeSingle();
-  if (inserted.error?.code === "23505") return readSocialMotionJob(id);
+  if (inserted.error?.code === "23505") return readOwnedSocialMotionJob(id, userId);
   if (inserted.error || !inserted.data) throw new Error("Could not create motion job");
   let submitted = false;
   try {
@@ -212,7 +215,10 @@ export async function renderSocialMotion(input: Input) {
   }
 }
 export async function readSocialMotionJob(id: string) {
-  const userId = await requireCustomerUserId();
+  return readOwnedSocialMotionJob(id, await requireCustomerUserId());
+}
+
+export async function readOwnedSocialMotionJob(id: string, userId: string) {
   const db = getConsoleAdminClient();
   const { data: job, error } = await db
     .from("studio_jobs")
