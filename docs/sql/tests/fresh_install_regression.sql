@@ -46,3 +46,15 @@ do $$begin
  if has_function_privilege('authenticated','public.run_specialist_review(uuid,uuid,uuid)','execute') then raise exception 'unsafe specialist execution privilege'; end if;
 end $$;
 select 'Specialist evidence regression checks passed' as result;
+
+insert into public.agent_tasks(id,workspace_id,agent,title,review_kind) values('00000000-0000-4000-8000-000000000026','00000000-0000-4000-8000-000000000023','trinity_ceo','Review revenue','gap');
+grant select on public.payments to service_role;
+set role service_role;
+do $$
+declare e jsonb;
+begin
+ e:=public.run_specialist_review('00000000-0000-4000-8000-000000000023','00000000-0000-4000-8000-000000000021','00000000-0000-4000-8000-000000000026');
+ if e->>'unit'<>'cents' or (e->>'value')::int<>4000000 or (e->>'collectedCents')::int<>0 then raise exception 'revenue evidence incorrect'; end if;
+end $$;
+reset role;
+select 'Specialist revenue evidence regression checks passed' as result;
