@@ -14,9 +14,14 @@ export async function renderSocialImage(input: Input) {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
   if (process.env["TRINITY_SOCIAL_RENDER_ENABLED"] !== "true" || !process.env["FAL_KEY"]) throw new Error("Social image rendering is disabled until a media provider and budget are configured.");
-  const { data: asset, error } = await db.from("studio_assets").select("id,user_id,project_id,brand_id,studio,content_text,review_status,review_revision").eq("id", input.assetId).eq("user_id", userId).maybeSingle();
+  const { data: asset, error } = await db.from("studio_assets").select("id,user_id,job_id,project_id,brand_id,studio,content_text,review_status,review_revision").eq("id", input.assetId).eq("user_id", userId).maybeSingle();
   if (error || !asset || asset.studio !== "Social Studio" || asset.review_status !== "approved" || Number(asset.review_revision) !== input.revision) throw new Error("Approve the current saved social production specification before rendering.");
   const raw = String(asset.content_text ?? "");
+  const [original, review] = await Promise.all([
+    db.from("studio_jobs").select("output_text,status").eq("id", asset.job_id).eq("user_id", userId).maybeSingle(),
+    db.from("studio_asset_review_history").select("review_status").eq("asset_id", asset.id).eq("user_id", userId).eq("revision", input.revision).maybeSingle(),
+  ]);
+  if (original.error || review.error || original.data?.status !== "succeeded" || original.data.output_text !== raw || review.data?.review_status !== "approved") throw new Error("The approved specification could not be matched to its original production job.");
   const quality = validateSocialPackage(raw, "");
   if (!quality.passed) throw new Error("The saved production specification failed validation.");
   const parsed = socialPackageSchema.parse(JSON.parse(raw));
