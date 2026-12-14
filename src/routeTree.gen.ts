@@ -36,6 +36,7 @@ import { Route as AuthenticatedConsoleProspectsRouteImport } from './routes/_aut
 import { Route as AuthenticatedConsoleQueueRouteImport } from './routes/_authenticated/console/queue'
 import { Route as ApiV1WebhooksGhlRouteImport } from './routes/api/v1/webhooks/ghl'
 import { Route as ApiV1WebhooksN8nRouteImport } from './routes/api/v1/webhooks/n8n'
+import { Route as ApiV1WebhooksMetaRouteImport } from './routes/api/v1/webhooks/meta'
 import { Route as ApiV1WebhooksStripeRouteImport } from './routes/api/v1/webhooks/stripe'
 
 const IndexRoute = IndexRouteImport.update({
@@ -182,6 +183,11 @@ const ApiV1WebhooksN8nRoute = ApiV1WebhooksN8nRouteImport.update({
   path: '/api/v1/webhooks/n8n',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1WebhooksMetaRoute = ApiV1WebhooksMetaRouteImport.update({
+  id: '/api/v1/webhooks/meta',
+  path: '/api/v1/webhooks/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1WebhooksStripeRoute = ApiV1WebhooksStripeRouteImport.update({
   id: '/api/v1/webhooks/stripe',
   path: '/api/v1/webhooks/stripe',
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/console/': typeof AuthenticatedConsoleIndexRoute
   '/api/v1/webhooks/ghl': typeof ApiV1WebhooksGhlRoute
   '/api/v1/webhooks/n8n': typeof ApiV1WebhooksN8nRoute
+  '/api/v1/webhooks/meta': typeof ApiV1WebhooksMetaRoute
   '/api/v1/webhooks/stripe': typeof ApiV1WebhooksStripeRoute
 }
 export interface FileRoutesByTo {
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/console': typeof AuthenticatedConsoleIndexRoute
   '/api/v1/webhooks/ghl': typeof ApiV1WebhooksGhlRoute
   '/api/v1/webhooks/n8n': typeof ApiV1WebhooksN8nRoute
+  '/api/v1/webhooks/meta': typeof ApiV1WebhooksMetaRoute
   '/api/v1/webhooks/stripe': typeof ApiV1WebhooksStripeRoute
 }
 export interface FileRoutesById {
@@ -274,6 +282,7 @@ export interface FileRoutesById {
   '/_authenticated/console/': typeof AuthenticatedConsoleIndexRoute
   '/api/v1/webhooks/ghl': typeof ApiV1WebhooksGhlRoute
   '/api/v1/webhooks/n8n': typeof ApiV1WebhooksN8nRoute
+  '/api/v1/webhooks/meta': typeof ApiV1WebhooksMetaRoute
   '/api/v1/webhooks/stripe': typeof ApiV1WebhooksStripeRoute
 }
 export interface FileRouteTypes {
@@ -305,6 +314,7 @@ export interface FileRouteTypes {
     | '/console/'
     | '/api/v1/webhooks/ghl'
     | '/api/v1/webhooks/n8n'
+    | '/api/v1/webhooks/meta'
     | '/api/v1/webhooks/stripe'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -333,6 +343,7 @@ export interface FileRouteTypes {
     | '/console'
     | '/api/v1/webhooks/ghl'
     | '/api/v1/webhooks/n8n'
+    | '/api/v1/webhooks/meta'
     | '/api/v1/webhooks/stripe'
   id:
     | '__root__'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/_authenticated/console/'
     | '/api/v1/webhooks/ghl'
     | '/api/v1/webhooks/n8n'
+    | '/api/v1/webhooks/meta'
     | '/api/v1/webhooks/stripe'
   fileRoutesById: FileRoutesById
 }
@@ -382,6 +394,7 @@ export interface RootRouteChildren {
   PortalTokenRoute: typeof PortalTokenRoute
   ApiV1WebhooksGhlRoute: typeof ApiV1WebhooksGhlRoute
   ApiV1WebhooksN8nRoute: typeof ApiV1WebhooksN8nRoute
+  ApiV1WebhooksMetaRoute: typeof ApiV1WebhooksMetaRoute
   ApiV1WebhooksStripeRoute: typeof ApiV1WebhooksStripeRoute
 }
 
@@ -576,6 +589,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1WebhooksN8nRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/webhooks/meta': {
+      id: '/api/v1/webhooks/meta'
+      path: '/api/v1/webhooks/meta'
+      fullPath: '/api/v1/webhooks/meta'
+      preLoaderRoute: typeof ApiV1WebhooksMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/webhooks/stripe': {
       id: '/api/v1/webhooks/stripe'
       path: '/api/v1/webhooks/stripe'
@@ -647,6 +667,7 @@ const rootRouteChildren: RootRouteChildren = {
   PortalTokenRoute: PortalTokenRoute,
   ApiV1WebhooksGhlRoute: ApiV1WebhooksGhlRoute,
   ApiV1WebhooksN8nRoute: ApiV1WebhooksN8nRoute,
+  ApiV1WebhooksMetaRoute: ApiV1WebhooksMetaRoute,
   ApiV1WebhooksStripeRoute: ApiV1WebhooksStripeRoute,
 }
 export const routeTree = rootRouteImport
