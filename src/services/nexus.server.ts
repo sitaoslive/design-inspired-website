@@ -207,7 +207,7 @@ export async function executeNexusCapabilityNodes(params: {
           agentId: step.assignedAgent,
           taskCategory: step.tier >= 3 ? "strategic_reasoning" : "business_analysis",
           routingMode: step.tier >= 3 ? "premium" : "balanced",
-          instructions: `${TRINITY_EXECUTIVE_POLICY} Summarize only verified execution outcomes.`,
+          instructions: `${TRINITY_EXECUTIVE_POLICY} Perform the approved step as a private draft; distinguish creative proposals from verified facts and never claim an external action occurred.`,
           prompt: `Context:\n${params.businessContext}\n\nStep: ${step.description}\nObjective: ${params.objective}`,
         });
         summary = ai.text;
@@ -306,7 +306,7 @@ export async function runNexusOrchestration(params: {
         answer: [
           proposed.plan.summary,
           ...plan.steps.map((step) => `${step.stepOrder}. ${step.description}`),
-          `Estimated workflow cost: ${(plan.totalEstimatedCostCents / 100).toFixed(2)}. No workflow submitted.`,
+          `Estimated workflow cost (USD): ${(plan.totalEstimatedCostCents / 100).toFixed(2)}. No workflow submitted.`,
         ].join("\n"),
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,

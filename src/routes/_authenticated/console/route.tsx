@@ -32,13 +32,13 @@ export const Route = createFileRoute("/_authenticated/console")({
 });
 
 const consoleTabs = [
-  { to: "/console/dashboard", label: "Overview", icon: BarChart3 },
+  { to: "/console/dashboard", label: "Today", icon: BarChart3 },
   { to: "/console/trinity", label: "TRINITY", icon: Sparkles },
-  { to: "/console/queue", label: "Queue", icon: ListChecks },
-  { to: "/console/prospects", label: "Prospects", icon: Users },
-  { to: "/console/pipeline", label: "Pipeline", icon: Kanban },
-  { to: "/console/brain", label: "CEO & Brain", icon: Brain },
-  { to: "/console/models", label: "Integrations & AI", icon: Cpu },
+  { to: "/console/queue", label: "Approvals", icon: ListChecks },
+  { to: "/console/prospects", label: "Find clients", icon: Users },
+  { to: "/console/pipeline", label: "Sales & delivery", icon: Kanban },
+  { to: "/console/brain", label: "Business knowledge", icon: Brain },
+  { to: "/console/models", label: "Connections & pricing", icon: Cpu },
 ] as const;
 
 function ConsoleShell() {

@@ -117,3 +117,52 @@ begin
  exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
 end $$;
 select 'TRINITY ranked memory regression passed' as result;
+
+\ir ../migrations/20260101000055_trinity_owner_growth.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022';
+begin
+ if has_function_privilege('authenticated','public.bind_trinity_hq(uuid,uuid)','execute') or has_table_privilege('authenticated','public.trinity_hq_binding','select') then raise exception 'HQ binding exposed'; end if;
+ if not public.bind_trinity_hq(w,a) or not public.bind_trinity_hq(w,a) then raise exception 'HQ binding not idempotent'; end if;
+ if (select count(*) from public.trinity_hq_binding where owner_user_id=a)<>1 then raise exception 'duplicate HQ binding'; end if;
+ begin
+  perform public.bind_trinity_hq(w,other_a);
+  raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ if exists(select 1 from public.trinity_hq_binding where workspace_id=other_w) then raise exception 'HQ tenant leak'; end if;
+end $$;
+select 'TRINITY HQ isolation regression passed' as result;
+
+\ir ../migrations/20260101000056_trinity_hq_offer_metrics.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; r jsonb; expected bigint;
+begin
+ if has_function_privilege('authenticated','public.get_trinity_hq_offer_metrics(uuid,uuid,text[])','execute') then raise exception 'HQ metrics exposed'; end if;
+ r:=public.get_trinity_hq_offer_metrics(w,a,array['wow_reel','unused_test_pilot','wow_reel']);
+ if jsonb_array_length(r)<>2 then raise exception 'offer metrics duplicate'; end if;
+ select coalesce(sum(amount_usd_cents-refunded_usd_cents),0) into expected from public.payments where workspace_id=w and offer_code='wow_reel';
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'code'='wow_reel' and (x->>'netCollectedCents')::bigint=expected) then raise exception 'incorrect offer net'; end if;
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'code'='unused_test_pilot' and (x->>'paymentCount')::bigint=0) then raise exception 'invented pilot transactions'; end if;
+ begin
+  perform public.get_trinity_hq_offer_metrics(other_w,other_a,array['wow_reel']);
+  raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY HQ commercial metrics regression passed' as result;
+
+\ir ../migrations/20260101000057_trinity_inbound_sales.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; req uuid:=gen_random_uuid(); i uuid;
+begin
+ if has_function_privilege('anon','public.capture_trinity_inquiry(uuid,uuid,text,text,text,text,jsonb)','execute') then raise exception 'inquiry authority exposed'; end if;
+ i:=public.capture_trinity_inquiry(a,req,'Test Buyer','fixture@example.com','AI agents & automation','Need an agent for our store','{"utm_source":"fixture"}');
+ if i is distinct from public.capture_trinity_inquiry(a,req,'Test Buyer','fixture@example.com','AI agents & automation','Need an agent for our store','{"utm_source":"fixture"}') then raise exception 'duplicate enquiry'; end if;
+ if (select count(*) from public.trinity_inbound_sales where request_id=req and workspace_id=w)<>1 then raise exception 'inquiry missing'; end if;
+ begin
+ perform public.review_trinity_inquiry(other_w,other_a,i,'Wrong tenant');
+ raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+ if not public.review_trinity_inquiry(w,a,i,'Prepare scoped proposal') then raise exception 'review failed'; end if;
+ if public.review_trinity_inquiry(w,a,i,'Duplicate') then raise exception 'duplicate review'; end if;
+end $$;
+select 'TRINITY inbound sales regression passed' as result;

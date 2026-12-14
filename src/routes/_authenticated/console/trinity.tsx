@@ -29,6 +29,11 @@ const quickObjectives = [
     label: "Review my business",
     prompt: "Review business performance, risks and the highest-value next actions.",
   },
+  {
+    label: "Launch a digital product",
+    prompt:
+      "Design a low-ticket personalized digital product pilot with validation and delivery economics.",
+  },
 ] as const;
 
 function TrinityAssistantPage() {

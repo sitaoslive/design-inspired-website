@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import sound from "@/assets/sound.jpg.asset.json";
 import { CtaLink, PageHero } from "@/components/site/ui";
+import { cleanAttribution } from "@/domain/inbound-attribution";
 import { submitSupportInquiryFn } from "@/lib/studios.functions";
 
 export const Route = createFileRoute("/contact")({
@@ -49,9 +50,12 @@ function Contact() {
   const [topic, setTopic] = useState("AI agents & automation");
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
+  const [requestId, setRequestId] = useState<string | null>(null);
 
   const submitMut = useMutation({
-    mutationFn: () => submitSupportInquiryFn({ data: { name, email, topic, message } }),
+    mutationFn: (id: string) => submitSupportInquiryFn({
+      data: { name, email, topic, message, requestId: id, attribution: cleanAttribution(Object.fromEntries(new URLSearchParams(window.location.search))) },
+    }),
     onSuccess: () => {
       setSent(true);
       setName("");
@@ -62,7 +66,9 @@ function Contact() {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    submitMut.mutate();
+    const id = requestId ?? crypto.randomUUID();
+    setRequestId(id);
+    submitMut.mutate(id);
   }
 
   return (
@@ -88,7 +94,7 @@ function Contact() {
           <div className="rounded-2xl border border-primary bg-card p-8 text-center">
             <p className="font-display text-3xl text-primary">Inquiry received.</p>
             <p className="mt-2 text-sm text-muted-foreground">
-              Our team will route your enquiry to the right division and reply shortly.
+              Your enquiry has been saved for our team to review.
             </p>
           </div>
         ) : (

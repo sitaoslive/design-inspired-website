@@ -1,4 +1,5 @@
 import { AccountProjectsSection } from "@/components/studio/AccountProjectsSection";
+import { ContentSprintPanel } from "@/components/studio/ContentSprintPanel";
 import { CustomerBillingPanel } from "@/components/studio/CustomerBillingPanel";
 import { AccountSecurityPanel } from "@/components/studio/AccountSecurityPanel";
 import { BrandKnowledgePanel } from "@/components/studio/BrandKnowledgePanel";
@@ -289,6 +290,7 @@ function Account() {
           </>
         )}
       </section>
+      <ContentSprintPanel />
       <CustomerBillingPanel />
       <AccountSecurityPanel />
       <details className="mt-6 rounded-xl border border-border p-4">
