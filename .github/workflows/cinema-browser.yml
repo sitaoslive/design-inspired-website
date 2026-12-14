@@ -1,0 +1,43 @@
+name: Cinema browser export verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/lib/cinema-assembly.ts'
+      - 'src/domain/cinema-assembly.ts'
+      - 'src/components/studio/CinemaAssemblyPanel.tsx'
+      - 'docs/testing/cinema-browser-*'
+      - '.github/workflows/cinema-browser.yml'
+  pull_request:
+    paths:
+      - 'src/lib/cinema-assembly.ts'
+      - 'src/domain/cinema-assembly.ts'
+      - 'src/components/studio/CinemaAssemblyPanel.tsx'
+      - 'docs/testing/cinema-browser-*'
+      - '.github/workflows/cinema-browser.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Install isolated browser test tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/trinity-cinema"
+          npm install --prefix "$RUNNER_TEMP/trinity-cinema" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/trinity-cinema/node_modules/.bin/playwright" install --with-deps chromium
+          command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Create synthetic clips
+        run: |
+          for color in red blue; do
+            ffmpeg -v error -y -f lavfi -i "color=c=$color:s=320x180:r=30:d=1.4" -f lavfi -i "sine=frequency=440:duration=1.4" -c:v libvpx -b:v 400k -c:a libopus -shortest "$RUNNER_TEMP/trinity-cinema/$color.webm"
+          done
+      - name: Exercise real browser export
+        run: |
+          bun build docs/testing/cinema-browser-harness.ts --target browser --outfile "$RUNNER_TEMP/trinity-cinema/bundle.js"
+          cp docs/testing/cinema-browser-smoke.mjs "$RUNNER_TEMP/trinity-cinema/smoke.mjs"
+          node "$RUNNER_TEMP/trinity-cinema/smoke.mjs" "$RUNNER_TEMP/trinity-cinema"

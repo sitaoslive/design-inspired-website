@@ -15,10 +15,11 @@ function eventOnce(target:EventTarget,name:string,signal:AbortSignal,timeout=150
  });
 }
 /** Real-time local re-encoding. No upload, provider call or server-side transcoder. */
-export async function assembleCinemaClips(files:File[],aspectRatio:string,signal:AbortSignal,onProgress:(progress:string)=>void):Promise<Blob>{
+export async function assembleCinemaClips(files:File[],aspectRatio:string,parentSignal:AbortSignal,onProgress:(progress:string)=>void):Promise<Blob>{
  validateAssemblyFiles(files);
  const mime=supportedAssemblyMime();if(!mime)throw new Error("Local WebM export is not supported in this browser. Use a compatible desktop browser.");
- if(signal.aborted)throw new Error("Assembly cancelled.");
+ if(parentSignal.aborted)throw new Error("Assembly cancelled.");
+ const controller=new AbortController(),signal=controller.signal;
  const size=assemblySize(aspectRatio),canvas=document.createElement("canvas");canvas.width=size.width;canvas.height=size.height;
  const ctx=canvas.getContext("2d");if(!ctx)throw new Error("Could not create video canvas");
  const audio=new AudioContext();
@@ -27,7 +28,9 @@ export async function assembleCinemaClips(files:File[],aspectRatio:string,signal
  let canvasStream:MediaStream|undefined,combined:MediaStream|undefined,recorder:MediaRecorder|undefined,frame=0;
  const draw=()=>{ctx.fillStyle="#000";ctx.fillRect(0,0,size.width,size.height);if(video.readyState>=2&&video.videoWidth&&video.videoHeight){const r=fitClip(video.videoWidth,video.videoHeight,size.width,size.height);ctx.drawImage(video,r.x,r.y,r.width,r.height);}frame=requestAnimationFrame(draw);};
  const load=async(url:string)=>{video.pause();const ready=eventOnce(video,"loadedmetadata",signal);video.src=url;video.load();await ready;if(!Number.isFinite(video.duration)||video.duration<=0||video.videoWidth<=0||video.videoHeight<=0)throw new Error("Unsupported video clip.");};
- const stopOnHidden=()=>{if(document.visibilityState!=="visible")video.pause();};
+ const stopOnHidden=()=>{if(document.visibilityState!=="visible")controller.abort();};
+ const onParentAbort=()=>controller.abort();
+ parentSignal.addEventListener("abort",onParentAbort,{once:true});
  try{
   await audio.resume();if(audio.state!=="running")throw new Error("Audio permission unavailable.");
   for(const f of files)urls.push(URL.createObjectURL(f));
@@ -46,7 +49,7 @@ export async function assembleCinemaClips(files:File[],aspectRatio:string,signal
   draw();recorder.start(1000);
   for(const [i,url] of urls.entries()){
    if(signal.aborted||document.visibilityState!=="visible")throw new Error("Assembly interrupted. Keep the export page visible.");
-   if(i>0){recorder.pause();await eventOnce(recorder,"pause",signal);await load(url);recorder.resume();await eventOnce(recorder,"resume",signal);}
+   if(i>0){const paused=eventOnce(recorder,"pause",signal);recorder.pause();await paused;await load(url);const resumed=eventOnce(recorder,"resume",signal);recorder.resume();await resumed;}
    onProgress("Encoding clip "+(i+1)+" of "+urls.length+" (keep this tab open)");
    const ended=eventOnce(video,"ended",signal,Math.ceil(video.duration*1000)+20000);
    try{await video.play();}catch(err){void ended.catch(()=>{});throw err;}
@@ -57,6 +60,7 @@ export async function assembleCinemaClips(files:File[],aspectRatio:string,signal
   if(!blob.size)throw new Error("No video was recorded.");
   return blob;
  }finally{
+  parentSignal.removeEventListener("abort",onParentAbort);
   document.removeEventListener("visibilitychange",stopOnHidden);
   video.pause();video.removeAttribute("src");video.load();cancelAnimationFrame(frame);
   if(recorder&&recorder.state!=="inactive")recorder.stop();
