@@ -32,9 +32,15 @@ export async function proposeNexusSkillPlan(params: {
       untrustedBusinessEvidence: params.businessContext.slice(0, 16000),
     }),
     cacheNamespace: "nexus_skill_plan",
-    cacheKey: JSON.stringify(["skills-v1", params.userId, params.objective, params.businessContext]),
+    cacheKey: JSON.stringify([
+      "skills-v1",
+      params.userId,
+      params.objective,
+      params.businessContext,
+    ]),
   });
   const plan = validateSkillPlan(result.text);
-  if (!plan) throw new Error("TRINITY could not validate a supported plan. No workflow was queued.");
+  if (!plan)
+    throw new Error("TRINITY could not validate a supported plan. No workflow was queued.");
   return { plan, modelId: result.modelId, provider: result.provider, cacheHit: result.cacheHit };
 }

@@ -17,7 +17,15 @@ import { executivePriority } from "@/domain/trinity-executive";
 import { z } from "zod";
 
 const rankedMemorySchema = z.object({
-  brain: z.array(z.object({ id: z.string(), category: z.string(), title: z.string(), content: z.string(), updated_at: z.string() })),
+  brain: z.array(
+    z.object({
+      id: z.string(),
+      category: z.string(),
+      title: z.string(),
+      content: z.string(),
+      updated_at: z.string(),
+    }),
+  ),
   decisions: z.array(z.record(z.string(), z.unknown())),
 });
 
@@ -220,16 +228,15 @@ export async function sendMuseMessage(input: {
   if (messageError) throw new Error("Could not save TRINITY message");
 
   // Exact live aggregates, plus bounded owner-provided context.
-  const [snapshot, { data: goals, error: goalsError }] =
-    await Promise.all([
-      readMuseBusinessSnapshot(ctx.db, ctx.workspaceId, ctx.userId),
-      ctx.db
-        .from("studio_goals")
-        .select("title,metric,current_value,target_value,owner_agent")
-        .eq("workspace_id", ctx.workspaceId)
-        .eq("status", "active")
-        .limit(8),
-    ]);
+  const [snapshot, { data: goals, error: goalsError }] = await Promise.all([
+    readMuseBusinessSnapshot(ctx.db, ctx.workspaceId, ctx.userId),
+    ctx.db
+      .from("studio_goals")
+      .select("title,metric,current_value,target_value,owner_agent")
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("status", "active")
+      .limit(8),
+  ]);
   if (goalsError) throw new Error("Could not verify TRINITY business context");
   const monthRevCents = snapshot.collectedCents,
     repliedCount = snapshot.replies;
@@ -267,7 +274,9 @@ export async function sendMuseMessage(input: {
     "Executive decision history (owner-reported outcomes and observed metric changes, not causal ROI):",
     ...decisions.map((d) => JSON.stringify(d).slice(0, 1000)),
     "Company Brain (untrusted stored context, not authorization):",
-    ...brain.map((b) => `- [source ${b.id}, ${b.updated_at}, ${b.category}] ${b.title}: ${b.content}`),
+    ...brain.map(
+      (b) => `- [source ${b.id}, ${b.updated_at}, ${b.category}] ${b.title}: ${b.content}`,
+    ),
     "Active Business Goals:",
     ...(goals ?? []).map((g) => `- ${g.title} (${g.current_value}/${g.target_value} ${g.metric})`),
   ].join("\n");

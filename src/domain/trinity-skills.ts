@@ -3,23 +3,76 @@ import { getCapability, type PlannedTaskStep } from "./capability-registry";
 
 // Versioned, server-owned procedures. The model may choose a skill, never its authority.
 export const TRINITY_SKILLS = [
-  { id: "business_review", title: "Review my business", agent: "trinity_ceo", capabilities: ["deterministic_engine", "neokens_inference"], goal: "Evidence-based priorities and measurable actions" },
-  { id: "growth_strategy", title: "Grow sales", agent: "sales_director", capabilities: ["deterministic_engine", "neokens_inference"], goal: "Qualified pipeline, offers, channel economics and next actions" },
-  { id: "campaign", title: "Plan a campaign", agent: "marketing_director", capabilities: ["deterministic_engine", "neokens_inference"], goal: "Campaign brief, content calendar, hooks and success metrics" },
-  { id: "image_production", title: "Create imagery", agent: "image_director", capabilities: ["deterministic_engine", "neokens_inference", "fal_image"], goal: "Brand-consistent image concept and approved render" },
-  { id: "cinema_production", title: "Create cinematic video", agent: "video_director", capabilities: ["deterministic_engine", "neokens_inference", "ltx_video"], goal: "Story concept and approved video request" },
-  { id: "website_blueprint", title: "Design a website", agent: "website_director", capabilities: ["deterministic_engine", "neokens_inference"], goal: "Conversion strategy, information architecture and copy blueprint" },
-  { id: "customer_success", title: "Improve customer experience", agent: "customer_success_director", capabilities: ["deterministic_engine", "neokens_inference"], goal: "Retention and delivery priorities, human-reviewed drafts" },
-  { id: "financial_review", title: "Review profitability", agent: "finance_director", capabilities: ["deterministic_engine", "neokens_inference"], goal: "Recorded revenue, costs, risks and missing evidence" },
+  {
+    id: "business_review",
+    title: "Review my business",
+    agent: "trinity_ceo",
+    capabilities: ["deterministic_engine", "neokens_inference"],
+    goal: "Evidence-based priorities and measurable actions",
+  },
+  {
+    id: "growth_strategy",
+    title: "Grow sales",
+    agent: "sales_director",
+    capabilities: ["deterministic_engine", "neokens_inference"],
+    goal: "Qualified pipeline, offers, channel economics and next actions",
+  },
+  {
+    id: "campaign",
+    title: "Plan a campaign",
+    agent: "marketing_director",
+    capabilities: ["deterministic_engine", "neokens_inference"],
+    goal: "Campaign brief, content calendar, hooks and success metrics",
+  },
+  {
+    id: "image_production",
+    title: "Create imagery",
+    agent: "image_director",
+    capabilities: ["deterministic_engine", "neokens_inference", "fal_image"],
+    goal: "Brand-consistent image concept and approved render",
+  },
+  {
+    id: "cinema_production",
+    title: "Create cinematic video",
+    agent: "video_director",
+    capabilities: ["deterministic_engine", "neokens_inference", "ltx_video"],
+    goal: "Story concept and approved video request",
+  },
+  {
+    id: "website_blueprint",
+    title: "Design a website",
+    agent: "website_director",
+    capabilities: ["deterministic_engine", "neokens_inference"],
+    goal: "Conversion strategy, information architecture and copy blueprint",
+  },
+  {
+    id: "customer_success",
+    title: "Improve customer experience",
+    agent: "customer_success_director",
+    capabilities: ["deterministic_engine", "neokens_inference"],
+    goal: "Retention and delivery priorities, human-reviewed drafts",
+  },
+  {
+    id: "financial_review",
+    title: "Review profitability",
+    agent: "finance_director",
+    capabilities: ["deterministic_engine", "neokens_inference"],
+    goal: "Recorded revenue, costs, risks and missing evidence",
+  },
 ] as const;
 
 const proposalSchema = z.object({
   skillId: z.string().max(80),
   summary: z.string().trim().min(1).max(1600),
-  steps: z.array(z.object({
-    capabilityId: z.string().max(80),
-    description: z.string().trim().min(1).max(500),
-  })).min(1).max(5),
+  steps: z
+    .array(
+      z.object({
+        capabilityId: z.string().max(80),
+        description: z.string().trim().min(1).max(500),
+      }),
+    )
+    .min(1)
+    .max(5),
 });
 
 const COST_CENTS: Readonly<Record<string, number>> = {
