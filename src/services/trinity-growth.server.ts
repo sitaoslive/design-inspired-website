@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { readCampaignMetrics } from "./campaign-metrics.server";
+import { readInstagramSnapshot } from "./instagram-insights.server";
 import { assessOfferReadiness, GROWTH_PILOTS, TRINITY_HQ_PLAYBOOK } from "@/domain/trinity-growth";
 
 export async function getHqBinding(db: SupabaseClient, workspaceId: string, userId: string) {
@@ -84,10 +85,15 @@ export async function readOwnerGrowthContext(
   userId: string,
 ) {
   if ((await getHqBinding(db, workspaceId, userId)) !== "bound") return "";
-  const [offers, metrics, campaigns] = await Promise.all([
+  const [offers, metrics, campaigns, instagram] = await Promise.all([
     readGrowthOffers(db),
     readPilotMetrics(db, workspaceId, userId),
     readCampaignMetrics(db, workspaceId, userId),
+    readInstagramSnapshot(db, workspaceId).catch(() => ({
+      configured: false,
+      snapshot: null,
+      accountChanged: false,
+    })),
   ]);
   const active = offers.filter((offer) => offer.active).slice(0, 20);
   return [
@@ -123,6 +129,8 @@ export async function readOwnerGrowthContext(
     JSON.stringify(metrics),
     "Recorded campaign attribution (user-supplied tags, explicitly linked service deals, excludes test sprint payments; not causal ROI):",
     JSON.stringify(campaigns).slice(0, 3000),
+    "Instagram account evidence from last successful Windsor reads. Check retrieval dates and error flags; never infer missing metrics or causal ROI:",
+    JSON.stringify(instagram).slice(0, 3000),
     "Unapproved product hypotheses. Never quote these proposed prices; only use active, tested catalogue terms:",
     JSON.stringify(
       GROWTH_PILOTS.map(({ code, name, priceCents, outcome, upsell }) => ({
