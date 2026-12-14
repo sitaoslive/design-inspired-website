@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireWorkspaceMember } from "@/services/supabase-console.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
 import { customerBriefSchema, siteCopySchema, marketingKitSchema, renderExpressWebsite, QUICK_PRODUCTS, type CustomerBrief } from "@/domain/quick-commerce";
@@ -5,6 +6,10 @@ import { customerBriefSchema, siteCopySchema, marketingKitSchema, renderExpressW
 export async function buildQuickProduct(input: { kind: "website" | "marketing"; brief: CustomerBrief }) {
   const ctx = await requireWorkspaceMember();
   if (ctx.role !== "owner") throw new Error("Owner access required");
+  return buildQuickProductForUser(input, ctx);
+}
+
+export async function buildQuickProductForUser(input: { kind: "website" | "marketing"; brief: CustomerBrief }, ctx: { db: SupabaseClient; workspaceId: string; userId: string }) {
   const brief = customerBriefSchema.parse(input.brief);
   const schema = input.kind === "website" ? siteCopySchema : marketingKitSchema;
   const { contactEmail, ...creativeBrief } = brief;
