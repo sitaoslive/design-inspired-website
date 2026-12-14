@@ -1,3 +1,4 @@
+import { requestedSocialFormats } from "./social-production";
 // Universal Capability Registry & Policy/Tier Planner for Trinity NEXUS (Pure, zero I/O).
 
 export type IntelligenceTier = 0 | 1 | 2 | 3 | 4;
@@ -208,7 +209,17 @@ export function buildNexusTaskPlan(objective: string): {
     });
   }
 
-  if (lower.includes("video") || lower.includes("commercial") || lower.includes("reel")) {
+  if (requestedSocialFormats(objective).length > 0 || /\b(?:social content|social media campaign|content calendar)\b/i.test(objective)) {
+    steps.push({
+      stepOrder: order++,
+      capabilityId: "neokens_inference",
+      assignedAgent: "social_director",
+      tier: 3,
+      requiresApproval: false,
+      estimatedCostCents: 25,
+      description: "Develop and validate a platform-native social production package; no render or publication.",
+    });
+  } else if (lower.includes("video") || lower.includes("commercial") || lower.includes("reel")) {
     steps.push({
       stepOrder: order++,
       capabilityId: "neokens_inference",
