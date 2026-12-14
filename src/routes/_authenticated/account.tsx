@@ -1,3 +1,4 @@
+import { QuickOrdersPanel } from "@/components/studio/QuickOrdersPanel";
 import { AccountProjectsSection } from "@/components/studio/AccountProjectsSection";
 import { CustomerBillingPanel } from "@/components/studio/CustomerBillingPanel";
 import { AccountSecurityPanel } from "@/components/studio/AccountSecurityPanel";
@@ -289,6 +290,7 @@ function Account() {
           </>
         )}
       </section>
+      <QuickOrdersPanel />
       <CustomerBillingPanel />
       <AccountSecurityPanel />
       <details className="mt-6 rounded-xl border border-border p-4">
