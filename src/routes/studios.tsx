@@ -8,11 +8,11 @@ export const Route = createFileRoute("/studios")({
   component: Studios,
   head: () => ({
     meta: [
-      { title: "AI Studios — Trinity AI" },
+      { title: "AI Workforce — Trinity AI" },
       {
         name: "description",
         content:
-          "Eight AI creative studios for cinema, images, websites, campaigns, social, sound and 3D.",
+          "A coordinated AI workforce that manages business priorities and calls specialist capabilities only when they are needed.",
       },
       { property: "og:title", content: "AI Studios — Trinity AI" },
       {
@@ -30,10 +30,10 @@ function Studios() {
   return (
     <>
       <PageHero
-        eyebrow="AI Studios"
-        title="Every discipline."
-        accent="One studio floor."
-        text="Each studio is a specialist. Together they work like a full agency, briefed by the AI Creative Director and guided by your Trinity DNA."
+        eyebrow="The AI workforce"
+        title="One intelligence."
+        accent="Many capabilities."
+        text="MUSE is the only assistant customers need to talk to. Behind the scenes, NEXUS coordinates specialist business agents and production capabilities according to the objective, permissions and verified integrations."
         image={{ url: director.url, alt: "AI Creative Director studio floor" }}
         timecode="01:12:04:08"
       />

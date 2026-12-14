@@ -19,16 +19,16 @@ export const Route = createFileRoute("/")({
   component: Index,
   head: () => ({
     meta: [
-      { title: "Trinity AI — Your Imagination. Our Intelligence." },
+      { title: "Trinity AI — Your Business, Powered by AI" },
       {
         name: "description",
         content:
-          "Create breathtaking advertisements, cinematic videos, extraordinary websites and complete marketing campaigns from one intelligent platform.",
+          "One intelligent assistant coordinates growth, sales, marketing, customer relationships and operations for your business.",
       },
       { property: "og:title", content: "Trinity AI — Your Imagination. Our Intelligence." },
       {
         property: "og:description",
-        content: "The AI creative production platform from Trinity AD.",
+        content: "One AI assistant. A coordinated business workforce. By Trinity AD.",
       },
       { property: "og:url", content: "/" },
     ],
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-const marquee = ["Cinema", "Images", "Websites", "Campaigns", "Social", "Sound", "3D", "Brand DNA"];
+const marquee = ["Growth", "Sales", "Marketing", "Customers", "Operations", "Finance", "Strategy", "Execution"];
 
 const fallbackHomePlans = [
   {
@@ -88,16 +88,16 @@ function Index() {
           <span className="size-2 rounded-full bg-primary animate-blink" /> REC · 00:00:24:12
         </div>
         <div className="relative mx-auto w-full max-w-7xl px-5">
-          <p className="eyebrow animate-rise">— AI creative production by Trinity AD</p>
+          <p className="eyebrow animate-rise">— AI business operating system by Trinity AD</p>
           <h1 className="mt-5 max-w-full break-words font-display text-[clamp(2.15rem,8.4vw,8.5rem)] leading-[0.9]">
             <span className="block animate-rise" style={{ animationDelay: "120ms" }}>
-              Your imagination.
+              Your business.
             </span>
             <span className="block animate-rise" style={{ animationDelay: "260ms" }}>
-              Our <span className="text-primary">intelligence.</span>
+              One <span className="text-primary">intelligence.</span>
             </span>
             <span className="block animate-rise" style={{ animationDelay: "400ms" }}>
-              Limitless possibilities.
+              More momentum.
             </span>
           </h1>
           <div
@@ -105,13 +105,13 @@ function Index() {
             style={{ animationDelay: "560ms" }}
           >
             <p className="max-w-xl text-lg text-muted-foreground">
-              Describe your goal and Trinity's AI Creative Director turns it into a tailored
-              production plan: ads, cinematic films, websites and full campaigns.
+              Tell MUSE what you want to achieve. Trinity coordinates the right business
+              capabilities, organises the work and brings important decisions back to you.
             </p>
             <div className="flex flex-wrap gap-3">
-              <CtaLink to="/start">Start your project</CtaLink>
+              <CtaLink to="/auth">Meet Trinity</CtaLink>
               <CtaLink to="/studios" variant="ghost">
-                Explore studios
+                See capabilities
               </CtaLink>
             </div>
           </div>
@@ -133,10 +133,10 @@ function Index() {
       <section className="mx-auto max-w-7xl px-5 py-28">
         <div className="grid gap-12 md:grid-cols-2 md:items-center">
           <SectionHead
-            eyebrow="The platform"
-            title="Ordinary products."
-            accent="Impossible to ignore."
-            text="One platform that thinks like a world-class agency and produces like a full studio. Strategy, cinema, imagery, web and campaigns, all from a single brief."
+            eyebrow="The operating system"
+            title="Your entire business."
+            accent="One intelligence."
+            text="One conversational interface coordinates specialist AI capabilities across growth, sales, marketing, customer success and operations. Creative production becomes one capability inside a much bigger business system."
           />
           <div className="grid grid-cols-2 gap-4">
             <figure className="overflow-hidden rounded-2xl border border-border">
@@ -169,16 +169,15 @@ function Index() {
       <section className="border-t border-border bg-secondary py-28">
         <div className="mx-auto max-w-7xl px-5">
           <SectionHead
-            eyebrow="AI creative studios"
-            title="Eight studios."
-            accent="One intelligence."
+            eyebrow="Specialist capabilities"
+            title="One intelligence."
+            accent="Many capabilities."
           />
           <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {studios.map((s, i) => (
               <Reveal key={s.name} delay={(i % 4) * 80}>
                 <Link
-                  to="/start"
-                  search={{ studio: s.name }}
+                  to="/auth"
                   className="group relative block aspect-[3/4] overflow-hidden rounded-2xl border border-border"
                 >
                   <img
@@ -212,10 +211,10 @@ function Index() {
       {/* Cinema showcase */}
       <section className="mx-auto max-w-7xl px-5 py-28">
         <SectionHead
-          eyebrow="Cinema Studio"
-          title="Tell the"
-          accent="whole story."
-          text="From script to final cut: commercials, product films and brand stories planned shot by shot."
+          eyebrow="Creative production capability"
+          title="When your business"
+          accent="needs a story."
+          text="MUSE can coordinate campaign concepts, images, video and websites when creative production is part of the business objective. Customers do not need to manage separate studios."
         />
         <div className="relative mt-12 overflow-hidden rounded-2xl border border-border bg-black">
           <div className="absolute inset-x-0 top-0 z-10 h-[8%] bg-background" aria-hidden />
