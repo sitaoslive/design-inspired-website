@@ -24,6 +24,7 @@ export async function getMuseWorkspaceState(conversationId?: string) {
     { data: pendingGraphs, error: graphsError },
     { data: recentGoals, error: goalsError },
     { data: brainEntries, error: brainError },
+    { data: proactiveDecisions, error: decisionsError },
   ] = await Promise.all([
     ctx.db
       .from("muse_conversations")
@@ -51,6 +52,14 @@ export async function getMuseWorkspaceState(conversationId?: string) {
       .select("category, title")
       .eq("workspace_id", ctx.workspaceId)
       .limit(10),
+    ctx.db
+      .from("muse_decisions")
+      .select("id,category,title,rationale,recommended_action,confidence,risk_level,status,created_at")
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("owner_user_id", ctx.userId)
+      .in("status", ["proposed", "approved", "executing"])
+      .order("created_at", { ascending: false })
+      .limit(8),
   ]);
 
   if (error && isMissingTableError(error)) {
@@ -72,7 +81,7 @@ export async function getMuseWorkspaceState(conversationId?: string) {
     };
   }
 
-  if (error || graphsError || goalsError || brainError)
+  if (error || graphsError || goalsError || brainError || decisionsError)
     throw new Error("MUSE workspace state unavailable");
   const activeId =
     conversationId || (conversations && conversations[0] ? String(conversations[0].id) : null);
@@ -132,6 +141,17 @@ export async function getMuseWorkspaceState(conversationId?: string) {
     })),
     goalsCount: (recentGoals ?? []).length,
     brainCount: (brainEntries ?? []).length,
+    proactiveDecisions: (proactiveDecisions ?? []).map((d) => ({
+      id: String(d.id),
+      category: String(d.category),
+      title: String(d.title),
+      rationale: String(d.rationale),
+      action: String(d.recommended_action),
+      confidence: Number(d.confidence),
+      riskLevel: String(d.risk_level),
+      status: String(d.status),
+      createdAt: String(d.created_at),
+    })),
   };
 }
 
