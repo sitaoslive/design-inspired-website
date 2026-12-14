@@ -1,0 +1,34 @@
+name: Trinity database credit verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/sql/**'
+      - '.github/workflows/database-credit-check.yml'
+  pull_request:
+    paths:
+      - 'docs/sql/**'
+      - '.github/workflows/database-credit-check.yml'
+permissions:
+  contents: read
+jobs:
+  credit-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: trinity_test
+        options: >-
+          --health-cmd "pg_isready -U postgres -d trinity_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run credit SQL against disposable PostgreSQL
+        run: |
+          docker cp docs/sql "${{ job.services.postgres.id }}:/tmp/trinity-sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d trinity_test -v ON_ERROR_STOP=1 -f /tmp/trinity-sql/tests/customer_credit_regression.sql
