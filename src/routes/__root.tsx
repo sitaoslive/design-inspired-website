@@ -148,7 +148,9 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const path = useLocation({ select: (location) => location.href });
-  useEffect(() => { captureCampaignLabels(); }, [path]);
+  useEffect(() => {
+    captureCampaignLabels();
+  }, [path]);
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
