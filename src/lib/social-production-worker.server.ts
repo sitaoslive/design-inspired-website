@@ -99,7 +99,8 @@ export async function queueSocialProduction(input: {
     motion = socialMotionUnits(asset);
   if (motion.some((u) => u.renderSeconds === null))
     throw new Error("Split scenes longer than supported render duration");
-  const total = (units.length + (input.allowCorrection ? 1 : 0)) * imageCredits + motion.length * videoCredits;
+  const total =
+    (units.length + (input.allowCorrection ? 1 : 0)) * imageCredits + motion.length * videoCredits;
   if (total > input.maxCredits) throw new Error("Batch exceeds approved credits: " + total);
   const state = stateSchema.parse({
     assetId: input.assetId,
@@ -224,24 +225,50 @@ export async function runSocialProductionTick(db: SupabaseClient) {
           polls: 0,
         };
       else {
-        const imageId = state.replacements[unit.key] ?? await socialImageJobId({
-          ...base,
-          userId: cfg.userId,
-          key: unit.key,
-          prompt: unit.prompt,
-        });
+        const imageId =
+          state.replacements[unit.key] ??
+          (await socialImageJobId({
+            ...base,
+            userId: cfg.userId,
+            key: unit.key,
+            prompt: unit.prompt,
+          }));
         if (state.correction) {
-          const result = state.pending ? await readOwnedSocialImageJob(state.pending, cfg.userId) : await renderOwnedSocialImage({ ...base, unitKey: unit.key, expectedCredits: state.imageCredits }, cfg.userId, state.correction);
-          if (result.status === "result_available") next = { ...state, replacements: { ...state.replacements, [unit.key]: result.id }, correction: undefined, pending: null, polls: 0 };
-          else if (["submitted", "IN_QUEUE", "IN_PROGRESS"].includes(result.status) && state.polls < 30) next = { ...state, pending: result.id, polls: state.polls + 1 };
+          const result = state.pending
+            ? await readOwnedSocialImageJob(state.pending, cfg.userId)
+            : await renderOwnedSocialImage(
+                { ...base, unitKey: unit.key, expectedCredits: state.imageCredits },
+                cfg.userId,
+                state.correction,
+              );
+          if (result.status === "result_available")
+            next = {
+              ...state,
+              replacements: { ...state.replacements, [unit.key]: result.id },
+              correction: undefined,
+              pending: null,
+              polls: 0,
+            };
+          else if (
+            ["submitted", "IN_QUEUE", "IN_PROGRESS"].includes(result.status) &&
+            state.polls < 30
+          )
+            next = { ...state, pending: result.id, polls: state.polls + 1 };
           else throw new Error("Corrected image requires reconciliation");
         } else {
           const review = await inspectRenderedImageForUser(imageId, cfg.userId);
-          if (review.disposition === "candidate_for_approval") next = { ...state, cursor: state.cursor + 1 };
+          if (review.disposition === "candidate_for_approval")
+            next = { ...state, cursor: state.cursor + 1 };
           else {
             const correction = boundedImageCorrection(review.report, state.correctionsRemaining);
             if (!correction) throw new Error("Rendered visual needs creative review; batch paused");
-            next = { ...state, correction, correctionsRemaining: state.correctionsRemaining - 1, pending: null, polls: 0 };
+            next = {
+              ...state,
+              correction,
+              correctionsRemaining: state.correctionsRemaining - 1,
+              pending: null,
+              polls: 0,
+            };
           }
         }
       }
@@ -281,7 +308,13 @@ export async function runSocialProductionTick(db: SupabaseClient) {
       if (asset.format === "instagram_carousel")
         throw new Error("Picture assembly requires motion");
       const master = await advancePictureMaster(
-        { db, userId: cfg.userId, batchId: String(row.id), ...base, replacements: state.replacements },
+        {
+          db,
+          userId: cfg.userId,
+          batchId: String(row.id),
+          ...base,
+          replacements: state.replacements,
+        },
         asset,
         state.pictureStep,
       );

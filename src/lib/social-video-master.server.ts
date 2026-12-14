@@ -154,11 +154,21 @@ export async function advancePictureMaster(ctx: PictureContext, asset: Asset, st
       const replacements = ctx.replacements ?? {};
       const frameId = async (key: string) => {
         if (replacements[key]) return replacements[key];
-        const frame = socialImageUnits(asset).find(f => f.key === key);
+        const frame = socialImageUnits(asset).find((f) => f.key === key);
         if (!frame) throw new Error("Missing source frame");
-        return socialImageJobId({ userId: ctx.userId, assetId: ctx.assetId, revision: ctx.revision, assetIndex: ctx.assetIndex, key, prompt: frame.prompt });
+        return socialImageJobId({
+          userId: ctx.userId,
+          assetId: ctx.assetId,
+          revision: ctx.revision,
+          assetIndex: ctx.assetIndex,
+          key,
+          prompt: frame.prompt,
+        });
       };
-      const frameIds: [string, string] | undefined = replacements[unit.startFrameKey] || replacements[unit.endFrameKey] ? [await frameId(unit.startFrameKey), await frameId(unit.endFrameKey)] : undefined;
+      const frameIds: [string, string] | undefined =
+        replacements[unit.startFrameKey] || replacements[unit.endFrameKey]
+          ? [await frameId(unit.startFrameKey), await frameId(unit.endFrameKey)]
+          : undefined;
       const id = await socialVideoJobId({
         userId: ctx.userId,
         assetId: ctx.assetId,

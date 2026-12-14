@@ -86,7 +86,18 @@ export function SocialBatchPanel({
           (additional configured cash cost).
         </label>
       )}
-      <label className="flex gap-2 mt-2"><input type="checkbox" checked={allowCorrection} onChange={e => { setAllowCorrection(e.target.checked); setConfirmed(false); }} />Authorize one extra image regeneration and visual recheck when a concrete defect is detected. Uncertain identity still stops production.</label>
+      <label className="flex gap-2 mt-2">
+        <input
+          type="checkbox"
+          checked={allowCorrection}
+          onChange={(e) => {
+            setAllowCorrection(e.target.checked);
+            setConfirmed(false);
+          }}
+        />
+        Authorize one extra image regeneration and visual recheck when a concrete defect is
+        detected. Uncertain identity still stops production.
+      </label>
       <label className="flex gap-2 mt-2">
         <input
           type="checkbox"
@@ -137,7 +148,10 @@ export function SocialBatchPanel({
                 ? progress.data.audioStep + 1
                 : progress.data.cursor + 1}
           </p>
-          <p>Corrected images: {progress.data.correctedFrames} · remaining correction allowance: {progress.data.correctionsRemaining}</p>
+          <p>
+            Corrected images: {progress.data.correctedFrames} · remaining correction allowance:{" "}
+            {progress.data.correctionsRemaining}
+          </p>
           {progress.data.error && <p role="alert">{progress.data.error}</p>}
           {progress.data.pictureUrl && (
             <a

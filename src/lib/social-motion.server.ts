@@ -36,7 +36,11 @@ export async function renderSocialMotion(input: Input) {
   return renderOwnedSocialMotion(input, await requireCustomerUserId());
 }
 
-export async function renderOwnedSocialMotion(input: Input, userId: string, replacements: Record<string, string> = {}) {
+export async function renderOwnedSocialMotion(
+  input: Input,
+  userId: string,
+  replacements: Record<string, string> = {},
+) {
   const db = getConsoleAdminClient();
   if (process.env["TRINITY_SOCIAL_VIDEO_ENABLED"] !== "true" || !process.env["FAL_KEY"])
     throw new Error("Social motion rendering is disabled");
@@ -86,14 +90,16 @@ export async function renderOwnedSocialMotion(input: Input, userId: string, repl
   const frameUrl = async (key: string) => {
     const frame = units.find((u) => u.key === key);
     if (!frame) throw new Error("Missing frame specification");
-    const id = replacements[key] ?? await socialImageJobId({
-      userId,
-      assetId: input.assetId,
-      revision: input.revision,
-      assetIndex: input.assetIndex,
-      key,
-      prompt: frame.prompt,
-    });
+    const id =
+      replacements[key] ??
+      (await socialImageJobId({
+        userId,
+        assetId: input.assetId,
+        revision: input.revision,
+        assetIndex: input.assetIndex,
+        key,
+        prompt: frame.prompt,
+      }));
     const { data: image, error: frameError } = await db
       .from("studio_jobs")
       .select("output_url,status")
@@ -134,7 +140,12 @@ export async function renderOwnedSocialMotion(input: Input, userId: string, repl
     revision: input.revision,
     assetIndex: input.assetIndex,
     key: scene.id,
-    prompt: correctedMotionPrompt(scene.prompt, replacements[scene.startFrameKey] || replacements[scene.endFrameKey] ? [start.id, end.id] : undefined),
+    prompt: correctedMotionPrompt(
+      scene.prompt,
+      replacements[scene.startFrameKey] || replacements[scene.endFrameKey]
+        ? [start.id, end.id]
+        : undefined,
+    ),
   });
   const inserted = await db
     .from("studio_jobs")
