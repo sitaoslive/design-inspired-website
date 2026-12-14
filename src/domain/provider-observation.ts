@@ -1,4 +1,4 @@
-function obj(v:unknown):Record<string,unknown>{return v!==null&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};}
+function obj(v:unknown):Record<string,unknown>{return v!==null&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v)):{};}
 export function readProviderRequestId(v:unknown):string|null{
  const r=obj(v);const id=r["request_id"]??r["generation_id"]??r["id"];
  return typeof id==="string"&&/^[A-Za-z0-9_.:-]{1,200}$/.test(id)?id:null;
