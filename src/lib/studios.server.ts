@@ -138,7 +138,10 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   }));
 
   if (mediaJobsError && !isMissingTableError(mediaJobsError)) throw new Error("Unable to retrieve media jobs");
-  const savedMediaJobs: ExternalMediaJobRef[] = (mediaJobs ?? []).flatMap(row => row.provider === "ltx_studio" || row.provider === "fal_ai" ? [{ provider: row.provider as ExternalMediaJobRef["provider"], jobId: String(row.provider_job_id), modelId: String(row.model_id), status: "saved" }] : []);
+  const savedMediaJobs: ExternalMediaJobRef[] = (mediaJobs ?? []).flatMap((row) => {
+    if (row.provider !== "ltx_studio" && row.provider !== "fal_ai") return [];
+    return [{ provider: row.provider, jobId: String(row.provider_job_id), modelId: String(row.model_id), status: "saved" }];
+  });
   return { brandDna, creditsBalance, assets: mappedAssets, entitlement, mediaJobs: savedMediaJobs,studioPrices };
 }
 
