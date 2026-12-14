@@ -6,6 +6,7 @@ import { appendLegalFooter, sendEmailViaGhl } from "@/services/ghl.server";
 import { verifyStripeWebhookSignature } from "@/services/stripe.server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { manualProspectInputSchema } from "@/lib/console-schemas";
+import { readJwtAssuranceLevel } from "@/services/supabase-console.server";
 
 describe("Console & Portal routes", () => {
   it("registers all Console, Portal, and Webhook routes in routeTree", () => {
@@ -102,6 +103,21 @@ describe("Guardrails & Security", () => {
     if (valid.success) {
       expect(valid.data.domain).toBe("acme.com");
     }
+  });
+
+  it("reads the current Supabase session assurance level from its verified JWT", () => {
+    const tokenWithAal = (aal: string) => {
+      const payload = btoa(JSON.stringify({ aal }))
+        .replace(/\\+/g, "-")
+        .replace(/\\//g, "_")
+        .replace(/=+$/, "");
+      return `header.${payload}.signature`;
+    };
+
+    expect(readJwtAssuranceLevel(tokenWithAal("aal2"))).toBe("aal2");
+    expect(readJwtAssuranceLevel(tokenWithAal("aal1"))).toBe("aal1");
+    expect(readJwtAssuranceLevel("malformed-token")).toBeNull();
+    expect(readJwtAssuranceLevel("header.%%% .signature")).toBeNull();
   });
 
   it("enforces sliding-window rate limits", () => {
