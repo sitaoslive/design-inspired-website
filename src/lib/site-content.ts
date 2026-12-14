@@ -60,68 +60,111 @@ export const studios = [
   },
 ] as const;
 
+export const businessDepartments = [
+  {
+    name: "Strategy & Intelligence",
+    tag: "Direction",
+    text: "Understand the business, set measurable goals, identify bottlenecks and turn priorities into a clear operating plan.",
+  },
+  {
+    name: "Sales & Acquisition",
+    tag: "Revenue",
+    text: "Research ideal customers, organise prospects, prepare follow-ups and keep the sales pipeline moving.",
+  },
+  {
+    name: "Marketing & Growth",
+    tag: "Demand",
+    text: "Plan campaigns, coordinate content production, organise publishing and measure what is working.",
+  },
+  {
+    name: "Customer Experience",
+    tag: "Relationships",
+    text: "Organise enquiries, prepare customer responses, track issues and surface retention opportunities.",
+  },
+  {
+    name: "Finance & Profitability",
+    tag: "Clarity",
+    text: "Bring together verified financial information, monitor costs and identify opportunities to improve margins.",
+  },
+  {
+    name: "Operations & Delivery",
+    tag: "Execution",
+    text: "Coordinate tasks, projects, deadlines and recurring processes while highlighting work that is at risk.",
+  },
+  {
+    name: "Research & Insights",
+    tag: "Intelligence",
+    text: "Understand competitors, audiences and market movements using traceable evidence rather than invented facts.",
+  },
+  {
+    name: "Creative Production",
+    tag: "On demand",
+    text: "Coordinate images, video, websites and campaign assets when creative work supports the business objective.",
+  },
+] as const;
+
 export const industries = [
   {
     name: "Food & Beverage",
-    text: "Packaging films, menu imagery and launch campaigns that make people hungry.",
+    text: "Coordinate product launches, local marketing, customer enquiries and repeat-purchase campaigns.",
   },
   {
     name: "Beauty & Fragrance",
-    text: "Luxury visuals and sensory storytelling for skincare, cosmetics and perfume.",
+    text: "Coordinate launches, campaign calendars, customer relationships, retail activity and repeat purchases.",
   },
   {
     name: "Automotive",
-    text: "High-octane commercials and configurator-ready 3D for vehicles and dealers.",
+    text: "Organise dealership leads, test-drive follow-ups, service enquiries, inventory information and campaigns.",
   },
   {
     name: "Fashion & Retail",
-    text: "Lookbooks, drops and e-commerce imagery produced at the speed of trends.",
+    text: "Coordinate product launches, e-commerce operations, customer support, order follow-ups and retention.",
   },
   {
     name: "Real Estate & Hospitality",
-    text: "Property films, virtual tours and destination websites.",
+    text: "Organise enquiries, lead follow-ups, bookings, guest communication and property marketing.",
   },
   {
     name: "Technology & SaaS",
-    text: "Product explainers, launch films and websites that make complexity simple.",
+    text: "Coordinate pipeline, onboarding, customer success, support operations and growth campaigns.",
   },
 ] as const;
 
 export const plans = [
   {
     name: "Starter",
-    for: "Creators and small brands getting started",
+    for: "Founders and small teams who need one organised business assistant",
     features: [
-      "Image & Social Studios",
-      "Trinity DNA brand profile",
-      "Monthly creative credits",
-      "Email support",
+      "MUSE business assistant",
+      "Company Brain business profile",
+      "Business goals and task tracking",
+      "Activity history",
     ],
   },
   {
     name: "Pro",
-    for: "Growing brands producing every week",
+    for: "Growing businesses coordinating more work",
     features: [
       "Everything in Starter",
-      "Cinema & Website Studios",
-      "Campaign Studio",
-      "Priority rendering",
+      "Capability-aware work planning",
+      "Human approval desk",
+      "AI usage tracking",
     ],
     featured: true,
   },
   {
     name: "Business",
-    for: "Marketing teams and multi-brand companies",
+    for: "Teams managing multiple business functions",
     features: [
       "Everything in Pro",
-      "Sound Lab & 3D Studio",
-      "Team seats & roles",
-      "Industry Intelligence",
+      "Integration request management",
+      "Expanded Company Brain context",
+      "Advanced task and goal tracking",
     ],
   },
   {
     name: "Enterprise",
-    for: "Agencies and global organisations",
+    for: "Complex businesses requiring tailored governance",
     features: [
       "Everything in Business",
       "Dedicated creative strategist",

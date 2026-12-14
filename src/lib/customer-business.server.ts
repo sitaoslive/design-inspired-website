@@ -86,26 +86,44 @@ export async function getCustomerBusinessWorkspace(): Promise<CustomerBusinessWo
   if (newlyReadyApprovals.length > 0) {
     const approvalIds = newlyReadyApprovals.map((approval) => approval.id);
     const taskIds = newlyReadyApprovals.map((approval) => approval.taskId);
-    const [approvalUpdate, taskUpdate] = await Promise.all([
-      db.from("customer_business_approvals").update({
+    const taskUpdate = await db.from("customer_business_tasks").update({
+      status: "awaiting_approval",
+      approval_status: "pending",
+      blocked_reason: null,
+      updated_at: new Date().toISOString(),
+    }).eq("user_id", userId).eq("approval_status", "needs_connection").eq("status", "blocked")
+      .in("id", taskIds).select("id");
+    if (taskUpdate.error) throw new Error("Newly connected tasks could not be moved to the approval desk");
+    const readyTaskSet = new Set((taskUpdate.data ?? []).map((row) => String(row.id)));
+    const approvalsToActivate = newlyReadyApprovals.filter((approval) => readyTaskSet.has(approval.taskId));
+    if (approvalsToActivate.length > 0) {
+      const approvalIds = approvalsToActivate.map((approval) => approval.id);
+      const approvalUpdate = await db.from("customer_business_approvals").update({
         status: "pending",
         execution_status: "not_started",
         updated_at: new Date().toISOString(),
-      }).eq("user_id", userId).eq("status", "needs_connection").in("id", approvalIds),
-      db.from("customer_business_tasks").update({
-        status: "awaiting_approval",
-        approval_status: "pending",
-        blocked_reason: null,
-        updated_at: new Date().toISOString(),
-      }).eq("user_id", userId).eq("approval_status", "needs_connection").eq("status", "blocked").in("id", taskIds),
-    ]);
-    if (approvalUpdate.error || taskUpdate.error) throw new Error("Newly connected actions could not be moved to the approval desk");
-    const readyIds = new Set(approvalIds);
-    const readyTaskSet = new Set(taskIds);
-    approvals = approvals.map((approval) => readyIds.has(approval.id) ? { ...approval, status: "pending" } : approval);
-    tasks = tasks.map((task) => readyTaskSet.has(task.id)
-      ? { ...task, status: "awaiting_approval", approvalStatus: "pending", blockedReason: null }
-      : task);
+      }).eq("user_id", userId).eq("status", "needs_connection").in("id", approvalIds).select("id");
+      if (approvalUpdate.error || (approvalUpdate.data ?? []).length !== approvalIds.length) {
+        const { error: approvalRollbackError } = await db.from("customer_business_approvals").update({
+          status: "needs_connection",
+          execution_status: "waiting_for_connection",
+          updated_at: new Date().toISOString(),
+        }).eq("user_id", userId).eq("status", "pending").in("id", approvalIds);
+        const { error: rollbackError } = await db.from("customer_business_tasks").update({
+          status: "blocked",
+          approval_status: "needs_connection",
+          blocked_reason: "A verified integration connection is required before this action can be reviewed.",
+          updated_at: new Date().toISOString(),
+        }).eq("user_id", userId).eq("status", "awaiting_approval").eq("approval_status", "pending").in("id", [...readyTaskSet]);
+        if (rollbackError || approvalRollbackError) throw new Error("Connection activation is inconsistent; support recovery is required.");
+        throw new Error("Approvals could not be activated after the connection was verified.");
+      }
+      const readyIds = new Set(approvalIds);
+      approvals = approvals.map((approval) => readyIds.has(approval.id) ? { ...approval, status: "pending" } : approval);
+      tasks = tasks.map((task) => readyTaskSet.has(task.id)
+        ? { ...task, status: "awaiting_approval", approvalStatus: "pending", blockedReason: null }
+        : task);
+    }
   }
   const profile = mapProfile(profileResult.data);
 
@@ -187,6 +205,16 @@ export async function saveCustomerBusinessProfile(input: CustomerBusinessProfile
   }));
   const { error: memoryError } = await db.from("customer_business_memory").upsert(facts, { onConflict: "user_id,fact_key" });
   if (memoryError) throw new Error("Confirmed business knowledge could not be saved");
+  const managedFactKeys = ["business_name", "website_url", "industry", "description", "target_customer", "primary_goal"];
+  const activeFactKeys = new Set(facts.map((fact) => fact.fact_key));
+  const staleFactKeys = managedFactKeys.filter((key) => !activeFactKeys.has(key));
+  if (staleFactKeys.length > 0) {
+    const { error: staleMemoryError } = await db.from("customer_business_memory").update({
+      is_active: false,
+      updated_at: new Date().toISOString(),
+    }).eq("user_id", userId).in("fact_key", staleFactKeys);
+    if (staleMemoryError) throw new Error("Business profile saved, but stale Company Brain facts could not be deactivated");
+  }
   await appendActivity(db, userId, "profile_updated", "Business profile updated", "Trinity's Company Brain now includes the latest customer-confirmed business information.");
   const profile = mapProfile(data);
   if (!profile) throw new Error("Saved business profile is invalid");
@@ -211,9 +239,19 @@ export async function createCustomerBusinessGoal(input: CustomerBusinessGoalInpu
   return { id: String(data.id) };
 }
 
-export async function updateCustomerBusinessTask(input: { taskId: string; status: "open" | "in_progress" | "completed" | "cancelled" }): Promise<{ ok: boolean }> {
+export async function updateCustomerBusinessTask(input: { taskId: string; status: "in_progress" | "completed" | "cancelled" }): Promise<{ ok: boolean }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
+  const { data: currentTask, error: readError } = await db.from("customer_business_tasks")
+    .select("id,title,status,requires_approval")
+    .eq("id", input.taskId).eq("user_id", userId).maybeSingle();
+  if (readError || !currentTask) throw new Error("Task not found");
+  if (currentTask.requires_approval) {
+    throw new Error("Approval-gated actions are managed from the approval desk, not the task list");
+  }
+  if (currentTask.status !== "open" && currentTask.status !== "in_progress") {
+    throw new Error("Only internal tasks that are open or in progress can be updated here");
+  }
   const { data, error } = await db.from("customer_business_tasks").update({
     status: input.status,
     completed_at: input.status === "completed" ? new Date().toISOString() : null,

@@ -28,10 +28,16 @@ MUSE customer assistant
   '-- creates internal tasks or approval-gated records
           |
           v
-NEXUS planner and runtime
+Shared capability registry
+  |-- capability allowlist validation
+  |-- registry-derived approval classification
+  |-- connector readiness checks
+  '-- explicit external-action boundary
+          |
+          v
+NEXUS planner and platform runtime
   |-- model-assisted capability selection
-  |-- allowlist validation
-  |-- registry-derived tier, cost and approval policy
+  |-- registry-derived tier and cost policy
   |-- idempotent execution graph
   |-- provider observations and recovery
   '-- verified completion only
@@ -45,7 +51,7 @@ Specialist capabilities and provider adapters
   |-- image / video / web production
   '-- background workflows
 
-MUSE is the interface, NEXUS is the orchestrator, the Company Brain is the customer memory, specialist agents are internal workers, and the approval desk is the human control plane.
+MUSE is the customer interface, the Company Brain is customer memory, the shared registry classifies proposed capabilities, and the approval desk is the human control plane. The model-assisted NEXUS planner is integrated into the platform orchestration path. Customer MUSE currently creates capability-tagged task and approval records; dispatching those tenant tasks through the full NEXUS execution graph remains gated on customer OAuth, secret vaulting and provider-specific execution adapters.
 
 ## Customer data model
 
@@ -81,7 +87,7 @@ All these tables have RLS enabled and direct access revoked from anon and authen
 
 ## NEXUS planning and execution
 
-The NEXUS planner asks the configured model to select from UNIVERSAL_CAPABILITY_REGISTRY. The server rejects unknown capabilities, excludes owner-only Gmail access for non-platform users, and derives tier, default estimated cost and approval requirements from the registry. If model output is malformed or the planner is unavailable, NEXUS uses the deterministic fallback plan.
+The NEXUS planner asks the configured model to select from UNIVERSAL_CAPABILITY_REGISTRY. The server rejects unknown capabilities, excludes owner-only Gmail access for non-platform users, and derives tier, default estimated cost and approval requirements from the registry. If model output is malformed or the planner is unavailable, NEXUS uses the deterministic fallback plan. Customer MUSE also validates proposed capability IDs against the shared registry and derives task/approval policy server-side, but it does not yet dispatch customer tasks through the full NEXUS execution graph.
 
 NEXUS execution enhancements in migration 0045 include:
 - durable Apify run records and dataset ingestion;

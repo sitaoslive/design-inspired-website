@@ -35,14 +35,14 @@ export interface NexusPlanningResult {
 
 function defaultAgent(capabilityId: string): string {
   switch (capabilityId) {
-    case "apify_research": return "research_director";
-    case "ltx_video": return "video_director";
-    case "fal_image": return "creative_director";
-    case "framer_web": return "website_director";
-    case "ghl_crm": return "sales_director";
-    case "gmail_inbox": return "customer_success_director";
-    case "stripe_billing": return "finance_director";
-    case "n8n_workflows": return "operations_director";
+    case "apify_research": return "research_agent";
+    case "ltx_video": return "marketing_agent";
+    case "fal_image": return "marketing_agent";
+    case "framer_web": return "marketing_agent";
+    case "ghl_crm": return "sales_agent";
+    case "gmail_inbox": return "customer_success_agent";
+    case "stripe_billing": return "finance_agent";
+    case "n8n_workflows": return "operations_agent";
     default: return "trinity_ceo";
   }
 }

@@ -55,7 +55,7 @@ export const sendCustomerBusinessMessageFn = createServerFn({ method: "POST" })
 export const updateCustomerBusinessTaskFn = createServerFn({ method: "POST" })
   .inputValidator(z.object({
     taskId: z.string().uuid(),
-    status: z.enum(["open", "in_progress", "completed", "cancelled"]),
+    status: z.enum(["in_progress", "completed", "cancelled"]),
   }))
   .handler(async ({ data }) => updateCustomerBusinessTask(data));
 
