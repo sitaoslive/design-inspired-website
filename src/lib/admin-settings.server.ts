@@ -64,3 +64,33 @@ export async function saveCustomerAccess(input:{userId:string;planSlug:string;da
  await appendConsoleEvent(ctx.db,{workspaceId:ctx.workspaceId,actor:`user:${ctx.userId}`,entity:"customer",entityId:input.userId,type:input.revoke?"access.revoked":"access.granted",payload:{plan_slug:input.planSlug,days:input.days,reason:input.reason}});
  return {ok:true};
 }
+
+export async function listAdminCustomers(page:number) {
+ const ctx=await requirePlatformOwner();
+ const {data,error}=await ctx.db.auth.admin.listUsers({page,perPage:30});
+ if(error)throw new Error("Could not load customer accounts");
+ return {customers:data.users.map(u=>({id:u.id,email:u.email??"(no email)",createdAt:u.created_at})),hasNext:data.users.length===30};
+}
+export async function getAdminCustomer(userId:string) {
+ const ctx=await requirePlatformOwner();
+ const [account,grant,selection,balance,brand,projects]=await Promise.all([
+  ctx.db.auth.admin.getUserById(userId),
+  ctx.db.from("customer_access_grants").select("plan_slug,expires_at,reason").eq("user_id",userId).maybeSingle(),
+  ctx.db.from("plan_selections").select("plan_slug").eq("user_id",userId).maybeSingle(),
+  ctx.db.rpc("customer_credit_balance",{p_user:userId}),
+  ctx.db.from("brand_dna").select("brand_name").eq("user_id",userId).maybeSingle(),
+  ctx.db.from("customer_projects").select("id",{count:"exact",head:true}).eq("user_id",userId),
+ ]);
+ if(account.error||!account.data.user||grant.error||selection.error||balance.error||brand.error||projects.error)throw new Error("Could not verify customer details. Check migrations 0011 and 0013.");
+ const credits=Number(balance.data);
+ if(!Number.isSafeInteger(credits))throw new Error("Invalid credit balance");
+ return {id:userId,email:account.data.user.email??"(no email)",preferredPlan:selection.data?.plan_slug??null,accessPlan:grant.data?.plan_slug??null,expiresAt:grant.data?.expires_at??null,accessReason:grant.data?.reason??null,credits,brandName:brand.data?.brand_name??null,projectCount:projects.count??0};
+}
+export async function adjustAdminCustomerCredits(input:{userId:string;requestId:string;delta:number;reason:string}) {
+ const ctx=await requirePlatformOwner();
+ const {data:account,error:accountError}=await ctx.db.auth.admin.getUserById(input.userId);
+ if(accountError||!account.user)throw new Error("Customer account not found");
+ const {data,error}=await ctx.db.rpc("adjust_customer_credits",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_user:input.userId,p_request:input.requestId,p_delta:input.delta,p_reason:input.reason});
+ if(error||!data)throw new Error(error?.message.includes("insufficient_credits")?"Cannot remove more credits than the customer has.":"Adjustment not confirmed. Retry the same request or check the balance.");
+ return {balance:Number(data.balance),duplicate:!!data.duplicate};
+}
