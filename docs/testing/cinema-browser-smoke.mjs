@@ -1,6 +1,6 @@
 import {chromium} from "playwright";
 import {createServer} from "node:http";
-import {readFile,writeFile} from "node:fs/promises";
+import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {execFileSync} from "node:child_process";
 const dir=process.argv[2];
