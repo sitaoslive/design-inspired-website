@@ -210,6 +210,8 @@ export async function runCustomerStudioJob(input: {
   const jobId = String(job.id);
 
   try {
+    const { data: reserved, error: reserveError } = await db.rpc("reserve_studio_credits", { p_user: userId, p_job: jobId, p_cost: creditsCost });
+    if (reserveError || reserved !== true) throw new Error("Unable to reserve studio credits");
     const res = await executeIntelligentTask({
       db,
       userId,
@@ -261,13 +263,6 @@ export async function runCustomerStudioJob(input: {
       })
       .select("id")
       .single();
-
-    await db.from("credit_ledger").insert({
-      user_id: userId,
-      delta: -creditsCost,
-      reason: `studio_generation:${input.studio}`,
-      studio: input.studio,
-    });
 
     let externalJob: ExternalMediaJobRef | undefined;
     if (input.studio === "Cinema Studio" && process.env["LTX_STUDIO_API_KEY"]) {
