@@ -144,7 +144,7 @@ function PipelinePage() {
           className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-bold uppercase tracking-wider hover:border-primary"
         >
           <RefreshCw className="size-3.5" />
-          {reconcileMut.isPending ? "Reconciling…" : "Reconcile Stripe (48h)"}
+          {reconcileMut.isPending ? "Reconciling…" : "Reconcile pending Stripe checkouts"}
         </button>
       </div>
 
@@ -173,6 +173,7 @@ function PipelinePage() {
               <input
                 type="checkbox"
                 checked={applyWowCredit}
+                disabled
                 onChange={(e) => setApplyWowCredit(e.target.checked)}
               />
               Apply \$497 WOW Reel Upgrade Credit (Campaign Pack)

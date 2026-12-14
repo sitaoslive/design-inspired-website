@@ -64,6 +64,7 @@ export interface CreateCheckoutInput {
   cancelUrl: string;
   creditUsdCents?: number | undefined;
   billing: "one_time" | "monthly";
+  expectedPriceCents:number;
 }
 
 export async function createStripeCheckoutSession(
@@ -74,6 +75,10 @@ export async function createStripeCheckoutSession(
     throw new Error("Missing STRIPE_SECRET_KEY");
   }
 
+  const priceResponse=await fetch("https://api.stripe.com/v1/prices/"+encodeURIComponent(input.stripePriceId),{headers:{Authorization:`Bearer ${secretKey}`},signal:AbortSignal.timeout(15000)});
+  if(!priceResponse.ok)throw new Error("Stripe price verification failed");
+  const price=await priceResponse.json() as {active?:boolean;currency?:string;unit_amount?:number;type?:string;recurring?:{interval?:string;interval_count?:number}};
+  if(price.active!==true||price.currency!=="usd"||price.unit_amount!==input.expectedPriceCents||(input.billing==="monthly"?(price.type!=="recurring"||price.recurring?.interval!=="month"||price.recurring?.interval_count!==1):price.type!=="one_time"))throw new Error("Stripe price does not match the saved service amount and billing terms.");
   const params = new URLSearchParams();
   params.set("mode", input.billing === "monthly" ? "subscription" : "payment");
   params.set("line_items[0][price]", input.stripePriceId);
@@ -84,6 +89,8 @@ export async function createStripeCheckoutSession(
   params.set("metadata[deal_id]", input.dealId);
   params.set("metadata[offer_code]", input.offerCode);
 
+  const metadataTarget=input.billing==="monthly"?"subscription_data":"payment_intent_data";
+  for(const [key,val] of Object.entries({workspace_id:input.workspaceId,deal_id:input.dealId,offer_code:input.offerCode}))params.set(metadataTarget+"[metadata]["+key+"]",val);
   if (input.customerEmail) {
     params.set("customer_email", input.customerEmail);
   }
@@ -100,7 +107,9 @@ export async function createStripeCheckoutSession(
       headers: {
         Authorization: `Bearer ${secretKey}`,
         "Content-Type": "application/x-www-form-urlencoded",
+        "Idempotency-Key": "trinity-coupon-"+input.dealId,
       },
+      signal:AbortSignal.timeout(15000),
       body: couponParams.toString(),
     });
     if (!couponRes.ok) {
@@ -117,7 +126,9 @@ export async function createStripeCheckoutSession(
     headers: {
       Authorization: `Bearer ${secretKey}`,
       "Content-Type": "application/x-www-form-urlencoded",
+      "Idempotency-Key": "trinity-checkout-"+input.dealId,
     },
+    signal:AbortSignal.timeout(15000),
     body: params.toString(),
   });
 
@@ -193,4 +204,15 @@ export async function listRecentStripePayments(sinceUnixSec: number): Promise<
   }
 
   return results;
+}
+
+export async function retrieveStripeCheckout(sessionId:string):Promise<Record<string,unknown>>{
+ const key=process.env["STRIPE_SECRET_KEY"];
+ if(!key)throw new Error("Stripe is not configured");
+ if(!/^cs_[a-zA-Z0-9_]+$/.test(sessionId))throw new Error("Invalid checkout ID");
+ const res=await fetch("https://api.stripe.com/v1/checkout/sessions/"+encodeURIComponent(sessionId),{headers:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(15000)});
+ if(!res.ok)throw new Error("Could not retrieve stored checkout");
+ const data=await res.json() as Record<string,unknown>;
+ if(data["id"]!==sessionId)throw new Error("Checkout identity mismatch");
+ return data;
 }

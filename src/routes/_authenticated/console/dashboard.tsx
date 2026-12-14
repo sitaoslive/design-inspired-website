@@ -70,7 +70,7 @@ function ConsoleDashboardPage() {
         </div>
         <div className="rounded-2xl border border-border bg-card p-5">
           <p className="eyebrow">— Active MRR</p>
-          <p className="mt-2 font-display text-3xl">{formatUsdFromCents(data?.mrrCents ?? 0)}</p>
+          <p className="mt-2 font-display text-3xl">{formatUsdFromCents(data?.mrrCents ?? 0)}</p>{!!data?.unpricedSubscriptions&&<p className="text-xs text-muted-foreground">{data.unpricedSubscriptions} legacy subscriptions have unknown contracted prices; excluded from MRR.</p>}
         </div>
         <div className="rounded-2xl border border-border bg-card p-5">
           <p className="eyebrow">— Demos Sent (90d)</p>

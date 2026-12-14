@@ -357,3 +357,43 @@ begin
  if has_table_privilege('authenticated','public.studio_asset_review_history','insert') then raise exception 'unsafe memory write'; end if;
 end $$;
 select 'Confirmed creative memory regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; prospect uuid; d uuid; code text; amount integer; obj jsonb; res jsonb; monthly text; md uuid; initial jsonb; inv jsonb;
+begin
+ insert into public.prospects(workspace_id,company_name,domain,segment,source,source_url,status) values(w,'Paid fixture','paid.example','ecommerce','manual','https://paid.example','proposal_sent') returning id into prospect;
+ select o.code,o.price_usd_cents into code,amount from public.offers o where active and billing='one_time' order by o.code limit 1;
+ insert into public.deals(workspace_id,prospect_id,offer_code,amount_usd_cents,stage,stripe_checkout_session_id) values(w,prospect,code,amount,'checkout_sent','cs_fixture') returning id into d;
+ obj:=jsonb_build_object('id','cs_fixture','mode','payment','payment_status','paid','currency','usd','amount_total',amount,'payment_intent','pi_fixture','customer','cus_fixture','customer_details',jsonb_build_object('email','paid@example.com'),'metadata',jsonb_build_object('workspace_id',w,'deal_id',d,'offer_code',code));
+ begin
+  perform public.apply_stripe_event('evt_wrong','checkout.session.completed',now(),jsonb_set(obj,'{amount_total}',to_jsonb(amount+1)));
+  raise exception 'expected checkout mismatch';
+ exception when others then if sqlerrm<>'checkout_amount_mismatch' then raise; end if; end;
+ if exists(select 1 from public.webhook_receipts where event_id='evt_wrong') then raise exception 'failed event acknowledged'; end if;
+ res:=public.apply_stripe_event('evt_paid','checkout.session.completed',now(),obj);
+ if res->>'status'<>'fulfilled' then raise exception 'payment not fulfilled'; end if;
+ perform public.apply_stripe_event('evt_async','checkout.session.async_payment_succeeded',now(),obj);
+ if (select count(*) from public.payments where deal_id=d)<>1 or (select count(*) from public.projects where deal_id=d)<>1 then raise exception 'duplicate fulfilment'; end if;
+ if not exists(select 1 from public.jobs where idempotency_key='onboarding:'||(res->>'projectId')) then raise exception 'missing durable onboarding job'; end if;
+ perform public.apply_stripe_event('evt_refund','charge.refunded',now(),jsonb_build_object('id','ch_fixture','currency','usd','payment_intent','pi_fixture','amount_refunded',50));
+ perform public.apply_stripe_event('evt_old_refund','charge.refunded',now(),jsonb_build_object('id','ch_fixture','currency','usd','payment_intent','pi_fixture','amount_refunded',25));
+ if (select refunded_usd_cents from public.payments where deal_id=d)<>50 then raise exception 'refund regressed'; end if;
+ select o.code,o.price_usd_cents into monthly,amount from public.offers o where active and billing='monthly' order by o.code limit 1;
+ insert into public.deals(workspace_id,prospect_id,offer_code,amount_usd_cents,stage,stripe_checkout_session_id) values(w,prospect,monthly,amount,'checkout_sent','cs_monthly_fixture') returning id into md;
+ initial:=jsonb_build_object('id','cs_monthly_fixture','mode','subscription','payment_status','paid','currency','usd','amount_total',amount,'subscription','sub_fixture','invoice','in_first','customer','cus_fixture','customer_details',jsonb_build_object('email','paid@example.com'),'metadata',jsonb_build_object('workspace_id',w,'deal_id',md,'offer_code',monthly));
+ inv:=jsonb_build_object('id','in_first','subscription','sub_fixture','customer','cus_fixture','status','paid','currency','usd','amount_paid',amount,'billing_reason','subscription_create','lines',jsonb_build_object('data',jsonb_build_array(jsonb_build_object('period',jsonb_build_object('start',extract(epoch from now())::bigint,'end',extract(epoch from now()+interval '1 month')::bigint)))));
+ begin
+  perform public.apply_stripe_event('evt_invoice_first','invoice.paid',now(),inv);
+  raise exception 'expected unbound subscription';
+ exception when others then if sqlerrm<>'subscription_not_bound_retry' then raise; end if; end;
+ perform public.apply_stripe_event('evt_sub_checkout','checkout.session.completed',now(),initial);
+ if exists(select 1 from public.payments where deal_id=md) then raise exception 'subscription checkout double-counted'; end if;
+ res:=public.apply_stripe_event('evt_invoice_first','invoice.paid',now(),inv);
+ if res->>'status'<>'fulfilled' or (select count(*) from public.payments where deal_id=md)<>1 then raise exception 'initial subscription fulfilment failed'; end if;
+ inv:=jsonb_set(jsonb_set(inv,'{id}','"in_renewal"'),'{billing_reason}','"subscription_cycle"');
+ perform public.apply_stripe_event('evt_renewal','invoice.paid',now(),inv);
+ perform public.apply_stripe_event('evt_renewal_repeat','invoice.paid',now(),inv);
+ if (select count(*) from public.payments where stripe_invoice_id='in_renewal')<>1 or (select count(*) from public.jobs where idempotency_key='engine:in_renewal')<>1 then raise exception 'duplicate renewal'; end if;
+ if has_function_privilege('authenticated','public.apply_stripe_event(text,text,timestamptz,jsonb)','execute') then raise exception 'unsafe payment privilege'; end if;
+end $$;
+select 'Transactional Stripe fulfilment regression checks passed' as result;

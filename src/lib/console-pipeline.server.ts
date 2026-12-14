@@ -7,7 +7,7 @@ import {
   isMissingTableError,
   requireWorkspaceMember,
 } from "@/services/supabase-console.server";
-import { createStripeCheckoutSession, listRecentStripePayments } from "@/services/stripe.server";
+import { createStripeCheckoutSession, retrieveStripeCheckout } from "@/services/stripe.server";
 import {
   calculateEffectiveHourlyRateCents,
   calculateNetDealCents,
@@ -257,7 +257,7 @@ export async function createProposalAndCheckout(input: {
   const ctx = await requireWorkspaceMember();
   if(ctx.role!=="owner")throw new Error("Owner approval required to prepare a proposal");
 
-  const [{ data: offer }, { data: prospect }, { data: channel }] = await Promise.all([
+  const [{ data: offer,error:offerError }, { data: prospect,error:prospectError }, { data: channel,error:channelError }] = await Promise.all([
     ctx.db.from("offers").select("*").eq("code", input.offerCode).eq("active",true).single(),
     ctx.db
       .from("prospects")
@@ -268,15 +268,19 @@ export async function createProposalAndCheckout(input: {
     ctx.db
       .from("contact_channels")
       .select("value")
-      .eq("prospect_id", input.prospectId)
+      .eq("prospect_id", input.prospectId).eq("workspace_id",ctx.workspaceId)
       .eq("kind", "email")
       .limit(1)
       .maybeSingle(),
   ]);
 
-  if (!offer || !prospect) throw new Error("Active offer or prospect not found");
+  if (offerError||prospectError||channelError||!offer || !prospect) throw new Error("Active offer or prospect not found");
   if(prospect.status!=="replied")throw new Error("Only a replied prospect is eligible for a new proposal");
 
+  const configuredOrigin=process.env["TRINITY_PUBLIC_ORIGIN"];
+  const origin=new URL(configuredOrigin??getRequest()?.url??"https://invalid.invalid").origin;
+  if(input.origin!==origin)throw new Error("Checkout origin does not match the trusted application origin");
+  if(input.applyWowCredit)throw new Error("Upgrade credits require verified eligibility and single-use redemption; create a standard proposal for now.");
   const priceCents = Number(offer.price_usd_cents);
   const creditCents =
     input.applyWowCredit && input.offerCode === "campaign_pack"
@@ -309,26 +313,29 @@ export async function createProposalAndCheckout(input: {
       dealId,
       offerCode: input.offerCode,
       customerEmail: typeof channel?.value === "string" ? channel.value : undefined,
-      successUrl: `${input.origin}/console/pipeline?paid=1`,
-      cancelUrl: `${input.origin}/console/pipeline?canceled=1`,
+      expectedPriceCents:scope.priceCents,
+      successUrl: `${origin}/console/pipeline?paid=1`,
+      cancelUrl: `${origin}/console/pipeline?canceled=1`,
       creditUsdCents: creditCents,
       billing: offer.billing === "monthly" ? "monthly" : "one_time",
     });
 
     checkoutUrl = session.url;
-    await ctx.db
+    const {data:saved,error:saveError}=await ctx.db
       .from("deals")
       .update({
         stage: moveDeal("proposal_sent", "checkout_sent"),
         stripe_checkout_session_id: session.sessionId,
         checkout_url: session.url,
       })
-      .eq("id", dealId);
+      .eq("id", dealId).eq("workspace_id",ctx.workspaceId).eq("stage","proposal_sent").select("id").maybeSingle();
+    if(saveError||!saved)throw new Error("Checkout was created but could not be linked. Review the deal before retrying.");
   }
 
   const currentStatus: ProspectStatus = prospect.status;
   const nextStatus = moveProspect(currentStatus, "proposal_sent", { now: new Date() });
-  await ctx.db.from("prospects").update({ status: nextStatus }).eq("id", input.prospectId);
+  const {error:statusError}=await ctx.db.from("prospects").update({ status: nextStatus }).eq("id", input.prospectId).eq("workspace_id",ctx.workspaceId).eq("status",currentStatus);
+  if(statusError)throw new Error("Proposal recorded but prospect status needs review.");
 
   await appendConsoleEvent(ctx.db, {
     workspaceId: ctx.workspaceId,
@@ -369,6 +376,7 @@ export async function getDashboardData(): Promise<{
   catalogue: RevenueOffer[];
   revenueThisMonthCents: number;
   mrrCents: number;
+  unpricedSubscriptions:number;
   demosSentTotal: number;
   repliesTotal: number;
   dealsWonTotal: number;
@@ -411,18 +419,18 @@ export async function getDashboardData(): Promise<{
       .gte("paid_at", monthStart),
     ctx.db
       .from("subscriptions")
-      .select("offer_code, offers(price_usd_cents)")
+      .select("offer_code, contracted_monthly_cents")
       .eq("workspace_id", ctx.workspaceId)
       .eq("status", "active"),
     ctx.db
       .from("project_time_logs")
       .select("duration_seconds, projects(offer_code)")
       .eq("workspace_id", ctx.workspaceId),
-    ctx.db
+    ctx.role==="owner"&&ctx.userId===process.env["TRINITY_PLATFORM_OWNER_USER_ID"]?ctx.db
       .from("support_inquiries")
       .select("id, name, email, topic, message, created_at")
       .order("created_at", { ascending: false })
-      .limit(20),
+      .limit(20):Promise.resolve({data:[],error:null}),
   ]);
 
   if (error || paymentsError || subscriptionsError || timeLogsError || inquiriesError) throw new Error("Workspace dashboard data is unavailable");
@@ -438,14 +446,8 @@ export async function getDashboardData(): Promise<{
     offerAgg.set(code, { revenue_cents: prev.revenue_cents + net, count: prev.count + 1 });
   }
 
-  let mrrCents = 0;
-  for (const s of subs ?? []) {
-    const o =
-      typeof s.offers === "object" && s.offers !== null && "price_usd_cents" in s.offers
-        ? Number(s.offers.price_usd_cents)
-        : 0;
-    mrrCents += o;
-  }
+  let mrrCents=0,unpricedSubscriptions=0;
+  for(const s of subs??[]){if(s.contracted_monthly_cents==null)unpricedSubscriptions++;else mrrCents+=Number(s.contracted_monthly_cents);}
 
   const dailyMetrics: DailyMetricRow[] = (metrics ?? []).map((m) => ({
     workspace_id: String(m.workspace_id),
@@ -480,7 +482,7 @@ export async function getDashboardData(): Promise<{
   return {
     ...commercial,
     revenueThisMonthCents,
-    mrrCents,
+    mrrCents,unpricedSubscriptions,
     demosSentTotal,
     repliesTotal,
     dealsWonTotal,
@@ -504,50 +506,22 @@ export async function getDashboardData(): Promise<{
   };
 }
 
-export async function runPaymentsReconciliation(): Promise<{ checked: number; inserted: number }> {
-  const ctx = await requireWorkspaceMember();
-  const since = Math.floor(Date.now() / 1000) - 48 * 3600;
-  const recent = await listRecentStripePayments(since);
-  let inserted = 0;
-
-  for (const pi of recent) {
-    const { data: existing } = await ctx.db
-      .from("payments")
-      .select("id")
-      .eq("stripe_payment_intent_id", pi.id)
-      .maybeSingle();
-    if (existing) continue;
-
-    if (pi.metadata["workspace_id"] === ctx.workspaceId && pi.metadata["offer_code"] && pi.customerEmail) {
-      const { data: client } = await ctx.db
-        .from("clients")
-        .upsert(
-          {
-            workspace_id: ctx.workspaceId,
-            name: pi.customerEmail,
-            email: pi.customerEmail.toLowerCase(),
-          },
-          { onConflict: "workspace_id,email" },
-        )
-        .select("id")
-        .single();
-
-      if (client) {
-        await ctx.db.from("payments").insert({
-          workspace_id: ctx.workspaceId,
-          client_id: String(client.id),
-          deal_id: pi.metadata["deal_id"] || null,
-          offer_code: pi.metadata["offer_code"],
-          stripe_payment_intent_id: pi.id,
-          amount_usd_cents: pi.amount,
-          paid_at: new Date(pi.created * 1000).toISOString(),
-        });
-        inserted += 1;
-      }
-    }
-  }
-
-  return { checked: recent.length, inserted };
+export async function runPaymentsReconciliation(): Promise<{checked:number;inserted:number;needsReview:number}> {
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data,error}=await ctx.db.from("deals").select("id,stripe_checkout_session_id").eq("workspace_id",ctx.workspaceId).in("stage",["checkout_sent","proposal_sent"]).not("stripe_checkout_session_id","is",null).order("created_at",{ascending:false}).limit(20);
+ if(error)throw new Error("Could not retrieve pending checkouts");
+ let inserted=0,needsReview=0;
+ for(const deal of data??[]){
+  try{
+   const session=await retrieveStripeCheckout(String(deal.stripe_checkout_session_id));
+   if(session["payment_status"]!=="paid")continue;
+   const {data:result,error:applyError}=await ctx.db.rpc("apply_stripe_event",{p_event:"reconcile:"+String(session["id"]),p_kind:"checkout.session.completed",p_created:new Date(Number(session["created"])*1000).toISOString(),p_object:session});
+   if(applyError||!result||result.status==="awaiting_invoice")needsReview++;
+   else if(result.status==="fulfilled")inserted++;
+  }catch{needsReview++;}
+ }
+ return {checked:data?.length??0,inserted,needsReview};
 }
 
 export async function toggleProjectTimeLog(
