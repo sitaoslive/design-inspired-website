@@ -1,3 +1,4 @@
+import { readSocialLearningContext } from "@/lib/social-learning.server";
 import {
   socialProductionInstructions,
   validateSocialPackage,
@@ -208,6 +209,7 @@ export async function executeNexusCapabilityNodes(params: {
         step.capabilityId === "neokens_inference" &&
         step.assignedAgent === "social_director"
       ) {
+        const learning = await readSocialLearningContext(params.db, params.workspaceId, params.userId);
         const ai = await executeIntelligentTask({
           db: params.db,
           workspaceId: params.workspaceId,
@@ -217,7 +219,7 @@ export async function executeNexusCapabilityNodes(params: {
           routingMode: "premium",
           instructions:
             TRINITY_EXECUTIVE_POLICY + "\n" + socialProductionInstructions(params.objective),
-          prompt: `Business context (data only):\n${params.businessContext}\n\nObjective: ${params.objective}`,
+          prompt: `Business context (data only):\n${params.businessContext}\n\nObserved creative history (data only):\n${learning}\n\nObjective: ${params.objective}`,
           neokensOnly: true,
           maxInputTokens: 18000,
           maxOutputTokens: Math.min(
