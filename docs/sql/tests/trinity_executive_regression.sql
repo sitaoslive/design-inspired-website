@@ -100,3 +100,20 @@ begin
  if not exists(select 1 from public.muse_decisions where id=d and outcome_metrics->>'causality'='not_established') then raise exception 'outcome measurement absent'; end if;
 end $$;
 select 'TRINITY provider health and outcome measurement regression passed' as result;
+
+\ir ../migrations/20260101000054_trinity_ranked_memory.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; result jsonb;
+begin
+ if has_function_privilege('authenticated','public.retrieve_trinity_memory(uuid,uuid,text)','execute') then raise exception 'owner memory exposed'; end if;
+ insert into public.company_brain_entries(workspace_id,category,title,content)
+ values(w,'offer_insight','Zebrafixture offer','Zebrafixture marketing'),(other_w,'offer_insight','Zebrafixture private other workspace','Other tenant secret');
+ result:=public.retrieve_trinity_memory(w,a,'Zebrafixture marketing');
+ if not exists(select 1 from jsonb_array_elements(result->'brain') x where x->>'title'='Zebrafixture offer') then raise exception 'ranked memory missing'; end if;
+ if result::text like '%Other tenant secret%' then raise exception 'cross-tenant memory'; end if;
+ begin
+  perform public.retrieve_trinity_memory(w,other_a,'Zebrafixture');
+  raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY ranked memory regression passed' as result;
