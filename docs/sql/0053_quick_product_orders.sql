@@ -74,7 +74,7 @@ revoke all on function public.apply_quick_product_event(text,text,timestamptz,js
 grant execute on function public.apply_quick_product_event(text,text,timestamptz,jsonb) to service_role;
 -- Authoritative month-to-date totals, including direct campaign-tagged paid orders.
 create or replace function public.quick_product_revenue_snapshot(p_workspace uuid,p_since timestamptz)
-returns jsonb language sql security invoker set search_path=public,pg_temp as $
+returns jsonb language sql security invoker set search_path=public,pg_temp as $$
   select jsonb_build_object(
     'netCents',coalesce(sum(price_cents-refund_cents),0),
     'paidOrders',count(*),
@@ -83,7 +83,7 @@ returns jsonb language sql security invoker set search_path=public,pg_temp as $
         from public.quick_product_orders where workspace_id=p_workspace and live_mode and paid_at>=p_since and campaign_id is not null
         group by campaign_id order by net_cents desc limit 30) t),'[]'::jsonb)
   ) from public.quick_product_orders where workspace_id=p_workspace and live_mode and paid_at>=p_since;
-$;
+$$;
 revoke all on function public.quick_product_revenue_snapshot(uuid,timestamptz) from public,anon,authenticated;
 grant execute on function public.quick_product_revenue_snapshot(uuid,timestamptz) to service_role;
 commit;
