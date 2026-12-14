@@ -63,7 +63,7 @@ export function selectModelRoute(tier: TaskTier): RouteDecision {
   return TASK_ROUTES[tier];
 }
 
-type TextStreamEvent = { type: string; delta?: string };
+type TextStreamEvent = { type: string; delta?: unknown };
 
 async function collectText(stream: AsyncIterable<TextStreamEvent>): Promise<string> {
   let text = "";
