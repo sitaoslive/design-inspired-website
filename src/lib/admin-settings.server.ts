@@ -9,26 +9,26 @@ export async function getAdminSettings() {
  const ctx=await requireWorkspaceMember();
  if(ctx.role!=="owner") throw new Error("Owner access required");
  const [offers,plans,workspace]=await Promise.all([
-  ctx.db.from("offers").select("code,name,segment,price_usd_cents,estimated_internal_cost_cents,billing,delivery_business_days,revision_rounds,stripe_price_id,active").order("name"),
+  ctx.db.from("offers").select("code,name,segment,price_usd_cents,estimated_internal_cost_cents,billing,delivery_business_days,revision_rounds,stripe_price_id,active,service_description,included_deliverables,intake_requirements").order("name"),
   ctx.db.from("plans").select("slug,name,monthly_price_cents,tagline,features,featured,sort_order").order("sort_order"),
   ctx.db.from("workspaces").select("name,daily_demo_quota,daily_send_cap,timezone,monthly_revenue_target_cents").eq("id",ctx.workspaceId).single(),
  ]);
  if(offers.error||plans.error||workspace.error||!workspace.data) throw new Error("Could not load admin settings");
  return {
   canEditCatalogue: !!process.env["TRINITY_PLATFORM_OWNER_USER_ID"] && ctx.userId===process.env["TRINITY_PLATFORM_OWNER_USER_ID"],
-  offers:(offers.data??[]).map(o=>({code:String(o.code),name:String(o.name),segment:String(o.segment),priceCents:Number(o.price_usd_cents),costCents:o.estimated_internal_cost_cents==null?null:Number(o.estimated_internal_cost_cents),billing:String(o.billing),deliveryDays:o.delivery_business_days==null?null:Number(o.delivery_business_days),revisions:Number(o.revision_rounds),stripePriceId:typeof o.stripe_price_id==="string"?o.stripe_price_id:"",active:!!o.active})),
+  offers:(offers.data??[]).map(o=>({code:String(o.code),name:String(o.name),segment:String(o.segment),priceCents:Number(o.price_usd_cents),costCents:o.estimated_internal_cost_cents==null?null:Number(o.estimated_internal_cost_cents),billing:String(o.billing),deliveryDays:o.delivery_business_days==null?null:Number(o.delivery_business_days),revisions:Number(o.revision_rounds),stripePriceId:typeof o.stripe_price_id==="string"?o.stripe_price_id:"",active:!!o.active,description:String(o.service_description??""),deliverables:(Array.isArray(o.included_deliverables)?o.included_deliverables:[]).map(String),intakeRequirements:(Array.isArray(o.intake_requirements)?o.intake_requirements:[]).map(String)})),
   plans:(plans.data??[]).map(p=>({slug:String(p.slug),name:String(p.name),priceCents:p.monthly_price_cents==null?null:Number(p.monthly_price_cents),tagline:String(p.tagline),features:(Array.isArray(p.features)?p.features:[]).map(String),featured:!!p.featured,sortOrder:Number(p.sort_order)})),
   workspace:{name:String(workspace.data.name),dailyDemoQuota:Number(workspace.data.daily_demo_quota),dailySendCap:Number(workspace.data.daily_send_cap),timezone:String(workspace.data.timezone),revenueTargetCents:Number(workspace.data.monthly_revenue_target_cents)},
  };
 }
-export async function saveAdminOffer(input:{code:string;name:string;segment:string;priceCents:number;costCents:number|null;billing:string;deliveryDays:number|null;revisions:number;stripePriceId:string;active:boolean;create:boolean}) {
+export async function saveAdminOffer(input:{code:string;name:string;segment:string;priceCents:number;costCents:number|null;billing:string;deliveryDays:number|null;revisions:number;stripePriceId:string;active:boolean;create:boolean;description:string;deliverables:string[];intakeRequirements:string[]}) {
  const ctx=await requirePlatformOwner();
  const {data:previous,error:readError}=await ctx.db.from("offers").select("price_usd_cents,billing,stripe_price_id").eq("code",input.code).maybeSingle();
  if(readError) throw new Error("Could not verify existing offer");
  if(input.create===!!previous) throw new Error(input.create?"Offer code already exists":"Offer not found");
  // Existing Stripe prices are immutable. Detach an old mapping when local commercial terms change.
  const stripePriceId=previous&&(Number(previous.price_usd_cents)!==input.priceCents||previous.billing!==input.billing)&&previous.stripe_price_id===input.stripePriceId?null:input.stripePriceId||null;
- const row={name:input.name,segment:input.segment,price_usd_cents:input.priceCents,estimated_internal_cost_cents:input.costCents,billing:input.billing,delivery_business_days:input.deliveryDays,revision_rounds:input.revisions,stripe_price_id:stripePriceId,active:input.active};
+ const row={name:input.name,segment:input.segment,price_usd_cents:input.priceCents,estimated_internal_cost_cents:input.costCents,billing:input.billing,delivery_business_days:input.deliveryDays,revision_rounds:input.revisions,stripe_price_id:stripePriceId,active:input.active,service_description:input.description,included_deliverables:input.deliverables,intake_requirements:input.intakeRequirements};
  const mutation=input.create?ctx.db.from("offers").insert({code:input.code,...row}):ctx.db.from("offers").update(row).eq("code",input.code).eq("price_usd_cents",previous!.price_usd_cents).eq("billing",previous!.billing);
  const {data,error}=await mutation.select("code").single();
  if(error||!data) throw new Error("Offer could not be saved. Refresh and check the code and price mapping.");
