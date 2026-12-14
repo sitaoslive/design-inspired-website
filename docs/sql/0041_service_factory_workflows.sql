@@ -53,7 +53,7 @@ begin
  end if;
  if new.status='in_review' and old.status is distinct from new.status then
   if exists(select 1 from public.project_service_steps where project_id=new.id and workspace_id=new.workspace_id and status<>'completed') then raise exception 'production_workflow_incomplete'; end if;
-  if exists(select 1 from public.project_service_steps s join public.deliverables d on d.id=s.deliverable_id where s.project_id=new.id and s.workspace_id=new.workspace_id and exists(select 1 from public.deliverables n where n.project_id=new.id and n.workspace_id=new.workspace_id and n.title=d.title and n.version>d.version)) then raise exception 'production_evidence_outdated'; end if;
+  if exists(select 1 from public.project_service_steps step_row join public.deliverables d on d.id=step_row.deliverable_id where step_row.project_id=new.id and step_row.workspace_id=new.workspace_id and exists(select 1 from public.deliverables n where n.project_id=new.id and n.workspace_id=new.workspace_id and n.title=d.title and n.version>d.version)) then raise exception 'production_evidence_outdated'; end if;
  end if;
  return new;
 end $$;
