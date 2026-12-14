@@ -1,6 +1,6 @@
 import {createServerFn} from "@tanstack/react-start";
 import {z} from "zod";
-import {getAdminSettings,saveAdminOffer,saveAdminPlan,saveAdminWorkspace,saveCustomerAccess} from "./admin-settings.server";
+import {getAdminSettings,saveAdminOffer,saveAdminPlan,saveAdminWorkspace,saveCustomerAccess,listAdminCustomers,getAdminCustomer,adjustAdminCustomerCredits} from "./admin-settings.server";
 const name=z.string().trim().min(1).max(160);
 const price=z.number().int().min(1).max(100000000);
 export const getAdminSettingsFn=createServerFn({method:"GET"}).handler(()=>getAdminSettings());
@@ -9,3 +9,7 @@ export const saveAdminPlanFn=createServerFn({method:"POST"}).inputValidator(d=>z
 export const saveAdminWorkspaceFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({name,dailyDemoQuota:z.number().int().min(1).max(5),dailySendCap:z.number().int().min(1).max(20),revenueTargetCents:z.number().int().min(1).max(2000000000)}).parse(d)).handler(({data})=>saveAdminWorkspace(data));
 
 export const saveCustomerAccessFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({userId:z.string().uuid(),planSlug:z.enum(["spark","director","studio"]),days:z.number().int().min(1).max(365),reason:z.string().trim().min(1).max(500),revoke:z.boolean()}).parse(d)).handler(({data})=>saveCustomerAccess(data));
+
+export const listAdminCustomersFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({page:z.number().int().min(1).max(100000)}).parse(d)).handler(({data})=>listAdminCustomers(data.page));
+export const getAdminCustomerFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({userId:z.string().uuid()}).parse(d)).handler(({data})=>getAdminCustomer(data.userId));
+export const adjustAdminCustomerCreditsFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({userId:z.string().uuid(),requestId:z.string().uuid(),delta:z.number().int().min(-100000).max(100000).refine(n=>n!==0),reason:z.string().trim().min(1).max(500)}).parse(d)).handler(({data})=>adjustAdminCustomerCredits(data));
