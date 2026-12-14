@@ -6,37 +6,18 @@ import {
   provisionHostedAgentFn,
   setHostedStateFn,
 } from "@/lib/hosted-agent.functions";
-import { hostedProfileSchema } from "@/domain/hosted-agent";
-import { z } from "zod";
+import { ClientProvisionWizard, type ClientDraft } from "./ClientProvisionWizard";
 
-const formSchema = z.object({
-  email: z.string().email(),
-  name: z.string().min(1),
-  business: z.string(),
-  objective: z.string(),
-  language: z.string(),
-  tone: z.string(),
-  approvedKnowledge: z.string(),
-  turns: z.coerce.number().int().min(1).max(1000),
-  days: z.coerce.number().int().min(1).max(90),
-});
 export function HostedAgentFactoryPanel() {
   const qc = useQueryClient();
   const key = ["hosted-agents-admin"];
-  const [error, setError] = useState("");
   const [linkStatus, setLinkStatus] = useState("");
   const q = useQuery({
     queryKey: key,
     queryFn: async () => listHostedAdminFn({ headers: await getConsoleAuthHeaders() }),
   });
   const create = useMutation({
-    mutationFn: async (data: {
-      email: string;
-      name: string;
-      profile: z.infer<typeof hostedProfileSchema>;
-      turns: number;
-      days: number;
-    }) => provisionHostedAgentFn({ data, headers: await getConsoleAuthHeaders() }),
+    mutationFn: async (data: ClientDraft) => provisionHostedAgentFn({ data, headers: await getConsoleAuthHeaders() }),
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
   const change = useMutation({
@@ -44,7 +25,6 @@ export function HostedAgentFactoryPanel() {
       setHostedStateFn({ data, headers: await getConsoleAuthHeaders() }),
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
-  const field = "mt-1 block w-full rounded-lg border border-border bg-background p-2 text-sm";
   return (
     <section className="space-y-3 rounded-xl border border-border p-4">
       <h3 className="font-display text-xl">My clients</h3>
@@ -86,107 +66,19 @@ export function HostedAgentFactoryPanel() {
         <summary className="cursor-pointer text-sm font-semibold">
           2. Add new client assistant
         </summary>
-        <form
-          className="mt-3 grid gap-3 sm:grid-cols-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = formSchema.safeParse(Object.fromEntries(new FormData(e.currentTarget)));
-            if (!f.success) {
-              setError("Complete all fields.");
-              return;
-            }
-            const { email, name, turns, days, ...raw } = f.data;
-            const profile = hostedProfileSchema.safeParse(raw);
-            if (!profile.success) {
-              setError("Confirm the business facts and configuration.");
-              return;
-            }
-            setError("");
-            create.mutate({ email, name, profile: profile.data, turns, days });
-          }}
-        >
-          <label className="text-xs">
-            Verified customer email
-            <input name="email" type="email" required className={field} />
-          </label>
-          <label className="text-xs">
-            Agent name
-            <input name="name" required maxLength={120} className={field} />
-          </label>
-          <label className="text-xs">
-            Business
-            <input name="business" required className={field} />
-          </label>
-          <label className="text-xs">
-            Objective
-            <select name="objective" className={field}>
-              <option value="sales">Sales guidance</option>
-              <option value="customer_service">Customer service</option>
-              <option value="business_guidance">Business guidance</option>
-            </select>
-          </label>
-          <label className="text-xs">
-            Language
-            <select name="language" className={field}>
-              <option value="en">English</option>
-              <option value="es">Spanish</option>
-              <option value="bilingual">Bilingual</option>
-            </select>
-          </label>
-          <label className="text-xs">
-            Tone
-            <input
-              name="tone"
-              defaultValue="Warm, clear and professional"
-              required
-              className={field}
-            />
-          </label>
-          <label className="text-xs sm:col-span-2">
-            Approved business facts and policies
-            <textarea
-              name="approvedKnowledge"
-              required
-              minLength={20}
-              maxLength={12000}
-              rows={6}
-              className={field}
-            />
-          </label>
-          <label className="text-xs">
-            Total response attempts
-            <input
-              name="turns"
-              type="number"
-              min={1}
-              max={1000}
-              defaultValue={50}
-              className={field}
-            />
-          </label>
-          <label className="text-xs">
-            Access days
-            <input name="days" type="number" min={1} max={90} defaultValue={30} className={field} />
-          </label>
-          <button
-            type="submit"
-            disabled={create.isPending}
-            className="rounded-full bg-primary px-4 py-2 text-xs text-primary-foreground"
-          >
-            Create private draft
-          </button>
-        </form>
+        <div className="mt-3">
+          <ClientProvisionWizard pending={create.isPending} created={create.isSuccess} onCreate={(draft)=>create.mutate(draft)} onReset={()=>create.reset()} />
+        </div>
       </details>
-      {(error || q.error || create.error || change.error) && (
+      {(q.error || create.error || change.error) && (
         <p role="alert" className="text-xs text-destructive">
-          {error || q.error?.message || create.error?.message || change.error?.message}
+          {q.error?.message || create.error?.message || change.error?.message}
         </p>
       )}
-      {create.isSuccess && (
-        <p className="text-xs text-primary">
-          Draft created. Review the knowledge and customer agreement, then activate access below.
-        </p>
-      )}
+      <button type="button" className="text-sm text-primary underline" onClick={() => {
+        const url=new URL("/account?view=business",window.location.origin);
+        void navigator.clipboard.writeText(url.href).then(()=>setLinkStatus("Business dashboard link copied.")).catch(()=>setLinkStatus("Copy unavailable. Open your verified app origin followed by /account?view=business."));
+      }}>Copy client dashboard link</button>
       {q.data?.map((a) => (
         <article key={a.id} className="space-y-2 rounded-lg border border-border p-3 text-sm">
           <p className="font-semibold">
