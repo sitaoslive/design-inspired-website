@@ -246,6 +246,7 @@ export async function decideNexusTaskGraph(
   decision: "approve" | "cancel",
 ): Promise<{ status: string; summary: string }> {
   const ctx = await requireWorkspaceMember();
+  if (ctx.role !== "owner") throw new Error("Owner approval required");
   const { data: graph, error } = await ctx.db
     .from("nexus_task_graphs")
     .select("*")
@@ -254,16 +255,19 @@ export async function decideNexusTaskGraph(
     .single();
 
   if (error || !graph) throw new Error("Task graph not found");
+  if (graph.status !== "awaiting_approval" || graph.mode !== "EXECUTE") throw new Error("Task is not awaiting approval");
 
   if (decision === "cancel") {
-    await ctx.db
+    const { data: cancelled, error: cancelError } = await ctx.db
       .from("nexus_task_graphs")
       .update({ status: "cancelled", updated_at: new Date().toISOString() })
-      .eq("id", graphId);
-    await ctx.db
+      .eq("id", graphId).eq("workspace_id", ctx.workspaceId).eq("status", "awaiting_approval").select("id").maybeSingle();
+    if (cancelError || !cancelled) throw new Error("Task already decided");
+    const { error: releaseError } = await ctx.db
       .from("budget_reservations")
       .update({ status: "released" })
-      .eq("graph_id", graphId);
+      .eq("graph_id", graphId).eq("workspace_id", ctx.workspaceId).eq("status", "reserved");
+    if (releaseError) throw new Error("Task cancelled; budget requires reconciliation");
     return { status: "cancelled", summary: "Task cancelled and budget reservation released." };
   }
 
@@ -294,6 +298,11 @@ export async function decideNexusTaskGraph(
         typeof s["description"] === "string" ? s["description"] : String(graph.objective),
     }));
 
+  if (!steps.length) throw new Error("Task has no executable steps");
+  const { data: budget, error: budgetError } = await ctx.db.from("budget_reservations").select("id,reserved_cents").eq("graph_id", graphId).eq("workspace_id", ctx.workspaceId).eq("status", "reserved").maybeSingle();
+  if (budgetError || !budget || Number(budget.reserved_cents) < Number(graph.estimated_cost_cents)) throw new Error("Task budget unavailable");
+  const { data: claimed, error: claimError } = await ctx.db.from("nexus_task_graphs").update({status:"running",approved_by:ctx.userId,approved_at:new Date().toISOString()}).eq("id",graphId).eq("workspace_id",ctx.workspaceId).eq("status","awaiting_approval").select("id").maybeSingle();
+  if (claimError || !claimed) throw new Error("Task already decided");
   const exec = await executeNexusCapabilityNodes({
     db: ctx.db,
     workspaceId: ctx.workspaceId,
@@ -306,12 +315,12 @@ export async function decideNexusTaskGraph(
 
   const hasBlocked = exec.reports.some((r) => r.status === "blocked");
   const hasFailed = exec.reports.some((r) => r.status === "failed");
-  const finalStatus = hasFailed ? "failed" : hasBlocked ? "blocked" : "completed";
+  const finalStatus = hasFailed || hasBlocked ? "failed" : "completed";
   const summary = exec.reports
     .map((r) => `Step ${r.stepOrder} [${r.capabilityId} · ${r.status}]: ${r.summary}`)
     .join("\n\n");
 
-  await ctx.db
+  const { error: finishError } = await ctx.db
     .from("nexus_task_graphs")
     .update({
       status: finalStatus,
@@ -321,12 +330,14 @@ export async function decideNexusTaskGraph(
       result_summary: summary,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", graphId);
+    .eq("id", graphId).eq("workspace_id", ctx.workspaceId);
+  if (finishError) throw new Error("Execution outcome requires reconciliation");
 
-  await ctx.db
+  const { error: reconcileError } = await ctx.db
     .from("budget_reservations")
     .update({ status: "reconciled", actual_cents: exec.totalCostCents })
-    .eq("graph_id", graphId);
+    .eq("id", budget.id).eq("workspace_id", ctx.workspaceId).eq("status", "reserved");
+  if (reconcileError) throw new Error("Task outcome saved; budget requires reconciliation");
 
   return { status: finalStatus, summary };
 }
