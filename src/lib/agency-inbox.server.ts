@@ -1,3 +1,5 @@
+import { commercialConciergeReply } from "@/domain/concierge-commerce";
+import { activeProducts } from "./quick-orders.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireWorkspaceMember } from "@/services/supabase-console.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
@@ -47,7 +49,10 @@ export async function runAgencyInboxTick(db: SupabaseClient) {
       await update(db, cfg.workspace, id, { status: "stopped", reason: opted.data ? "Contact opted out" : "Reply window closed" });
       return true;
     }
-    const instant = safeInstantReply(inbound.text, inbound.channel);
+    let instant = safeInstantReply(inbound.text, inbound.channel);
+    if (!instant && cfg.autoReply && process.env["TRINITY_QUICK_ORDERS_ENABLED"] === "true" && process.env["TRINITY_SOCIAL_BILLING_WORKSPACE_ID"] === cfg.workspace && process.env["TRINITY_PUBLIC_ORIGIN"]) {
+      instant = commercialConciergeReply({ text: inbound.text, channel: inbound.channel, products: await activeProducts(db), origin: process.env["TRINITY_PUBLIC_ORIGIN"] });
+    }
     if (instant && cfg.autoReply) {
       // The current claim is already durable. Never auto-replay an uncertain send.
       const providerId = await sendOwnedMetaReply(inbound, instant);
