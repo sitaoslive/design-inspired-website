@@ -72,17 +72,18 @@ create or replace function public.recover_expired_nexus_work(
   p_now timestamptz default now(),
   p_limit integer default 25
 ) returns jsonb
-language plpgsql security definer set search_path = public
+language plpgsql security invoker set search_path = public
 as $$
 declare
   v_requeued integer := 0;
   v_failed integer := 0;
   v_graphs integer := 0;
 begin
-  if not public.is_member(p_workspace) then
+  if current_user <> 'service_role' and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' and coalesce(current_setting('request.jwt.claims', true), '{}')::jsonb->>'role' is distinct from 'service_role' then
     raise exception 'workspace access denied';
   end if;
 
+  p_now := now();
   with expired as (
     select n.id
     from public.nexus_task_nodes n
@@ -96,15 +97,15 @@ begin
   ), updated as (
     update public.nexus_task_nodes n
     set status = case
-          when n.provider_request_id is not null then 'waiting_provider'
-          when n.attempt_count < n.max_attempts then 'queued'
+          when n.provider_request_id is not null or n.capability_id <> 'deterministic_engine' then 'waiting_provider'
+          when n.capability_id = 'deterministic_engine' and n.attempt_count < n.max_attempts then 'queued'
           else 'failed' end,
-        next_retry_at = case when n.provider_request_id is null and n.attempt_count < n.max_attempts
+        next_retry_at = case when n.provider_request_id is null and n.capability_id = 'deterministic_engine' and n.attempt_count < n.max_attempts
           then p_now + make_interval(secs => least(900, (power(2, least(n.attempt_count, 9))::integer * 5)))
           else null end,
         lease_expires_at = null,
         heartbeat_at = null,
-        last_error = coalesce(n.last_error, 'Worker lease expired; safe retry scheduled.'),
+        last_error = coalesce(n.last_error, 'Worker lease expired; reconcile outcome before any external replay.'),
         updated_at = p_now
     from expired e
     where n.id = e.id
@@ -117,7 +118,7 @@ begin
   update public.nexus_task_graphs g
   set status = case
         when exists (select 1 from public.nexus_task_nodes n where n.graph_id=g.id and n.status='failed') then 'failed'
-        when exists (select 1 from public.nexus_task_nodes n where n.graph_id=g.id and n.status='queued') then 'queued'
+        when exists (select 1 from public.nexus_task_nodes n where n.graph_id=g.id and n.status in ('waiting_provider','queued') and n.last_error is not null) then 'waiting_provider'
         else g.status end,
       lease_expires_at = null,
       heartbeat_at = p_now,
@@ -125,7 +126,8 @@ begin
       updated_at = p_now
   where g.workspace_id = p_workspace
     and g.status in ('running','validating')
-    and exists (select 1 from public.nexus_task_nodes n where n.graph_id=g.id and n.lease_expires_at is null and n.status in ('queued','failed'));
+    and not exists (select 1 from public.nexus_task_nodes n where n.graph_id=g.id and n.status='running')
+    and exists (select 1 from public.nexus_task_nodes n where n.graph_id=g.id and n.last_error is not null and n.status in ('queued','failed','waiting_provider'));
   get diagnostics v_graphs = row_count;
 
   return jsonb_build_object('requeued', v_requeued, 'failed', v_failed, 'graphs_reconciled', v_graphs);
@@ -168,4 +170,8 @@ create policy muse_decisions_owner_write on public.muse_decisions
     public.is_member(workspace_id) and owner_user_id = (select auth.uid())
   );
 
-grant execute on function public.recover_expired_nexus_work(uuid,timestamptz,integer) to authenticated;
+revoke execute on function public.recover_expired_nexus_work(uuid,timestamptz,integer) from public, anon, authenticated;
+grant execute on function public.recover_expired_nexus_work(uuid,timestamptz,integer) to service_role;
+drop policy if exists muse_decisions_owner_write on public.muse_decisions;
+revoke insert, update, delete on public.muse_decisions from anon, authenticated;
+grant select, insert, update, delete on public.muse_decisions to service_role;
