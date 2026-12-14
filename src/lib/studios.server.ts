@@ -395,7 +395,7 @@ export async function runCustomerStudioJob(input: {
     if (reserveError || reserved !== true) throw new Error("Unable to reserve studio credits");
     const social = input.studio === "Social Studio";
     const socialBrief = `${input.title}\n${input.prompt}`;
-    const instructions = `You are Trinity AI\'s ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user\'s Brand DNA and reusing prior studio assets where relevant.\n${social ? socialProductionInstructions(socialBrief) + "\n" : ""}${dnaContext}${discoveryContext}${projectContext}${reuseContext}${visualContext}${knowledgeContext}`;
+    const instructions = `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${social ? socialProductionInstructions(socialBrief) + "\n" : ""}${dnaContext}${discoveryContext}${projectContext}${reuseContext}${visualContext}${knowledgeContext}`;
     const generationParams = {
       db,
       userId,
