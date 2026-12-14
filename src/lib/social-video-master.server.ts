@@ -46,7 +46,12 @@ export function pictureMasterCosts() {
   return { compose: values[0]!, metadata: values[1]!, middle: values[2]! };
 }
 
-export async function runPictureUtility(ctx: PictureContext, model: string, input: Record<string, unknown>, cents: number) {
+export async function runPictureUtility(
+  ctx: PictureContext,
+  model: string,
+  input: Record<string, unknown>,
+  cents: number,
+) {
   const { db, userId, batchId } = ctx;
   const id = await socialImageJobId({
     userId,

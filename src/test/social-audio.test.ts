@@ -3,10 +3,28 @@ import { soundComposition, verifyAudioDuration, audioResultUrl } from "@/domain/
 const url = "https://v3.fal.media/files/test.mp3";
 describe("Soundtrack timeline", () => {
   it("preserves silence gaps and refuses overlapping or cut speech", () => {
-    const input = { picture: url, music: url, durationMs: 6000, voices: [{ timestamp: 0, duration: 2000, url }, { timestamp: 3000, duration: 2000, url }] };
+    const input = {
+      picture: url,
+      music: url,
+      durationMs: 6000,
+      voices: [
+        { timestamp: 0, duration: 2000, url },
+        { timestamp: 3000, duration: 2000, url },
+      ],
+    };
     expect(soundComposition(input).tracks).toHaveLength(3);
-    expect(() => soundComposition({ ...input, voices: [{ timestamp: 5000, duration: 2000, url }] })).toThrow();
-    expect(() => soundComposition({ ...input, voices: [{ timestamp: 0, duration: 3000, url }, { timestamp: 2000, duration: 1000, url }] })).toThrow();
+    expect(() =>
+      soundComposition({ ...input, voices: [{ timestamp: 5000, duration: 2000, url }] }),
+    ).toThrow();
+    expect(() =>
+      soundComposition({
+        ...input,
+        voices: [
+          { timestamp: 0, duration: 3000, url },
+          { timestamp: 2000, duration: 1000, url },
+        ],
+      }),
+    ).toThrow();
   });
   it("validates actual duration and trusted provider result", () => {
     const metadata = { media: { media_type: "audio", content_type: "audio/mpeg", duration: 2 } };

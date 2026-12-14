@@ -79,7 +79,8 @@ export async function queueSocialProduction(input: {
   )
     throw new Error("Owner unattended production is disabled");
   const asset = await readAsset(ctx.db, ctx.userId, input);
-  if (input.finishAudio && !input.assemblePicture) throw new Error("Soundtrack requires picture assembly");
+  if (input.finishAudio && !input.assemblePicture)
+    throw new Error("Soundtrack requires picture assembly");
   if (input.finishAudio) audioMasterCosts();
   if (input.assemblePicture) {
     if (asset.format === "instagram_carousel") throw new Error("Picture assembly requires video");
@@ -113,7 +114,11 @@ export async function queueSocialProduction(input: {
     assetId: state.assetId,
     revision: state.revision,
     assetIndex: state.assetIndex,
-    key: input.finishAudio ? "batch-sound-v1" : input.assemblePicture ? "batch-picture-v1" : "batch-v1",
+    key: input.finishAudio
+      ? "batch-sound-v1"
+      : input.assemblePicture
+        ? "batch-picture-v1"
+        : "batch-v1",
     prompt: "unattended",
   });
   const { error } = await ctx.db.from("studio_jobs").insert({
@@ -264,8 +269,12 @@ export async function runSocialProductionTick(db: SupabaseClient) {
         state.pictureStep,
       );
       if (master.status === "complete") {
-        if (state.finishAudio) next = { ...state, phase: "audio", silentPicture: master.url, polls: 0 };
-        else { finalPicture = master.url; next = { ...state, phase: "done", polls: 0 }; }
+        if (state.finishAudio)
+          next = { ...state, phase: "audio", silentPicture: master.url, polls: 0 };
+        else {
+          finalPicture = master.url;
+          next = { ...state, phase: "done", polls: 0 };
+        }
       } else if (master.status === "advance")
         next = { ...state, pictureStep: master.step, polls: 0 };
       else if (state.polls < 30)
@@ -273,12 +282,22 @@ export async function runSocialProductionTick(db: SupabaseClient) {
       else throw new Error("Picture assembly poll limit; review provider state");
     }
     if (state.phase === "audio") {
-      if (asset.format === "instagram_carousel" || !state.silentPicture) throw new Error("Picture master missing");
-      const audio = await advanceAudioMaster({ db, userId: cfg.userId, batchId: String(row.id), ...base }, asset, state.silentPicture);
+      if (asset.format === "instagram_carousel" || !state.silentPicture)
+        throw new Error("Picture master missing");
+      const audio = await advanceAudioMaster(
+        { db, userId: cfg.userId, batchId: String(row.id), ...base },
+        asset,
+        state.silentPicture,
+      );
       if (audio.status === "complete") {
         finalPicture = audio.url;
         next = { ...state, phase: "done", polls: 0 };
-      } else if (audio.step !== state.audioStep || state.polls < 30) next = { ...state, audioStep: audio.step, polls: audio.step === state.audioStep ? state.polls + 1 : 0 };
+      } else if (audio.step !== state.audioStep || state.polls < 30)
+        next = {
+          ...state,
+          audioStep: audio.step,
+          polls: audio.step === state.audioStep ? state.polls + 1 : 0,
+        };
       else throw new Error("Soundtrack poll limit; review provider state");
     }
     const saved = await db
