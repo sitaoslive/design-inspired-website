@@ -1,3 +1,4 @@
+import {queueAcquisition} from "./acquisition.server";
 import {
   appendConsoleEvent,
   isMissingTableError,
@@ -140,17 +141,17 @@ export async function getProspectDetail(prospectId: string) {
       .eq("id", prospectId)
       .eq("workspace_id", ctx.workspaceId)
       .single(),
-    ctx.db.from("contact_channels").select("*").eq("prospect_id", prospectId),
-    ctx.db.from("qualification_scores").select("*").eq("prospect_id", prospectId).maybeSingle(),
+    ctx.db.from("contact_channels").select("*").eq("prospect_id", prospectId).eq("workspace_id",ctx.workspaceId),
+    ctx.db.from("qualification_scores").select("*").eq("prospect_id", prospectId).eq("workspace_id",ctx.workspaceId).maybeSingle(),
     ctx.db
       .from("demos")
       .select("*")
-      .eq("prospect_id", prospectId)
+      .eq("prospect_id", prospectId).eq("workspace_id",ctx.workspaceId)
       .order("created_at", { ascending: false }),
     ctx.db
       .from("messages")
       .select("*")
-      .eq("prospect_id", prospectId)
+      .eq("prospect_id", prospectId).eq("workspace_id",ctx.workspaceId)
       .order("created_at", { ascending: false }),
     ctx.db
       .from("events")
@@ -231,51 +232,10 @@ export async function createManualProspect(
   return { id: prospectId };
 }
 
-export async function queueProspectDemoNow(prospectId: string): Promise<{ jobId: string }> {
-  const ctx = await requireWorkspaceMember();
-  const { data: prospect, error } = await ctx.db
-    .from("prospects")
-    .select("id, status, website, visible_opportunity")
-    .eq("id", prospectId)
-    .eq("workspace_id", ctx.workspaceId)
-    .single();
-
-  if (error || !prospect) throw new Error("Prospect not found");
-
-  const currentStatus: ProspectStatus = prospect.status;
-  const nextStatus = moveProspect(currentStatus, "demo_queued", { now: new Date() });
-
-  await ctx.db
-    .from("prospects")
-    .update({ status: nextStatus })
-    .eq("id", prospectId);
-
-  const jobRes = await dispatchN8nJob({
-    db: ctx.db,
-    workspaceId: ctx.workspaceId,
-    kind: "demo.generate",
-    idempotencyKey: `demo.generate:${prospectId}:${Date.now()}`,
-    input: {
-      prospect_id: prospectId,
-      kind: "spec_ad",
-      inputs: {
-        website: prospect.website ?? "",
-        image_urls: [],
-        notes: prospect.visible_opportunity ?? "",
-      },
-    },
-  });
-
-  await appendConsoleEvent(ctx.db, {
-    workspaceId: ctx.workspaceId,
-    actor: `user:${ctx.userId}`,
-    entity: "prospect",
-    entityId: prospectId,
-    type: "prospect.demo_queued",
-    payload: { job_id: jobRes.jobId },
-  });
-
-  return { jobId: jobRes.jobId };
+export async function queueProspectDemoNow(prospectId:string):Promise<{jobId:string}>{
+ const result=await queueAcquisition(prospectId);
+ if(!result.jobId)throw new Error("No eligible demo: review qualification, offer margin, suppression and daily quota.");
+ return {jobId:result.jobId};
 }
 
 export async function suppressDomainManual(domain: string): Promise<{ ok: boolean }> {
@@ -322,35 +282,7 @@ export async function disqualifyProspect(
   return { ok: true };
 }
 
-export async function dispatchN8nResearchRun(input: {
-  segment: string;
-  query: string;
-  city?: string | undefined;
-  limit: number;
-}): Promise<{ jobId: string; dispatched: boolean; reason?: string | undefined }> {
-  const ctx = await requireWorkspaceMember();
-  const inc = await runIncrementalResearch({
-    db: ctx.db,
-    workspaceId: ctx.workspaceId,
-    segment: input.segment,
-    query: input.query,
-    city: input.city,
-    limit: input.limit,
-  });
-  if (!inc.apifyRunTriggered && inc.source !== "apify") {
-    return { jobId: "cached", dispatched: false, reason: inc.message };
-  }
-  const res = await dispatchN8nJob({
-    db: ctx.db,
-    workspaceId: ctx.workspaceId,
-    kind: "research.run",
-    idempotencyKey: `research:${ctx.workspaceId}:${Date.now()}`,
-    input: {
-      segment: input.segment,
-      query: input.query,
-      ...(input.city ? { city: input.city } : {}),
-      limit: input.limit,
-    },
-  });
-  return res;
+export async function dispatchN8nResearchRun(_input:{segment:string;query:string;city?:string|undefined;limit:number}):Promise<{jobId:string;dispatched:boolean;reason?:string|undefined}>{
+ const ctx=await requireWorkspaceMember();if(ctx.role!=="owner")throw new Error("Owner access required");
+ return {jobId:"not_started",dispatched:false,reason:"Use the reviewed acquisition import; paid research is not enabled."};
 }

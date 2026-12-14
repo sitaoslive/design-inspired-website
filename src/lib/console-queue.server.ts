@@ -1,3 +1,4 @@
+import {queueAcquisition} from "./acquisition.server";
 import {
   appendConsoleEvent,
   isMissingTableError,
@@ -9,7 +10,6 @@ import {
   moveProspect,
   parseProspectStatus,
 } from "@/domain/transitions";
-import { pickProspectsForDailyQuota } from "@/domain/planner";
 
 function toRecord(val: unknown): Record<string, unknown> | null {
   if (typeof val === "object" && val !== null && !Array.isArray(val)) {
@@ -251,80 +251,7 @@ export async function regenerateQueueDemo(messageId: string): Promise<{ jobId: s
   return { jobId: res.jobId };
 }
 
-export async function triggerDailyQuotaPlanner(): Promise<{ queuedCount: number }> {
-  const ctx = await requireWorkspaceMember();
-  const { data: ws } = await ctx.db
-    .from("workspaces")
-    .select("daily_demo_quota")
-    .eq("id", ctx.workspaceId)
-    .single();
-
-  const dailyQuota = typeof ws?.daily_demo_quota === "number" ? ws.daily_demo_quota : 5;
-  const todayIso = new Date().toISOString().slice(0, 10);
-
-  const [{ count: plannedToday }, { data: candidates }] = await Promise.all([
-    ctx.db
-      .from("demos")
-      .select("id", { count: "exact", head: true })
-      .eq("workspace_id", ctx.workspaceId)
-      .gte("created_at", `${todayIso}T00:00:00Z`),
-    ctx.db
-      .from("prospects")
-      .select("id, status, created_at, website, visible_opportunity, qualification_scores(total)")
-      .eq("workspace_id", ctx.workspaceId)
-      .eq("status", "qualified"),
-  ]);
-
-  const detailsMap = new Map<string, { website: string; notes: string }>();
-  const mapped = (candidates ?? []).map((c) => {
-    const qs =
-      typeof c.qualification_scores === "object" &&
-      c.qualification_scores !== null &&
-      "total" in c.qualification_scores
-        ? Number(c.qualification_scores.total)
-        : 0;
-    const id = String(c.id);
-    detailsMap.set(id, {
-      website: typeof c.website === "string" ? c.website : "",
-      notes: typeof c.visible_opportunity === "string" ? c.visible_opportunity : "",
-    });
-    return {
-      id,
-      status: String(c.status),
-      createdAt: String(c.created_at),
-      totalScore: qs,
-    };
-  });
-
-  const chosen = pickProspectsForDailyQuota({
-    candidates: mapped,
-    dailyQuota,
-    demosAlreadyPlannedToday: plannedToday ?? 0,
-    unmetFromYesterday: 0,
-  });
-
-  for (const prospect of chosen) {
-    const info = detailsMap.get(prospect.id);
-    await ctx.db.from("prospects").update({ status: "demo_queued" }).eq("id", prospect.id);
-    await dispatchN8nJob({
-      db: ctx.db,
-      workspaceId: ctx.workspaceId,
-      kind: "demo.generate",
-      idempotencyKey: `daily:${todayIso}:${prospect.id}`,
-      input: {
-        prospect_id: prospect.id,
-        kind: "spec_ad",
-        inputs: {
-          website: info?.website ?? "",
-          image_urls: [],
-          notes: info?.notes ?? "",
-        },
-      },
-    });
-  }
-
-  return { queuedCount: chosen.length };
-}
+export async function triggerDailyQuotaPlanner():Promise<{queuedCount:number}>{const result=await queueAcquisition();return {queuedCount:result.queuedCount};}
 
 export async function retryFailedJob(jobId: string): Promise<{ newJobId: string }> {
   const ctx = await requireWorkspaceMember();

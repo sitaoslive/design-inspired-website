@@ -462,3 +462,25 @@ begin
  if has_function_privilege('authenticated','public.apply_customer_billing_event(text,text,timestamptz,jsonb)','execute') then raise exception 'billing privilege leak'; end if;
 end $$;
 select 'Customer subscription renewal regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; code text; req uuid:=gen_random_uuid(); rows jsonb; r jsonb; d uuid;
+begin
+ insert into public.workspace_members(workspace_id,user_id,role) values(w,a,'owner') on conflict do nothing;
+ select o.code into code from public.offers o where active and segment in ('any','ecommerce') order by o.code limit 1;
+ update public.offers set estimated_internal_cost_cents=1 where offers.code=code;
+ rows:=jsonb_build_array(jsonb_build_object('company','Acquisition fixture','domain','acquisition.example','email','sales@acquisition.example','sourceUrl','https://acquisition.example','contactSourceUrl','https://acquisition.example/contact','segment','ecommerce','offerCode',code,'opportunity','Documented campaign need','designScore',5,'opportunityScore',5,'rationale','Owner reviewed published campaign evidence'));
+ r:=public.import_acquisition_evidence(w,a,req,rows);
+ if (r->>'qualified')::int<>1 then raise exception 'qualification failed'; end if;
+ perform public.import_acquisition_evidence(w,a,req,rows);
+ r:=public.import_acquisition_evidence(w,a,gen_random_uuid(),rows);
+ if (r->>'skipped')::int<>1 then raise exception 'domain dedupe failed'; end if;
+ r:=public.queue_acquisition_demos(w,a,5,null);
+ if (r->>'queued')::int<>1 then raise exception 'demo queue failed'; end if;
+ select id into d from public.demos where workspace_id=w and generation_input->>'source'='internal_acquisition';
+ if not public.complete_acquisition_demo(w,a,d,w::text||'/'||d::text||'/fixture.png',0.9) then raise exception 'demo finalization failed'; end if;
+ r:=public.prepare_commercial_drafts(w,a,5);
+ if (r->>'created')::int<>1 then raise exception 'review draft not prepared'; end if;
+ if has_function_privilege('authenticated','public.import_acquisition_evidence(uuid,uuid,uuid,jsonb)','execute') then raise exception 'unsafe acquisition privilege'; end if;
+end $$;
+select 'Acquisition evidence pipeline regression checks passed' as result;

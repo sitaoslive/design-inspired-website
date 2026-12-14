@@ -88,7 +88,7 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             );
           }
 
-          if(job.kind==="onboarding.start"||job.kind==="engine.monthly")throw new Error("Paid delivery preparation is internal; external callbacks cannot complete it");
+          if(job.input?.source==="internal_acquisition"||job.kind==="onboarding.start"||job.kind==="engine.monthly")throw new Error("Paid delivery preparation is internal; external callbacks cannot complete it");
           if(job.status==="succeeded")return Response.json({ok:true,duplicate:true,request_id:requestId});
           if(job.status!=="running")throw new Error("Job is not running; reconcile before processing callback");
           const workspaceId = String(job.workspace_id);
