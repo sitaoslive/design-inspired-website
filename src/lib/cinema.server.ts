@@ -8,7 +8,7 @@ import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { getLtxGenerationStatus, runLtxStudioRender } from "@/services/external-adapters.server";
 import { getStudioPrice } from "./studio-prices.server";
 
-async function requireCinemaAccess(db:ReturnType<typeof getConsoleAdminClient>,userId:string){
+export async function requireCinemaAccess(db:ReturnType<typeof getConsoleAdminClient>,userId:string){
  const {data,error}=await db.rpc("effective_customer_plan",{p_user:userId});
  if(error)throw new Error("Could not verify Cinema access");
  const allowed=assertStudioEntitlement(await readCustomerEntitlement(db,typeof data==="string"?data:"spark"),"Cinema Studio");
