@@ -66,13 +66,18 @@ export const Route = createFileRoute("/api/v1/webhooks/stripe")({
           );
         }
         const metadata = z.record(z.string(), z.unknown()).safeParse(event.data.object["metadata"]);
-        const quickId = metadata.success ? metadata.data["quick_order_id"] : undefined;
+        let quickId = metadata.success ? metadata.data["quick_order_id"] : undefined;
+        if (!quickId && event.type === "charge.refunded" && typeof event.data.object["payment_intent"] === "string") {
+          const linked = await db.from("quick_product_orders").select("id").eq("stripe_payment_intent_id", event.data.object["payment_intent"]).maybeSingle();
+          if (linked.error && !["42P01", "PGRST205"].includes(linked.error.code ?? "")) return Response.json({ error: { code: "quick_refund_lookup_failed", request_id: requestId } }, { status: 503 });
+          if (linked.data) quickId = linked.data.id;
+        }
         if (typeof quickId === "string" && quickId) {
           const quick = await db.rpc("apply_quick_product_event", {
             p_event: event.id,
             p_kind: event.type,
             p_created: new Date(event.created * 1000).toISOString(),
-            p_object: event.data.object,
+            p_object: { ...event.data.object, metadata: { ...(metadata.success ? metadata.data : {}), quick_order_id: quickId } },
           });
           if (quick.error || !quick.data || quick.data.handled !== true)
             return Response.json(
