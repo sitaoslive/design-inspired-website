@@ -1,5 +1,4 @@
 import {
-  type BusinessActionType,
   type BusinessConnectionStatus,
   type BusinessConnectorKey,
   type CustomerBusinessProfile,
