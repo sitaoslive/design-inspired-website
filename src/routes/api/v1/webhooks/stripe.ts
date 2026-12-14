@@ -65,6 +65,15 @@ export const Route = createFileRoute("/api/v1/webhooks/stripe")({
             { status: 400 },
           );
         }
+        const metadata = z.record(z.string(), z.unknown()).safeParse(event.data.object["metadata"]);
+        const quickId = metadata.success ? metadata.data["quick_order_id"] : undefined;
+        if (typeof quickId === "string" && quickId) {
+          const quick = await db.rpc("apply_quick_product_event", {
+            p_event: event.id, p_kind: event.type, p_created: new Date(event.created * 1000).toISOString(), p_object: event.data.object,
+          });
+          if (quick.error || !quick.data || quick.data.handled !== true) return Response.json({ error: { code: "quick_order_not_committed", request_id: requestId } }, { status: 503 });
+          return Response.json({ ok: true, status: quick.data.status, request_id: requestId });
+        }
         const { data, error } = await db.rpc("apply_trinity_stripe_event", {
           p_event: event.id,
           p_kind: event.type,
