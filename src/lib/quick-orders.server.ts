@@ -15,7 +15,7 @@ function config() {
     origin: process.env["TRINITY_PUBLIC_ORIGIN"] ?? "",
   };
 }
-async function activeProducts(db: SupabaseClient) {
+export async function activeProducts(db: SupabaseClient) {
   const { data, error } = await db.from("offers").select("code,price_usd_cents,stripe_price_id,billing").eq("active", true).in("code", [...supported]);
   if (error) throw new Error("Product catalogue unavailable");
   return QUICK_PRODUCTS.flatMap(p => {
