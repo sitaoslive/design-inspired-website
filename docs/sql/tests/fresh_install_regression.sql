@@ -242,3 +242,21 @@ begin
  exception when others then if sqlerrm<>'invalid_reference_path' then raise; end if; end;
 end $$;
 select 'Legacy reference path regression checks passed' as result;
+
+do $$
+declare u uuid:='00000000-0000-4000-8000-000000000022'; b uuid; r jsonb;
+begin
+ insert into public.credit_ledger(user_id,delta,reason) values(u,10,'Stable scene test');
+ insert into public.video_production_bibles(user_id,title,scenes) values(u,'Stable film','[{"sceneNumber":1,"title":"Shot","prompt":"Unchanged","durationSec":5,"status":"approved"}]') returning id into b;
+ r:=public.prepare_cinema_scene_render(u,b,1,1);
+ update public.video_production_bibles set revision=2 where id=b;
+ begin
+  perform public.prepare_cinema_scene_render(u,b,1,2);
+  raise exception 'expected unchanged scene protection';
+ exception when others then if sqlerrm<>'scene_already_submitted' then raise; end if; end;
+ if (select count(*) from public.studio_jobs where cinema_bible_id=b)<>1 then raise exception 'duplicate unchanged shot'; end if;
+ update public.video_production_bibles set revision=3,scenes=jsonb_set(scenes,'{0,prompt}','"New shot"') where id=b;
+ r:=public.prepare_cinema_scene_render(u,b,1,3);
+ if (select count(*) from public.studio_jobs where cinema_bible_id=b)<>2 then raise exception 'changed shot not allowed'; end if;
+end $$;
+select 'Stable Cinema scene regression checks passed' as result;

@@ -752,14 +752,18 @@ export async function saveCinemaScene(input:{bibleId:string;sceneNumber:number;r
 export async function listCinemaRenders(bibleId:string){
  const userId=await requireCustomerUserId(),db=getConsoleAdminClient();
  await requireCinemaAccess(db,userId);
- const {data:b,error:be}=await db.from("video_production_bibles").select("id").eq("id",bibleId).eq("user_id",userId).single();
+ const {data:b,error:be}=await db.from("video_production_bibles").select("id,scenes,aspect_ratio,revision").eq("id",bibleId).eq("user_id",userId).single();
  if(be||!b)throw new Error("Production plan unavailable");
- const {data:jobs,error}=await db.from("studio_jobs").select("id,status,error,output_url,cinema_scene_number,cinema_plan_revision,estimated_credits,created_at").eq("cinema_bible_id",bibleId).eq("user_id",userId).order("created_at",{ascending:false}).limit(100);
+ const {data:jobs,error}=await db.from("studio_jobs").select("id,status,error,output_url,cinema_scene_number,cinema_plan_revision,estimated_credits,created_at,prompt,cinema_render_snapshot").eq("cinema_bible_id",bibleId).eq("user_id",userId).order("created_at",{ascending:false}).limit(100);
  if(error)throw new Error("Scene render history unavailable");
  const ids=(jobs??[]).map(j=>String(j.id));
  const media=ids.length?await db.from("studio_media_jobs").select("studio_job_id").eq("user_id",userId).eq("provider","ltx_studio").in("studio_job_id",ids):{data:[],error:null};
  if(media.error)throw new Error("Scene request history unavailable");
- return {configured:!!process.env["LTX_STUDIO_API_KEY"]&&!!process.env["LTX_STUDIO_ENDPOINT"],jobs:(jobs??[]).map(j=>({id:String(j.id),sceneNumber:Number(j.cinema_scene_number),revision:Number(j.cinema_plan_revision),status:String(j.status),error:j.error?String(j.error):null,url:typeof j.output_url==="string"&&j.output_url.startsWith("https://")?j.output_url:null,canPoll:j.status==="running"&&(media.data??[]).some(m=>m.studio_job_id===j.id),credits:Number(j.estimated_credits)}))};
+ return {configured:!!process.env["LTX_STUDIO_API_KEY"]&&!!process.env["LTX_STUDIO_ENDPOINT"],jobs:(jobs??[]).map(j=>{
+ const scene=cinemaSceneSchema.array().parse(b.scenes).find(x=>x.sceneNumber===Number(j.cinema_scene_number));
+ const snap=j.cinema_render_snapshot;
+ const matchesCurrent=!!scene&&(Number(j.cinema_plan_revision)===Number(b.revision)||(snap?snap.prompt===scene.prompt&&Number(snap.durationSec)===scene.durationSec&&snap.aspectRatio===b.aspect_ratio:j.prompt===scene.prompt));
+ return {matchesCurrent,id:String(j.id),sceneNumber:Number(j.cinema_scene_number),revision:Number(j.cinema_plan_revision),status:String(j.status),error:j.error?String(j.error):null,url:typeof j.output_url==="string"&&j.output_url.startsWith("https://")?j.output_url:null,canPoll:j.status==="running"&&(media.data??[]).some(m=>m.studio_job_id===j.id),credits:Number(j.estimated_credits)};})};
 }
 export async function submitCinemaRender(input:{bibleId:string;sceneNumber:number;revision:number}){
  const userId=await requireCustomerUserId(),db=getConsoleAdminClient();
