@@ -1,4 +1,4 @@
-// Server-only adapters for Apify, fal.ai, LTX Studio, Gmail, Framer, and integration health.
+// Server-only adapters for Apify, fal.ai, LTX, ElevenLabs, Gmail, Framer, and integration health.
 // Each adapter checks its required environment credentials, enforces timeouts, and uses standard fetch.
 import { encodeBase64 } from "@/lib/base64.server";
 
@@ -11,6 +11,7 @@ export interface AdapterHealth {
     | "apify"
     | "fal_ai"
     | "ltx_studio"
+    | "elevenlabs"
     | "gmail"
     | "framer"
     | "ghl"
@@ -32,7 +33,8 @@ export function getIntegrationsHealth(): AdapterHealth[] {
     { provider: "n8n", keys: ["N8N_BASE_URL", "N8N_HMAC_SECRET"] },
     { provider: "apify", keys: ["APIFY_API_TOKEN"] },
     { provider: "fal_ai", keys: ["FAL_KEY"] },
-    { provider: "ltx_studio", keys: ["LTX_STUDIO_API_KEY"] },
+    { provider: "ltx_studio", keys: ["LTX_STUDIO_API_KEY", "LTX_STUDIO_ENDPOINT"] },
+    { provider: "elevenlabs", keys: ["ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID"] },
     { provider: "gmail", keys: ["GMAIL_ACCESS_TOKEN"] },
     { provider: "framer", keys: ["FRAMER_WEBHOOK_URL"] },
     { provider: "telegram", keys: ["ALERT_TELEGRAM_BOT_TOKEN", "ALERT_TELEGRAM_CHAT_ID"] },
@@ -45,7 +47,21 @@ export function getIntegrationsHealth(): AdapterHealth[] {
       missingEnv: neokens.configured ? [] : ["NEOKENS_API_KEY"],
     },
     ...checks.map((c) => {
-      const missingEnv = c.keys.filter((k) => !process.env[k]);
+      const missingEnv = c.keys.filter((k) => !process.env[k]?.trim());
+      if (
+        c.provider === "ltx_studio" &&
+        !ltxEndpointConfigured() &&
+        !missingEnv.includes("LTX_STUDIO_ENDPOINT")
+      ) {
+        missingEnv.push("LTX_STUDIO_ENDPOINT");
+      }
+      if (
+        c.provider === "elevenlabs" &&
+        !validElevenLabsVoice(process.env["ELEVENLABS_VOICE_ID"]) &&
+        !missingEnv.includes("ELEVENLABS_VOICE_ID")
+      ) {
+        missingEnv.push("ELEVENLABS_VOICE_ID");
+      }
       return {
         provider: c.provider,
         configured: missingEnv.length === 0,
@@ -167,34 +183,130 @@ export async function getFalRequestResult(modelId: string, requestId: string): P
   return res.json();
 }
 
-export async function runLtxStudioRender(input: Record<string, unknown>): Promise<unknown> {
-  const key = process.env["LTX_STUDIO_API_KEY"];
-  const endpoint = process.env["LTX_STUDIO_ENDPOINT"] || "https://api.ltx.studio/v1/generations";
-  if (!key) throw new Error("Missing LTX_STUDIO_API_KEY");
+// LTX v2 async text-to-video. The retired v1 URL is not an acceptable destination for the key.
+// https://docs.ltx.io/api-documentation/api-reference/async-video-generation/submit-text-to-video/
+const LTX_TEXT_TO_VIDEO = "https://api.ltx.io/v2/text-to-video";
+const LTX_RESOLUTIONS: Record<string, string> = {
+  "16:9": "1920x1080",
+  "9:16": "1080x1920",
+  "1:1": "1080x1080",
+  "3:2": "1620x1080",
+  "2:3": "1080x1620",
+};
 
-  const res = await fetchWithTimeout(endpoint, {
+function ltxEndpointConfigured(): boolean {
+  return process.env["LTX_STUDIO_ENDPOINT"]?.trim().replace(/\/+$/, "") === LTX_TEXT_TO_VIDEO;
+}
+
+function requireLtxKey(): string {
+  const key = process.env["LTX_STUDIO_API_KEY"]?.trim();
+  if (!key) throw new Error("Missing LTX_STUDIO_API_KEY");
+  if (!ltxEndpointConfigured())
+    throw new Error("Set LTX_STUDIO_ENDPOINT to the official LTX v2 text-to-video endpoint");
+  return key;
+}
+
+export async function runLtxStudioRender(input: Record<string, unknown>): Promise<unknown> {
+  const key = requireLtxKey();
+  const prompt = typeof input["prompt"] === "string" ? input["prompt"].trim() : "";
+  if (!prompt || prompt.length > 5000) throw new Error("Invalid LTX prompt");
+  const aspect = typeof input["aspect_ratio"] === "string" ? input["aspect_ratio"] : "16:9";
+  if (!Object.hasOwn(LTX_RESOLUTIONS, aspect)) throw new Error("Unsupported LTX aspect ratio");
+  const resolution = LTX_RESOLUTIONS[aspect];
+  // A bounded preview default; never use automatic duration because the reserved cost is finite.
+  const duration = input["duration"] ?? 8;
+  if (duration !== 6 && duration !== 8 && duration !== 10)
+    throw new Error("LTX previews support 6, 8 or 10 seconds");
+  const idempotencyKey = input["idempotency_key"];
+  if (
+    idempotencyKey !== undefined &&
+    (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9_.:-]{1,200}$/.test(idempotencyKey))
+  )
+    throw new Error("Invalid LTX idempotency key");
+
+  const res = await fetchWithTimeout(LTX_TEXT_TO_VIDEO, {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${key}`,
       "content-type": "application/json",
+      ...(typeof idempotencyKey === "string" ? { "Idempotency-Key": idempotencyKey } : {}),
     },
-    body: JSON.stringify(input),
+    body: JSON.stringify({
+      prompt,
+      model: "ltx-2-5-fast",
+      duration,
+      resolution,
+      fps: 24,
+      generate_audio: true,
+    }),
   });
-  if (!res.ok) throw new Error(`ltx_http_${res.status}`);
+  if (res.status !== 202) throw new Error(`ltx_submit_http_${res.status}`);
   return res.json();
 }
 
 export async function getLtxGenerationStatus(generationId: string): Promise<unknown> {
-  const key = process.env["LTX_STUDIO_API_KEY"];
-  const endpoint = process.env["LTX_STUDIO_ENDPOINT"] || "https://api.ltx.studio/v1/generations";
-  if (!key) throw new Error("Missing LTX_STUDIO_API_KEY");
+  const key = requireLtxKey();
+  if (!/^[A-Za-z0-9_.:-]{1,200}$/.test(generationId)) throw new Error("Invalid LTX job ID");
 
-  const res = await fetchWithTimeout(`${endpoint}/${encodeURIComponent(generationId)}`, {
+  const res = await fetchWithTimeout(`${LTX_TEXT_TO_VIDEO}/${encodeURIComponent(generationId)}`, {
     method: "GET",
+    redirect: "error",
     headers: { Authorization: `Bearer ${key}` },
   });
   if (!res.ok) throw new Error(`ltx_status_http_${res.status}`);
-  return res.json();
+  const data: unknown = await res.json();
+  if (typeof data !== "object" || data === null || !("status" in data))
+    throw new Error("Invalid LTX job response");
+  const result = "result" in data && typeof data.result === "object" ? data.result : null;
+  const videoUrl =
+    data.status === "completed" &&
+    result &&
+    "video_url" in result &&
+    typeof result.video_url === "string"
+      ? result.video_url
+      : null;
+  // Keep the existing Studio and NEXUS observation contract; never claim completion with an unsafe URL.
+  let safeVideoUrl: string | null = null;
+  if (videoUrl && videoUrl.length <= 4000) {
+    try {
+      const url = new URL(videoUrl);
+      if (url.protocol === "https:" && !url.username && !url.password) safeVideoUrl = url.href;
+    } catch {
+      // Unusable result: the existing reconciliation UI will require manual review.
+    }
+  }
+  return { status: data.status, video_url: safeVideoUrl };
+}
+
+function validElevenLabsVoice(voiceId: string | undefined): boolean {
+  return /^[A-Za-z0-9_-]{1,100}$/.test(voiceId?.trim() ?? "");
+}
+
+/** Server-side speech generation; call only from an authorized, credit-reserved workflow. */
+export async function generateElevenLabsSpeech(text: string): Promise<ArrayBuffer> {
+  const key = process.env["ELEVENLABS_API_KEY"]?.trim();
+  const voiceId = process.env["ELEVENLABS_VOICE_ID"]?.trim();
+  if (!key || !voiceId || !validElevenLabsVoice(voiceId))
+    throw new Error("ElevenLabs is not configured");
+  const script = text.trim();
+  if (!script || script.length > 1500) throw new Error("Invalid speech text");
+  const response = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+    {
+      method: "POST",
+      redirect: "error",
+      headers: { "xi-api-key": key, "content-type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({ text: script, model_id: "eleven_multilingual_v2" }),
+      signal: AbortSignal.timeout(30_000),
+    },
+  );
+  if (!response.ok) throw new Error(`elevenlabs_http_${response.status}`);
+  if (!response.headers.get("content-type")?.toLowerCase().startsWith("audio/"))
+    throw new Error("Invalid ElevenLabs audio response");
+  const audio = await response.arrayBuffer();
+  if (!audio.byteLength) throw new Error("Empty ElevenLabs audio response");
+  return audio;
 }
 
 export async function notifyFramerCms(payload: Record<string, unknown>): Promise<{ ok: boolean }> {

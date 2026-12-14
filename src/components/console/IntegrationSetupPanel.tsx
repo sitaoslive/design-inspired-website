@@ -35,7 +35,12 @@ const descriptions: Record<string, { name: string; purpose: string; next: string
   ltx_studio: {
     name: "LTX Studio",
     purpose: "Cinema render jobs",
-    next: "Set the server key and confirm the supported generation endpoint and model.",
+    next: "Set LTX_STUDIO_API_KEY and LTX_STUDIO_ENDPOINT to https://api.ltx.io/v2/text-to-video. Submit an approved render and verify the saved result.",
+  },
+  elevenlabs: {
+    name: "ElevenLabs",
+    purpose: "Voiceover and narration generation",
+    next: "Set ELEVENLABS_API_KEY and an approved ELEVENLABS_VOICE_ID in server secrets. The speech adapter is ready; the Sound Lab delivery and credit workflow still requires activation.",
   },
   gmail: {
     name: "Gmail",
@@ -109,7 +114,7 @@ export function IntegrationSetupPanel() {
                   <p className="text-xs">{d?.purpose}</p>
                   {i.missingEnv.length > 0 && (
                     <p className="font-mono text-xs break-all">
-                      Missing: {i.missingEnv.join(", ")}
+                      Missing or invalid: {i.missingEnv.join(", ")}
                     </p>
                   )}
                   <p className="text-xs text-muted-foreground">{d?.next}</p>
