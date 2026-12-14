@@ -122,11 +122,14 @@ export async function pollStudioMediaJob(input: {
   return pollOwnedStudioMediaJob(input, await requireCustomerUserId());
 }
 
-export async function pollOwnedStudioMediaJob(input: {
-  provider: "ltx_studio" | "fal_ai";
-  jobId: string;
-  modelId: string;
-}, userId: string): Promise<{ status: string; mediaUrl: string | null }> {
+export async function pollOwnedStudioMediaJob(
+  input: {
+    provider: "ltx_studio" | "fal_ai";
+    jobId: string;
+    modelId: string;
+  },
+  userId: string,
+): Promise<{ status: string; mediaUrl: string | null }> {
   const db = getConsoleAdminClient();
   const { data: ownedJob, error: ownershipError } = await db
     .from("studio_media_jobs")

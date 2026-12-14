@@ -33,7 +33,11 @@ export async function runNexusWorkerTick() {
   let socialFailed = false;
   let quickOrderProcessed = false;
   let quickOrderFailed = false;
-  try { quickOrderProcessed = await runQuickOrderTick(db); } catch { quickOrderFailed = true; }
+  try {
+    quickOrderProcessed = await runQuickOrderTick(db);
+  } catch {
+    quickOrderFailed = true;
+  }
   let inboxProcessed = false;
   let inboxFailed = false;
   try {
@@ -65,7 +69,20 @@ export async function runNexusWorkerTick() {
   const { data, error } = await db.rpc("claim_nexus_worker_step");
   if (error) throw new Error("NEXUS queue unavailable");
   if (!data)
-    return { recovered: Number(recovered), processed: 0, polled, pollFailed, social, socialFailed, productionProcessed, productionFailed, inboxProcessed, inboxFailed, quickOrderProcessed, quickOrderFailed };
+    return {
+      recovered: Number(recovered),
+      processed: 0,
+      polled,
+      pollFailed,
+      social,
+      socialFailed,
+      productionProcessed,
+      productionFailed,
+      inboxProcessed,
+      inboxFailed,
+      quickOrderProcessed,
+      quickOrderFailed,
+    };
   const job = claimSchema.parse(data);
   await executeNexusCapabilityNodes({
     db,
@@ -82,5 +99,18 @@ export async function runNexusWorkerTick() {
     p_token: job.token,
   });
   if (settleError) throw new Error("NEXUS step requires reconciliation");
-  return { recovered: Number(recovered), processed: 1, polled, pollFailed, social, socialFailed, productionProcessed, productionFailed, inboxProcessed, inboxFailed, quickOrderProcessed, quickOrderFailed };
+  return {
+    recovered: Number(recovered),
+    processed: 1,
+    polled,
+    pollFailed,
+    social,
+    socialFailed,
+    productionProcessed,
+    productionFailed,
+    inboxProcessed,
+    inboxFailed,
+    quickOrderProcessed,
+    quickOrderFailed,
+  };
 }

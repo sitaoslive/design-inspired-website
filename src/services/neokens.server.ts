@@ -178,7 +178,18 @@ export async function executeNeokensChat(params: {
             ...(params.maxOutputTokens === undefined ? {} : { max_completion_tokens: maxOutput }),
             messages: [
               { role: "system", content: params.systemInstructions },
-              { role: "user", content: params.imageUrls?.length ? [{ type: "text", text: params.userPrompt }, ...params.imageUrls.map(url => ({ type: "image_url", image_url: { url, detail: "high" } }))] : params.userPrompt },
+              {
+                role: "user",
+                content: params.imageUrls?.length
+                  ? [
+                      { type: "text", text: params.userPrompt },
+                      ...params.imageUrls.map((url) => ({
+                        type: "image_url",
+                        image_url: { url, detail: "high" },
+                      })),
+                    ]
+                  : params.userPrompt,
+              },
             ],
           }),
         });

@@ -209,7 +209,11 @@ export async function executeNexusCapabilityNodes(params: {
         step.capabilityId === "neokens_inference" &&
         step.assignedAgent === "social_director"
       ) {
-        const learning = await readSocialLearningContext(params.db, params.workspaceId, params.userId);
+        const learning = await readSocialLearningContext(
+          params.db,
+          params.workspaceId,
+          params.userId,
+        );
         const ai = await executeIntelligentTask({
           db: params.db,
           workspaceId: params.workspaceId,
