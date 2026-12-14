@@ -12,12 +12,14 @@ export const Route = createFileRoute("/contact")({
       { title: "Contact Trinity" },
       {
         name: "description",
-        content: "Talk to Trinity about AI agents, business automation, brand strategy, advertising and digital experiences.",
+        content:
+          "Talk to Trinity about AI agents, business automation, brand strategy, advertising and digital experiences.",
       },
       { property: "og:title", content: "Contact Trinity" },
       {
         property: "og:description",
-        content: "Talk to Trinity about AI agents, business automation, brand strategy, advertising and digital experiences.",
+        content:
+          "Talk to Trinity about AI agents, business automation, brand strategy, advertising and digital experiences.",
       },
       { property: "og:url", content: "/contact" },
     ],
@@ -26,10 +28,19 @@ export const Route = createFileRoute("/contact")({
 });
 
 const topics = [
-  ["AI agents & automation", "Design a business-specific agent, subscription or connected workflow."],
+  [
+    "AI agents & automation",
+    "Design a business-specific agent, subscription or connected workflow.",
+  ],
   ["Branding & advertising", "Reinvent your brand, product story or campaign with Trinity Ad."],
-  ["Websites & digital experiences", "Create a cinematic website or a complete digital customer journey."],
-  ["Enterprise & partnerships", "Discuss multi-agent systems, integrations, team access and custom delivery."],
+  [
+    "Websites & digital experiences",
+    "Create a cinematic website or a complete digital customer journey.",
+  ],
+  [
+    "Enterprise & partnerships",
+    "Discuss multi-agent systems, integrations, team access and custom delivery.",
+  ],
 ];
 
 function Contact() {
@@ -76,7 +87,9 @@ function Contact() {
         {sent ? (
           <div className="rounded-2xl border border-primary bg-card p-8 text-center">
             <p className="font-display text-3xl text-primary">Inquiry received.</p>
-            <p className="mt-2 text-sm text-muted-foreground">Our team will route your enquiry to the right division and reply shortly.</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Our team will route your enquiry to the right division and reply shortly.
+            </p>
           </div>
         ) : (
           <form
