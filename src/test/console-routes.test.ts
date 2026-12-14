@@ -108,8 +108,8 @@ describe("Guardrails & Security", () => {
   it("reads the current Supabase session assurance level from its verified JWT", () => {
     const tokenWithAal = (aal: string) => {
       const payload = btoa(JSON.stringify({ aal }))
-        .replace(/\\+/g, "-")
-        .replace(/\\//g, "_")
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
         .replace(/=+$/, "");
       return `header.${payload}.signature`;
     };
