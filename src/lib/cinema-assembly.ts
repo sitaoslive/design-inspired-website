@@ -1,5 +1,5 @@
 import { drawAnimatedTypography } from "./animated-typography";
-import { defaultTypography, type TypographyStyle } from "@/domain/animated-typography";
+import { defaultTypography, validateTextCues, type TextCue, type TypographyStyle } from "@/domain/animated-typography";
 import {
   assemblySize,
   fitClip,
@@ -70,6 +70,7 @@ export async function assembleCinemaClips(
     soundtrack?: File | undefined;
     typography?: TypographyStyle;
     preserveSourceAudio?: boolean;
+    masterCues?: TextCue[];
   },
 ): Promise<Blob> {
   validateAssemblyFiles(files);
@@ -81,6 +82,10 @@ export async function assembleCinemaClips(
       social.durations.some((d) => !Number.isFinite(d) || d <= 0))
   )
     throw new Error("Invalid social edit specification");
+  if (social?.masterCues) {
+    if (files.length !== 1) throw new Error("A master edit accepts one finished source video");
+    validateTextCues(social.masterCues, Math.round(social.durations[0]! * 1000));
+  }
   const mime = supportedAssemblyMime(!!social);
   if (!mime)
     throw new Error(
@@ -104,6 +109,7 @@ export async function assembleCinemaClips(
   let soundtrackUrl: string | null = null;
   let activeOverlay = "";
   let activeDuration = 0;
+  let drawFailure: Error | undefined;
   let canvasStream: MediaStream | undefined,
     combined: MediaStream | undefined,
     recorder: MediaRecorder | undefined,
@@ -115,13 +121,19 @@ export async function assembleCinemaClips(
       const r = fitClip(video.videoWidth, video.videoHeight, size.width, size.height);
       ctx.drawImage(video, r.x, r.y, r.width, r.height);
     }
-    if (social && activeOverlay && activeDuration > 0) {
+    if (social && activeDuration > 0 && (activeOverlay || social.masterCues)) {
+      try {
       drawAnimatedTypography(
         ctx,
-        [{ startMs: 0, endMs: activeDuration * 1000, text: activeOverlay }],
+        social.masterCues ?? [{ startMs: 0, endMs: activeDuration * 1000, text: activeOverlay }],
         (video.currentTime / video.playbackRate) * 1000,
         social.typography ?? defaultTypography,
       );
+      } catch (cause) {
+        drawFailure = cause instanceof Error ? cause : new Error("Typography rendering failed");
+        controller.abort();
+        return;
+      }
     }
     frame = requestAnimationFrame(draw);
   };
@@ -145,6 +157,7 @@ export async function assembleCinemaClips(
   const onParentAbort = () => controller.abort();
   parentSignal.addEventListener("abort", onParentAbort, { once: true });
   try {
+    if (social) await document.fonts.load("800 70px " + (social.typography ?? defaultTypography).font);
     await audio.resume();
     if (audio.state !== "running") throw new Error("Audio permission unavailable.");
     for (const f of files) urls.push(URL.createObjectURL(f));
@@ -154,6 +167,7 @@ export async function assembleCinemaClips(
       await load(url);
       const target = social?.durations[i] ?? video.duration;
       const rate = video.duration / target;
+      if (social?.masterCues && Math.abs(video.duration - target) > 0.2) throw new Error("Master duration differs from the approved timeline");
       if (
         social &&
         (rate < 0.5 ||
@@ -241,6 +255,7 @@ export async function assembleCinemaClips(
         throw err;
       }
       await ended;
+      if (drawFailure) throw drawFailure;
     }
     const stopped = eventOnce(recorder, "stop", signal);
     recorder.stop();
@@ -250,6 +265,8 @@ export async function assembleCinemaClips(
     });
     if (!blob.size) throw new Error("No video was recorded.");
     return blob;
+  } catch (cause) {
+    throw drawFailure ?? cause;
   } finally {
     parentSignal.removeEventListener("abort", onParentAbort);
     document.removeEventListener("visibilitychange", stopOnHidden);

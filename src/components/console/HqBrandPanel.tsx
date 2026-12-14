@@ -66,6 +66,7 @@ export function HqBrandPanel() {
       )}
       {query.data && (
         <>
+          {!query.data.primaryReady && <p role="alert" className="text-sm text-destructive">First save your Primary Brand DNA in Account. The confirmed knowledge profile uses that existing brand record.</p>}
           <p className="text-xs">
             Saved revision {query.data.revision} ·{" "}
             {query.data.facts.filter((f) => f.status === "confirmed").length} confirmed layers
@@ -130,7 +131,7 @@ export function HqBrandPanel() {
           </label>
           <button
             type="button"
-            disabled={!draft || !confirmed || save.isPending}
+            disabled={!draft || !confirmed || !query.data.primaryReady || save.isPending}
             onClick={() => save.mutate()}
             className="rounded-full bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
           >

@@ -8,6 +8,8 @@ export function SocialVideoAssemblyPanel({
   scenes: { number: number; startMs: number; endMs: number; overlay: string }[];
 }) {
   const [files, setFiles] = useState<Record<number, File>>({});
+  const [master, setMaster] = useState<File>();
+  const hasSources = Boolean(master) || scenes.every(s => files[s.number]);
   const [audio, setAudio] = useState<File>();
   const [typography, setTypography] = useState<TypographyStyle>(defaultTypography);
   const [preserveSourceAudio, setPreserveSourceAudio] = useState(false);
@@ -29,7 +31,7 @@ export function SocialVideoAssemblyPanel({
     [result],
   );
   async function exportVideo() {
-    if (busy || !confirmed || !scenes.every((s) => files[s.number])) return;
+    if (busy || !confirmed || !hasSources) return;
     const abort = new AbortController();
     controller.current = abort;
     setBusy(true);
@@ -37,16 +39,17 @@ export function SocialVideoAssemblyPanel({
     setResult(undefined);
     try {
       const blob = await assembleCinemaClips(
-        scenes.map((s) => files[s.number]!),
+        master ? [master] : scenes.map((s) => files[s.number]!),
         "9:16",
         abort.signal,
         setProgress,
         {
-          durations: scenes.map((s) => (s.endMs - s.startMs) / 1000),
-          overlays: scenes.map((s) => s.overlay),
+          durations: master ? [scenes.reduce((sum, s) => sum + s.endMs - s.startMs, 0) / 1000] : scenes.map(s => (s.endMs - s.startMs) / 1000),
+          overlays: master ? [""] : scenes.map(s => s.overlay),
+          ...(master ? { masterCues: scenes.map(s => ({ startMs: s.startMs, endMs: s.endMs, text: s.overlay })) } : {}),
           soundtrack: audio,
           typography,
-          preserveSourceAudio: preserveSourceAudio && !audio,
+          preserveSourceAudio: (Boolean(master) || preserveSourceAudio) && !audio,
         },
       );
       if (!abort.signal.aborted) setResult({ url: URL.createObjectURL(blob), mime: blob.type });
@@ -67,7 +70,9 @@ export function SocialVideoAssemblyPanel({
         throughout the export.
       </p>
       {!supported && <p className="text-xs">A compatible desktop browser is required.</p>}
-      {scenes.map((s) => (
+      <label className="block text-sm">Already assembled picture or audiovisual master (optional)<input className="block w-full text-xs" type="file" accept="video/*" disabled={busy} onChange={e => { setMaster(e.target.files?.[0]); setConfirmed(false); setResult(undefined); }} /></label>
+      {master && <p className="text-xs">The approved scene cues will be applied across this master. Its original soundtrack is retained unless you select a replacement mix.</p>}
+      {!master && scenes.map((s) => (
         <label key={s.number} className="block text-sm">
           Scene {s.number} · {((s.endMs - s.startMs) / 1000).toFixed(1)}s
           <input
@@ -98,6 +103,7 @@ export function SocialVideoAssemblyPanel({
             onChange={(e) => {
               setTypography((t) => ({ ...t, accent: e.target.value }));
               setConfirmed(false);
+              setResult(undefined);
             }}
           />
         </label>
@@ -167,7 +173,7 @@ export function SocialVideoAssemblyPanel({
       <button
         type="button"
         className="rounded-full bg-primary px-4 py-2 text-xs text-primary-foreground disabled:opacity-50"
-        disabled={!supported || busy || !confirmed || !scenes.every((s) => files[s.number])}
+        disabled={!supported || busy || !confirmed || !hasSources}
         onClick={() => void exportVideo()}
       >
         Export final vertical video
