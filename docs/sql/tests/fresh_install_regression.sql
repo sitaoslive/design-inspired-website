@@ -415,3 +415,26 @@ begin
  if has_function_privilege('authenticated','public.run_paid_delivery_jobs(uuid,uuid,integer)','execute') then raise exception 'unsafe paid preparation privilege'; end if;
 end $$;
 select 'Paid delivery task worker regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_w uuid:='00000000-0000-4000-8000-000000000024'; prospect uuid; channel uuid; demo uuid; message_id uuid; ts timestamptz; seq uuid:=gen_random_uuid();
+begin
+ insert into public.prospects(workspace_id,company_name,domain,segment,source,source_url,status) values(w,'Outreach fixture','outreach.example','ecommerce','manual','https://outreach.example','demo_ready') returning id into prospect;
+ insert into public.contact_channels(workspace_id,prospect_id,kind,value,source_url) values(w,prospect,'email','fixture@outreach.example','https://outreach.example') returning id into channel;
+ insert into public.demos(workspace_id,prospect_id,kind,status,storage_path) values(w,prospect,'spec_ad','ready',w::text||'/fixture.mp4') returning id into demo;
+ insert into public.messages(workspace_id,prospect_id,channel_id,demo_id,sequence_id,sequence_step,body) values(w,prospect,channel,demo,seq,0,'Fixture draft') returning id,updated_at into message_id,ts;
+ begin
+  perform public.claim_approved_message(w,a,message_id,ts,'Fixture {{unsubscribe_link}}');
+  raise exception 'expected missing footer';
+ exception when others then if sqlerrm<>'footer_not_verified' then raise; end if; end;
+ perform public.claim_approved_message(w,a,message_id,ts,E'Fixture approved body\nUnsubscribe: https://fixture.invalid/optout');
+ if not public.confirm_approved_message(w,message_id,'ghl_fixture') then raise exception 'provider receipt not recorded'; end if;
+ perform public.confirm_approved_message(w,message_id,'ghl_fixture');
+ if (select count(*) from public.messages where sequence_id=seq)<>3 then raise exception 'followups duplicated or missing'; end if;
+ perform public.apply_ghl_contact_event(other_w,'ghl_other','opt_out','fixture@outreach.example');
+ if (select status from public.prospects where id=prospect)<>'contacted' then raise exception 'cross-tenant contact suppression'; end if;
+ perform public.apply_ghl_contact_event(w,'ghl_reply','inbound_reply','fixture@outreach.example');
+ if exists(select 1 from public.messages where sequence_id=seq and status='draft') then raise exception 'reply did not cancel followups'; end if;
+ if has_function_privilege('authenticated','public.claim_approved_message(uuid,uuid,uuid,timestamptz,text)','execute') then raise exception 'unsafe send privilege'; end if;
+end $$;
+select 'Transactional outreach regression checks passed' as result;

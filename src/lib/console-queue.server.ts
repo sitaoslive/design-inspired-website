@@ -3,11 +3,9 @@ import {
   isMissingTableError,
   requireWorkspaceMember,
 } from "@/services/supabase-console.server";
-import { appendLegalFooter, sendEmailViaGhl } from "@/services/ghl.server";
+import { appendLegalFooter, sendEmailViaGhl, prepareOutreachBody } from "@/services/ghl.server";
 import { dispatchN8nJob } from "@/services/n8n.server";
 import {
-  moveDemo,
-  moveMessage,
   moveProspect,
   parseProspectStatus,
 } from "@/domain/transitions";
@@ -71,7 +69,7 @@ export async function listQueueItems(): Promise<{
     ? await ctx.db
         .from("qualification_scores")
         .select("prospect_id, total, rationale")
-        .in("prospect_id", prospectIds)
+        .in("prospect_id", prospectIds).eq("workspace_id",ctx.workspaceId)
     : { data: [] };
 
   const scoreMap = new Map<string, { total: number; rationale: string }>();
@@ -92,7 +90,7 @@ export async function listQueueItems(): Promise<{
 
     let signedUrl: string | null = null;
     const storagePath = d && typeof d["storage_path"] === "string" ? d["storage_path"] : null;
-    if (storagePath) {
+    if (storagePath&&storagePath.startsWith(ctx.workspaceId+"/")) {
       const { data: signed } = await ctx.db.storage
         .from("demos")
         .createSignedUrl(storagePath, 3600);
@@ -176,126 +174,17 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
   if(msg.status!=="draft")throw new Error("Only a draft can be approved; check existing send status before retrying.");
   if(msg.scheduled_for&&new Date(String(msg.scheduled_for)).getTime()>Date.now())throw new Error("Follow-up is not due yet");
 
-  const ch =
-    typeof msg.contact_channels === "object" &&
-    msg.contact_channels !== null &&
-    !Array.isArray(msg.contact_channels)
-      ? msg.contact_channels
-      : null;
-  const email = ch && "value" in ch ? String(ch.value) : "";
-
-  const nowIso = new Date().toISOString();
-  moveMessage(msg.status, "approved", { footerIncluded: true, approvedBy: ctx.userId });
-
-  const { data:approved,error: approveErr } = await ctx.db
-    .from("messages")
-    .update({
-      status: "approved",
-      footer_included: true,
-      approved_by: ctx.userId,
-      approved_at: nowIso,
-    })
-    .eq("id", messageId).eq("workspace_id",ctx.workspaceId).eq("status","draft").eq("updated_at",msg.updated_at).select("id").maybeSingle();
-  if (approveErr||!approved) {
-    return { sent: false, reason: approveErr?.message??"Draft already changed or approved" };
-  }
-
-  const { data:claimed,error: sendingErr } = await ctx.db
-    .from("messages")
-    .update({ status: "sending" })
-    .eq("id", messageId).eq("workspace_id",ctx.workspaceId).eq("status","approved").eq("approved_by",ctx.userId).select("id").maybeSingle();
-  if (sendingErr||!claimed) {
-    return { sent: false, reason: sendingErr?.message??"Send already claimed or cancelled" };
-  }
-
-  let providerConfirmed=false;
-  try {
-    const ghl = await sendEmailViaGhl({
-      messageStatus: "sending",
-      to: email,
-      subject: String(msg.subject ?? "Spec concept for your brand"),
-      bodyText: String(msg.body),
-      idempotencyKey: String(msg.idempotency_key),
-    });
-
-    providerConfirmed=true;
-    const {data:sent,error:sentError}=await ctx.db
-      .from("messages")
-      .update({
-        status: "sent",
-        sent_at: new Date().toISOString(),
-        ghl_message_id: ghl.ghlMessageId,
-      })
-      .eq("id", messageId).eq("workspace_id",ctx.workspaceId).eq("status","sending").select("id").maybeSingle();
-    if(sentError||!sent)throw new Error("Provider accepted message; reconcile send before retrying");
-
-    if (msg.demo_id) {
-      await ctx.db
-        .from("demos")
-        .update({ status: moveDemo("ready", "approved"), approved_at: nowIso })
-        .eq("id", String(msg.demo_id));
-    }
-
-    const pRec = toRecord(msg.prospects);
-    const prospectStatus = parseProspectStatus(pRec?.["status"], "demo_ready");
-
-    const nextProspectStatus = moveProspect(prospectStatus, "contacted", {
-      now: new Date(),
-    });
-    await ctx.db
-      .from("prospects")
-      .update({ status: nextProspectStatus })
-      .eq("id", String(msg.prospect_id));
-
-    if (Number(msg.sequence_step) === 0) {
-      const day4 = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000).toISOString();
-      const day10 = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
-      await ctx.db.from("messages").upsert(
-        [
-          {
-            workspace_id: ctx.workspaceId,
-            prospect_id: msg.prospect_id,
-            channel_id: msg.channel_id,
-            demo_id: msg.demo_id,
-            sequence_id: msg.sequence_id,
-            sequence_step: 1,
-            subject: `Re: ${String(msg.subject ?? "Spec concept for your brand")}`,
-            body: "Quick follow-up on the spec concept I sent over earlier this week. Happy to walk through how we'd tailor this for your next campaign.",
-            status: "draft",
-            scheduled_for: day4,
-          },
-          {
-            workspace_id: ctx.workspaceId,
-            prospect_id: msg.prospect_id,
-            channel_id: msg.channel_id,
-            demo_id: msg.demo_id,
-            sequence_id: msg.sequence_id,
-            sequence_step: 2,
-            subject: `Re: ${String(msg.subject ?? "Spec concept for your brand")}`,
-            body: "Last check-in on the spec demo—if now isn't the right time, no worries at all. Let me know if you'd like us to revisit next quarter.",
-            status: "draft",
-            scheduled_for: day10,
-          },
-        ],
-        { onConflict: "sequence_id,sequence_step" },
-      );
-    }
-
-    await appendConsoleEvent(ctx.db, {
-      workspaceId: ctx.workspaceId,
-      actor: `user:${ctx.userId}`,
-      entity: "message",
-      entityId: messageId,
-      type: "message.sent",
-      payload: { ghl_message_id: ghl.ghlMessageId },
-    });
-
-    return { sent: true };
-  } catch (sendErr) {
-    const errText = sendErr instanceof Error ? sendErr.message : "send_failed";
-    // Transport errors may mean the provider received the message. Never automatically retry.
-    await ctx.db.from("messages").update({error:errText}).eq("id",messageId).eq("workspace_id",ctx.workspaceId).eq("status","sending");
-    return {sent:providerConfirmed,reason:"Send outcome requires reconciliation. Do not resend automatically."};
+  const approvedBody=prepareOutreachBody(String(msg.body),ctx.workspaceId);
+  const {data:claim,error:claimError}=await ctx.db.rpc("claim_approved_message",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_message:messageId,p_expected:msg.updated_at,p_body:approvedBody});
+  if(claimError||!claim)return {sent:false,reason:"Draft not eligible, changed, suppressed or daily cap reached. Refresh the queue."};
+  try{
+   const result=await sendEmailViaGhl({messageStatus:"sending",to:String(claim.email),subject:String(claim.subject),bodyText:String(claim.body),idempotencyKey:String(claim.idempotencyKey)});
+   const {data:confirmed,error:confirmError}=await ctx.db.rpc("confirm_approved_message",{p_workspace:ctx.workspaceId,p_message:messageId,p_provider_id:result.ghlMessageId});
+   if(confirmError||confirmed!==true)throw new Error("provider_accepted_database_unconfirmed");
+   return {sent:true};
+  }catch{
+   await ctx.db.from("messages").update({error:"Provider outcome requires reconciliation. Do not resend."}).eq("id",messageId).eq("workspace_id",ctx.workspaceId).eq("status","sending");
+   return {sent:false,reason:"Send outcome uncertain. Reconcile the provider record before any repeat."};
   }
 }
 

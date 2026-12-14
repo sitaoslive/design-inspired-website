@@ -147,7 +147,7 @@ function ApprovalQueuePage() {
       const key = e.key.toLowerCase();
       if (key === "a") {
         e.preventDefault();
-        approveMut.mutate(active.messageId);
+        if(!approveMut.isPending&&window.confirm("Approve this message and send it through the configured provider?"))approveMut.mutate(active.messageId);
       } else if (key === "r") {
         e.preventDefault();
         regenMut.mutate(active.messageId);
@@ -193,6 +193,9 @@ function ApprovalQueuePage() {
       )}
 
       <PaidDeliveryPanel/>
+      {approveMut.isError&&<p role="alert" className="text-sm text-destructive">{approveMut.error.message}</p>}
+      {retryJobMut.isError&&<p role="alert" className="text-sm text-destructive">{retryJobMut.error.message}</p>}
+      <p className="text-xs text-muted-foreground">Sending requires a configured physical business address, verified HTTPS unsubscribe mechanism and workspace-specific provider connection. Uncertain sends require reconciliation.</p>
       {queueQuery.isError&&<p role="alert" className="text-sm text-destructive">{queueQuery.error.message}</p>}
       {items.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card p-12 text-center">
@@ -319,7 +322,7 @@ function ApprovalQueuePage() {
                   <button
                     type="button"
                     disabled={approveMut.isPending}
-                    onClick={() => approveMut.mutate(active.messageId)}
+                    onClick={() => {if(window.confirm("Approve this message and send it through the configured provider?"))approveMut.mutate(active.messageId);}}
                     className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-primary-foreground shadow-glow hover:bg-primary-glow"
                   >
                     <Check className="size-3.5" /> Approve & Send (A)
