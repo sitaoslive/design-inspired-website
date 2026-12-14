@@ -1,6 +1,6 @@
 # Trinity HQ launch playbook
 
-The owner command center at /console/dashboard now exposes a private HQ setup, active offer readiness, six proposed low-ticket pilots and fixed read-only provider probes. Set TRINITY_PLATFORM_OWNER_USER_ID in the server environment, apply migration 0055, open the private Trinity workspace and explicitly bind HQ. This is a one-time binding, not a tenant-wide setting. Do not bind a customer workspace.
+The owner command center at /console/dashboard now exposes a private HQ setup, active offer readiness, six proposed low-ticket pilots and fixed read-only provider probes. Set TRINITY_PLATFORM_OWNER_USER_ID in the server environment, apply migrations 0055–0056, open the private Trinity workspace and explicitly bind HQ. This is a one-time binding, not a tenant-wide setting. Do not bind a customer workspace.
 
 ## Commercial strategy
 - First test: $27 personalized 7-Day Content Sprint. Follow with $49 Brand Opportunity Audit and $97 Product Launch Mini Kit; only expand after measured demand and contribution margin.
@@ -13,4 +13,6 @@ The owner command center at /console/dashboard now exposes a private HQ setup, a
 - Instagram, YouTube and paid advertising need platform-authorized publishing/measurement adapters and explicit scopes; these are not live in this release.
 
 ## Release gates
-Owner identity + workspace binding, green CI, correct production Supabase project, migration 0055, live provider read tests, separate webhook/checkout and worker tests. No claims of revenue guarantees or live social automation. Avoid moving the public repositories or deploying new services while production database identity remains unresolved.
+Owner identity + workspace binding, green CI, correct production Supabase project, migrations 0055–0056, live provider read tests, separate webhook/checkout and worker tests. No claims of revenue guarantees or live social automation. Avoid moving the public repositories or deploying new services while production database identity remains unresolved.
+
+Pilot cards and executive context now use exact workspace-scoped lifetime recorded payment and project aggregates. These are not attribution, margin, or customer counts; use the actual paid cohort and recorded delivery costs before scaling.

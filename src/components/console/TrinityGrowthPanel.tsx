@@ -79,6 +79,12 @@ export function TrinityGrowthPanel() {
           {query.error.message}
         </p>
       )}
+      {data?.binding === "owner_setup_required" && (
+        <p className="text-sm text-muted-foreground">
+          Ask your deployment administrator to set TRINITY_PLATFORM_OWNER_USER_ID in server secrets.
+          The private HQ cannot be assigned until the platform owner is verified.
+        </p>
+      )}
       {data?.binding === "different_workspace" && (
         <p className="text-sm text-muted-foreground">
           Your private HQ is already assigned to another workspace. Switch to it before using
@@ -227,6 +233,13 @@ export function TrinityGrowthPanel() {
                   </div>
                   <p className="text-xs text-muted-foreground">{pilot.outcome}</p>
                   <p className="text-xs">Next offer: {pilot.upsell}</p>
+                  {pilot.metrics && (
+                    <p className="rounded-lg border border-border p-2 text-xs text-muted-foreground">
+                      Recorded lifetime: {pilot.metrics.paymentCount} payment records ·{" "}
+                      {formatUsdFromCents(pilot.metrics.netCollectedCents)} net collected ·{" "}
+                      {pilot.metrics.deliveredProjects} delivered · {pilot.metrics.openProjects} open
+                    </p>
+                  )}
                   <details className="text-xs text-muted-foreground">
                     <summary className="cursor-pointer">Validation plan</summary>
                     <p className="mt-2">{pilot.validation}</p>

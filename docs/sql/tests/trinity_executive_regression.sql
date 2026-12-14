@@ -132,3 +132,20 @@ begin
  if exists(select 1 from public.trinity_hq_binding where workspace_id=other_w) then raise exception 'HQ tenant leak'; end if;
 end $$;
 select 'TRINITY HQ isolation regression passed' as result;
+
+\ir ../migrations/20260101000056_trinity_hq_offer_metrics.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; r jsonb; expected bigint;
+begin
+ if has_function_privilege('authenticated','public.get_trinity_hq_offer_metrics(uuid,uuid,text[])','execute') then raise exception 'HQ metrics exposed'; end if;
+ r:=public.get_trinity_hq_offer_metrics(w,a,array['wow_reel','unused_test_pilot','wow_reel']);
+ if jsonb_array_length(r)<>2 then raise exception 'offer metrics duplicate'; end if;
+ select coalesce(sum(amount_usd_cents-refunded_usd_cents),0) into expected from public.payments where workspace_id=w and offer_code='wow_reel';
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'code'='wow_reel' and (x->>'netCollectedCents')::bigint=expected) then raise exception 'incorrect offer net'; end if;
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'code'='unused_test_pilot' and (x->>'paymentCount')::bigint=0) then raise exception 'invented pilot transactions'; end if;
+ begin
+  perform public.get_trinity_hq_offer_metrics(other_w,other_a,array['wow_reel']);
+  raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY HQ commercial metrics regression passed' as result;

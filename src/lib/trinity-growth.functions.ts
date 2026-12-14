@@ -3,7 +3,7 @@ import { z } from "zod";
 import { GROWTH_PILOTS, growthNextAction } from "@/domain/trinity-growth";
 import { requireWorkspaceMember } from "@/services/supabase-console.server";
 import { requirePlatformOwner, saveAdminOffer } from "./admin-settings.server";
-import { getHqBinding, readGrowthOffers } from "@/services/trinity-growth.server";
+import { getHqBinding, readGrowthOffers, readPilotMetrics } from "@/services/trinity-growth.server";
 import { readMuseBusinessSnapshot } from "@/services/muse-business.server";
 import { getIntegrationsHealth } from "@/services/external-adapters.server";
 import {
@@ -25,9 +25,10 @@ export const getTrinityGrowthFn = createServerFn({ method: "GET" }).handler(asyn
   const binding = await getHqBinding(ctx.db, ctx.workspaceId, ctx.userId);
   if (binding !== "bound")
     return { binding, offers: [], pilots: [], nextAction: "", connections: [] };
-  const [offers, snapshot] = await Promise.all([
+  const [offers, snapshot, metrics] = await Promise.all([
     readGrowthOffers(ctx.db),
     readMuseBusinessSnapshot(ctx.db, ctx.workspaceId, ctx.userId),
+    readPilotMetrics(ctx.db, ctx.workspaceId, ctx.userId),
   ]);
   return {
     binding,
@@ -35,6 +36,7 @@ export const getTrinityGrowthFn = createServerFn({ method: "GET" }).handler(asyn
     pilots: GROWTH_PILOTS.map((pilot) => ({
       ...pilot,
       exists: offers.some((offer) => offer.code === pilot.code),
+      metrics: metrics.find((row) => row.code === pilot.code) ?? null,
     })),
     nextAction: growthNextAction({
       ...snapshot,

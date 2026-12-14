@@ -1,11 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { assessOfferReadiness, GROWTH_PILOTS, TRINITY_HQ_PLAYBOOK } from "@/domain/trinity-growth";
 
 export async function getHqBinding(db: SupabaseClient, workspaceId: string, userId: string) {
-  if (
-    !process.env["TRINITY_PLATFORM_OWNER_USER_ID"] ||
-    process.env["TRINITY_PLATFORM_OWNER_USER_ID"] !== userId
-  )
+  if (!process.env["TRINITY_PLATFORM_OWNER_USER_ID"]) return "owner_setup_required" as const;
+  if (process.env["TRINITY_PLATFORM_OWNER_USER_ID"] !== userId)
     return "not_platform_owner" as const;
   const { data, error } = await db
     .from("trinity_hq_binding")
@@ -54,6 +53,28 @@ export async function readGrowthOffers(db: SupabaseClient) {
   });
 }
 
+const offerMetricsSchema = z.array(
+  z.object({
+    code: z.string(),
+    paymentCount: z.number().int().nonnegative(),
+    netCollectedCents: z.number().int().nonnegative(),
+    refundCents: z.number().int().nonnegative(),
+    projectCount: z.number().int().nonnegative(),
+    deliveredProjects: z.number().int().nonnegative(),
+    openProjects: z.number().int().nonnegative(),
+  }),
+);
+
+export async function readPilotMetrics(db: SupabaseClient, workspaceId: string, userId: string) {
+  const { data, error } = await db.rpc("get_trinity_hq_offer_metrics", {
+    p_workspace: workspaceId,
+    p_actor: userId,
+    p_codes: GROWTH_PILOTS.map((pilot) => pilot.code),
+  });
+  if (error) throw new Error("Recorded pilot results unavailable. Apply migration 0056.");
+  return offerMetricsSchema.parse(data);
+}
+
 // Invoked only from owner-authenticated executive surfaces. The selected workspace,
 // not a user-supplied company name, determines whether private HQ context is included.
 export async function readOwnerGrowthContext(
@@ -62,7 +83,10 @@ export async function readOwnerGrowthContext(
   userId: string,
 ) {
   if ((await getHqBinding(db, workspaceId, userId)) !== "bound") return "";
-  const offers = await readGrowthOffers(db);
+  const [offers, metrics] = await Promise.all([
+    readGrowthOffers(db),
+    readPilotMetrics(db, workspaceId, userId),
+  ]);
   const active = offers.filter((offer) => offer.active).slice(0, 20);
   return [
     "TRINITY HQ operating playbook:",
@@ -93,7 +117,9 @@ export async function readOwnerGrowthContext(
         }),
       ),
     ).slice(0, 7000),
-    "Unapproved product hypotheses, never offer these for sale unless activated in the catalogue and tested:",
+    "Recorded lifetime pilot payment/project aggregates, not causal attribution or profit:",
+    JSON.stringify(metrics),
+    "Unapproved product hypotheses. Never quote these proposed prices; only use active, tested catalogue terms:",
     JSON.stringify(
       GROWTH_PILOTS.map(({ code, name, priceCents, outcome, upsell }) => ({
         code,
