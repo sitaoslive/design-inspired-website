@@ -63,6 +63,31 @@ export function selectModelRoute(tier: TaskTier): RouteDecision {
   return TASK_ROUTES[tier];
 }
 
+type TextStreamEvent = { type: string; delta?: string };
+
+async function collectText(stream: AsyncIterable<TextStreamEvent>): Promise<string> {
+  let text = "";
+  for await (const event of stream) {
+    if (event.type === "response.output_text.delta" && typeof event.delta === "string") {
+      text += event.delta;
+    }
+  }
+  return text;
+}
+
+export async function readTextWithFallback(
+  primary: () => Promise<AsyncIterable<TextStreamEvent>>,
+  fallback: () => Promise<AsyncIterable<TextStreamEvent>>,
+): Promise<{ text: string; usedFallback: boolean }> {
+  try {
+    return { text: await collectText(await primary()), usedFallback: false };
+  } catch {
+    // A failed stream may already have emitted partial text. Replace it entirely
+    // with the fallback response instead of concatenating two incomplete answers.
+    return { text: await collectText(await fallback()), usedFallback: true };
+  }
+}
+
 export async function runRoutedTextTask(params: {
   db?: SupabaseClient;
   workspaceId?: string;
@@ -125,55 +150,44 @@ export async function runRoutedTextTask(params: {
   const route = selectModelRoute(params.tier);
   const started = Date.now();
   const input = [{ role: "user" as const, content: [{ type: "input_text" as const, text: params.prompt }] }];
-  let text = "";
   let usedModel = route.model;
-
-  try {
-    const stream =
+  const routed = await readTextWithFallback(
+    () =>
       route.gatewayModel === "openai/gpt-5.4-nano"
-        ? await streamResponse({
+        ? streamResponse({
             model: "openai/gpt-5.4-nano",
             instructions: params.instructions,
             input,
           })
-        : await streamResponse({
+        : streamResponse({
             model: "openai/gpt-6.1-sol",
             instructions: params.instructions,
             input,
-          });
-    for await (const event of stream) {
-      if (event.type === "response.output_text.delta") {
-        text += event.delta;
-      }
-    }
-  } catch {
-    // Automatic fallback to gpt-5.4-mini if primary model fails or rate-limits.
-    usedModel = "openai/gpt-5.4-mini";
-    const fallbackStream = await streamResponse({
-      model: "openai/gpt-5.4-mini",
-      instructions: params.instructions,
-      input,
-    });
-    for await (const event of fallbackStream) {
-      if (event.type === "response.output_text.delta") {
-        text += event.delta;
-      }
-    }
-  }
+          }),
+    () =>
+      streamResponse({
+        model: "openai/gpt-5.4-mini",
+        instructions: params.instructions,
+        input,
+      }),
+  );
+  const text = routed.text;
+  if (routed.usedFallback) usedModel = "openai/gpt-5.4-mini";
 
   const latencyMs = Date.now() - started;
   const ttlMs = params.cacheTtlMs ?? 15 * 60 * 1000;
+  const expiresAt = Date.now() + ttlMs;
   if (params.cacheKey) {
     RESPONSE_CACHE.set(params.cacheKey, {
       value: text,
-      expiresAt: now + ttlMs,
+      expiresAt,
     });
     if (params.db) {
       await params.db.from("model_response_cache").upsert({
         cache_key: params.cacheKey,
         model: usedModel,
         response_text: text,
-        expires_at: new Date(now + ttlMs).toISOString(),
+        expires_at: new Date(expiresAt).toISOString(),
       });
     }
   }
