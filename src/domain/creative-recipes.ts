@@ -58,13 +58,43 @@ export const CREATIVE_RECIPES: readonly CreativeRecipe[] = [
       "Produce an Instagram Reel and Instagram carousel for a shared commercial objective, each with a native hook, proof, payoff, and measurable CTA.",
   },
   ...[
-    ["social_reel", "Instagram Reel", "Design a cinematic Instagram Reel with an immediate before/after hook, visible proof, cohesive audio and a conversion path."],
-    ["social_carousel", "Instagram Carousel", "Design a premium Instagram carousel with an irresistible cover, progressive insight, one idea per slide and one relevant CTA."],
-    ["social_tiktok", "TikTok", "Design a TikTok with an immediate native spoken and visual hook, a genuine demonstration, fast pacing and clear payoff."],
-    ["social_short", "YouTube Short", "Design a YouTube Short that delivers the title promise quickly and ends with a satisfying payoff."],
-    ["social_story", "Instagram Story", "Design an Instagram Story with immediate context, safe areas and one measurable next action."],
-    ["social_ad", "Paid Vertical Ad", "Design a paid vertical ad with early product proof, substantiated benefit, confirmed offer and matching destination."],
-  ].map(([id, title, prompt]) => ({ id: id!, title: title!, prompt: prompt!, studio: "Social Studio", qualityMode: "PRO" as const })),
+    [
+      "social_reel",
+      "Instagram Reel",
+      "Design a cinematic Instagram Reel with an immediate before/after hook, visible proof, cohesive audio and a conversion path.",
+    ],
+    [
+      "social_carousel",
+      "Instagram Carousel",
+      "Design a premium Instagram carousel with an irresistible cover, progressive insight, one idea per slide and one relevant CTA.",
+    ],
+    [
+      "social_tiktok",
+      "TikTok",
+      "Design a TikTok with an immediate native spoken and visual hook, a genuine demonstration, fast pacing and clear payoff.",
+    ],
+    [
+      "social_short",
+      "YouTube Short",
+      "Design a YouTube Short that delivers the title promise quickly and ends with a satisfying payoff.",
+    ],
+    [
+      "social_story",
+      "Instagram Story",
+      "Design an Instagram Story with immediate context, safe areas and one measurable next action.",
+    ],
+    [
+      "social_ad",
+      "Paid Vertical Ad",
+      "Design a paid vertical ad with early product proof, substantiated benefit, confirmed offer and matching destination.",
+    ],
+  ].map(([id, title, prompt]) => ({
+    id: id!,
+    title: title!,
+    prompt: prompt!,
+    studio: "Social Studio",
+    qualityMode: "PRO" as const,
+  })),
 ];
 
 export function getRecipesForStudio(studioName: string): CreativeRecipe[] {

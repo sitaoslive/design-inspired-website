@@ -1,18 +1,66 @@
 // Versioned compact runtime playbook. Full evidence register: docs/social/AGENCY_PLAYBOOK.md.
 export const AGENCY_PLAYBOOK_VERSION = "2026-12-14.1";
 export const HOOK_PLAYBOOK = [
-  { id: "visual_contrast", mechanism: "Show an unmistakable before/after in frame one; delay only the explanation.", example: "Same product. Different perception." },
-  { id: "live_demonstration", mechanism: "Open on the action or end result, not a logo; reveal how it was done.", example: "This started with one ordinary photo." },
-  { id: "buyer_identity", mechanism: "Name the buyer and their desired status in a tangible situation.", example: "Make your brand look like the category leader." },
-  { id: "economics", mechanism: "Offer a concrete, substantiated time or cost comparison; disclose conditions.", example: "Before you commission another product shoot, see this." },
-  { id: "counterintuitive", mechanism: "Challenge a specific belief and demonstrate the alternative.", example: "A prettier logo won't fix an invisible product." },
-  { id: "curiosity", mechanism: "Open an honest information gap; deliver an answer early.", example: "Why does this identical package look more expensive?" },
-  { id: "reinvention", mechanism: "Reveal one unexpected new use or product concept; label concepts.", example: "What if coffee wasn't something you drank?" },
-  { id: "micro_tutorial", mechanism: "Promise a narrow reproducible result and show steps.", example: "Three lighting choices that make packaging look premium." },
-  { id: "founder_expertise", mechanism: "Share a real lesson or process; use only substantiated experience.", example: "The first thing I check in a product campaign." },
-  { id: "buyer_objection", mechanism: "Answer a real purchase objection with a demonstration.", example: "Can a phone photo become a campaign?" },
-  { id: "shareable_insight", mechanism: "Make a useful observation someone would send to a colleague.", example: "Send this to the person approving your next campaign." },
-  { id: "story_in_motion", mechanism: "Start in the middle of a real action, show change and finish the story.", example: "The brief was simple. The result wasn't." },
+  {
+    id: "visual_contrast",
+    mechanism: "Show an unmistakable before/after in frame one; delay only the explanation.",
+    example: "Same product. Different perception.",
+  },
+  {
+    id: "live_demonstration",
+    mechanism: "Open on the action or end result, not a logo; reveal how it was done.",
+    example: "This started with one ordinary photo.",
+  },
+  {
+    id: "buyer_identity",
+    mechanism: "Name the buyer and their desired status in a tangible situation.",
+    example: "Make your brand look like the category leader.",
+  },
+  {
+    id: "economics",
+    mechanism: "Offer a concrete, substantiated time or cost comparison; disclose conditions.",
+    example: "Before you commission another product shoot, see this.",
+  },
+  {
+    id: "counterintuitive",
+    mechanism: "Challenge a specific belief and demonstrate the alternative.",
+    example: "A prettier logo won't fix an invisible product.",
+  },
+  {
+    id: "curiosity",
+    mechanism: "Open an honest information gap; deliver an answer early.",
+    example: "Why does this identical package look more expensive?",
+  },
+  {
+    id: "reinvention",
+    mechanism: "Reveal one unexpected new use or product concept; label concepts.",
+    example: "What if coffee wasn't something you drank?",
+  },
+  {
+    id: "micro_tutorial",
+    mechanism: "Promise a narrow reproducible result and show steps.",
+    example: "Three lighting choices that make packaging look premium.",
+  },
+  {
+    id: "founder_expertise",
+    mechanism: "Share a real lesson or process; use only substantiated experience.",
+    example: "The first thing I check in a product campaign.",
+  },
+  {
+    id: "buyer_objection",
+    mechanism: "Answer a real purchase objection with a demonstration.",
+    example: "Can a phone photo become a campaign?",
+  },
+  {
+    id: "shareable_insight",
+    mechanism: "Make a useful observation someone would send to a colleague.",
+    example: "Send this to the person approving your next campaign.",
+  },
+  {
+    id: "story_in_motion",
+    mechanism: "Start in the middle of a real action, show change and finish the story.",
+    example: "The brief was simple. The result wasn't.",
+  },
 ] as const;
 
 export const PRODUCTION_STANDARD = [
@@ -25,14 +73,30 @@ export const PRODUCTION_STANDARD = [
   "Keep factual proof distinct from illustration. If data is missing use an honest demonstration or label a concept; do not manufacture revenue claims, savings or testimonials.",
   "At planning stage score relevance, specificity, instant comprehension, visual payoff, distinctiveness and purchase intent before selecting a hook. Do not mistake a structural score for audience performance.",
   "Initial calendar: 3 reels + 2 carousels per week, 1–2 stories per day, repurpose winning ideas as native TikTok/Shorts; treat this as a test, not an algorithm rule.",
-  "Compare equivalent formats/objectives/windows; awareness uses qualified reach/sends and watch behavior, education uses saves/sends, conversion uses qualified leads and verified net collected revenue. Never claim causality from observational metrics."
+  "Compare equivalent formats/objectives/windows; awareness uses qualified reach/sends and watch behavior, education uses saves/sends, conversion uses qualified leads and verified net collected revenue. Never claim causality from observational metrics.",
 ].join("\n");
 
-export type HookRubric = { relevance: number; specificity: number; clarity: number; visualPayoff: number; originality: number; commercialIntent: number };
+export type HookRubric = {
+  relevance: number;
+  specificity: number;
+  clarity: number;
+  visualPayoff: number;
+  originality: number;
+  commercialIntent: number;
+};
 export function hookRubricScore(r: HookRubric): number {
   const values = Object.values(r);
-  if (values.length !== 6 || values.some(v => !Number.isFinite(v) || v < 0 || v > 5)) throw new Error("Invalid hook rubric");
-  return Math.round((r.relevance * 25 + r.specificity * 15 + r.clarity * 20 + r.visualPayoff * 15 + r.originality * 10 + r.commercialIntent * 15) / 5);
+  if (values.length !== 6 || values.some((v) => !Number.isFinite(v) || v < 0 || v > 5))
+    throw new Error("Invalid hook rubric");
+  return Math.round(
+    (r.relevance * 25 +
+      r.specificity * 15 +
+      r.clarity * 20 +
+      r.visualPayoff * 15 +
+      r.originality * 10 +
+      r.commercialIntent * 15) /
+      5,
+  );
 }
 export const WEEKLY_SOCIAL_TEST = [
   { day: "Mon", format: "instagram_reel", pillar: "transformation", goal: "discovery" },
@@ -42,5 +106,12 @@ export const WEEKLY_SOCIAL_TEST = [
   { day: "Fri", format: "instagram_reel", pillar: "offer_proof", goal: "qualified_leads" },
 ] as const;
 export function agencyPromptContext(): string {
-  return "AGENCY PLAYBOOK " + AGENCY_PLAYBOOK_VERSION + "\n" + PRODUCTION_STANDARD + "\nHook patterns (adapt, never blindly copy): " + HOOK_PLAYBOOK.map(h => h.id + ": " + h.mechanism).join(" | ");
+  return (
+    "AGENCY PLAYBOOK " +
+    AGENCY_PLAYBOOK_VERSION +
+    "\n" +
+    PRODUCTION_STANDARD +
+    "\nHook patterns (adapt, never blindly copy): " +
+    HOOK_PLAYBOOK.map((h) => h.id + ": " + h.mechanism).join(" | ")
+  );
 }

@@ -209,7 +209,10 @@ export function buildNexusTaskPlan(objective: string): {
     });
   }
 
-  if (requestedSocialFormats(objective).length > 0 || /\b(?:social content|social media campaign|content calendar)\b/i.test(objective)) {
+  if (
+    requestedSocialFormats(objective).length > 0 ||
+    /\b(?:social content|social media campaign|content calendar)\b/i.test(objective)
+  ) {
     steps.push({
       stepOrder: order++,
       capabilityId: "neokens_inference",
@@ -217,7 +220,8 @@ export function buildNexusTaskPlan(objective: string): {
       tier: 3,
       requiresApproval: false,
       estimatedCostCents: 25,
-      description: "Develop and validate a platform-native social production package; no render or publication.",
+      description:
+        "Develop and validate a platform-native social production package; no render or publication.",
     });
   } else if (lower.includes("video") || lower.includes("commercial") || lower.includes("reel")) {
     steps.push({
