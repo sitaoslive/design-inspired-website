@@ -95,8 +95,10 @@ export default {
         const result = await runNexusWorkerTick();
         const { runContentSprintTick } = await import("./services/content-sprint-worker.server");
         const contentSprint = await runContentSprintTick();
+        const { runSocialWorkerTick } = await import("./services/social-worker.server");
+        const socialPublishing = await runSocialWorkerTick();
         return withSecurityHeaders(
-          Response.json({ ...result, contentSprint }, { headers: { "Cache-Control": "no-store" } }),
+          Response.json({ ...result, contentSprint, socialPublishing }, { headers: { "Cache-Control": "no-store" } }),
         );
       }
       const handler = await getServerEntry();

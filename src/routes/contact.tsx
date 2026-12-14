@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import sound from "@/assets/sound.jpg.asset.json";
 import { CtaLink, PageHero } from "@/components/site/ui";
-import { cleanAttribution } from "@/domain/inbound-attribution";
+import { captureCampaignLabels } from "@/lib/campaign-attribution.client";
 import { submitSupportInquiryFn } from "@/lib/studios.functions";
 
 export const Route = createFileRoute("/contact")({
@@ -61,9 +61,7 @@ function Contact() {
           topic,
           message,
           requestId: id,
-          attribution: cleanAttribution(
-            Object.fromEntries(new URLSearchParams(window.location.search)),
-          ),
+          attribution: captureCampaignLabels(),
         },
       }),
     onSuccess: () => {

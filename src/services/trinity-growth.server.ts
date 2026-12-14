@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { readCampaignMetrics } from "./campaign-metrics.server";
 import { assessOfferReadiness, GROWTH_PILOTS, TRINITY_HQ_PLAYBOOK } from "@/domain/trinity-growth";
 
 export async function getHqBinding(db: SupabaseClient, workspaceId: string, userId: string) {
@@ -83,9 +84,10 @@ export async function readOwnerGrowthContext(
   userId: string,
 ) {
   if ((await getHqBinding(db, workspaceId, userId)) !== "bound") return "";
-  const [offers, metrics] = await Promise.all([
+  const [offers, metrics, campaigns] = await Promise.all([
     readGrowthOffers(db),
     readPilotMetrics(db, workspaceId, userId),
+    readCampaignMetrics(db, workspaceId, userId),
   ]);
   const active = offers.filter((offer) => offer.active).slice(0, 20);
   return [
@@ -119,6 +121,8 @@ export async function readOwnerGrowthContext(
     ).slice(0, 7000),
     "Recorded lifetime pilot payment/project aggregates, not causal attribution or profit:",
     JSON.stringify(metrics),
+    "Recorded campaign attribution (user-supplied tags, explicitly linked service deals, excludes test sprint payments; not causal ROI):",
+    JSON.stringify(campaigns).slice(0, 3000),
     "Unapproved product hypotheses. Never quote these proposed prices; only use active, tested catalogue terms:",
     JSON.stringify(
       GROWTH_PILOTS.map(({ code, name, priceCents, outcome, upsell }) => ({

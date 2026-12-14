@@ -12,7 +12,7 @@ returns jsonb language plpgsql security invoker set search_path=public,pg_temp a
 declare w uuid; r public.trinity_sprint_orders%rowtype; m public.ai_model_registry%rowtype; cap integer; budget jsonb; tok uuid;
 begin
  if p_max_cost is null or p_max_cost not between 1 and 500 then raise exception 'invalid_sprint_cost_cap'; end if;
- select b.workspace_id into w from public.trinity_hq_binding b join public.workspace_members wm on wm.workspace_id=b.workspace_id and wm.user_id=b.owner_user_id and wm.role='owner' where b.owner_user_id=p_owner;
+ select b.workspace_id into w from public.trinity_hq_binding b join public.workspace_members mem on mem.workspace_id=b.workspace_id and mem.user_id=b.owner_user_id and mem.role='owner' where b.owner_user_id=p_owner;
  if w is null then raise exception 'hq_not_configured'; end if;
  insert into public.trinity_sprint_worker_health(workspace_id,last_tick_at) values(w,now()) on conflict(workspace_id) do update set last_tick_at=excluded.last_tick_at;
  -- Ambiguous model submissions are never replayed automatically.
@@ -42,6 +42,8 @@ begin
  select * into b from public.budget_reservations where id=r.reservation_id and workspace_id=r.workspace_id and status='reserved' for update;
  if not found then return false; end if;
  if p_input is null or p_input not between 1 and 12000 or p_output is null or p_output not between 1 and 4096 or jsonb_typeof(p_result) is distinct from 'object' or jsonb_typeof(p_result->'days') is distinct from 'array' or jsonb_array_length(p_result->'days')<>7 or length(p_result::text)>40000 then raise exception 'sprint_result_requires_review'; end if;
+ if exists(select 1 from jsonb_array_elements(p_result->'days') with ordinality as d(day,n) where jsonb_typeof(day) is distinct from 'object' or day->>'day' is distinct from n::text or not (day ?& array['format','hook','script','caption','visualDirection','callToAction','metric'])) then raise exception 'sprint_result_requires_review'; end if;
+ if not (p_result ?& array['positioning','audienceInsight','experiment']) then raise exception 'sprint_result_requires_review'; end if;
  cost:=ceil((p_input::numeric*r.input_price_cents+p_output::numeric*r.output_price_cents)/1000000)::integer;
  if cost>b.reserved_cents then raise exception 'sprint_cost_requires_review'; end if;
  insert into public.ai_execution_logs(request_id,workspace_id,agent_id,task_category,routing_mode,provider,model_id,input_tokens,output_tokens,estimated_cost_usd_cents,latency_ms,status)

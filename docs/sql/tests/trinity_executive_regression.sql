@@ -197,7 +197,7 @@ begin
  if (job->>'id')::uuid is distinct from order_id then raise exception 'paid sprint not claimed'; end if;
  tok:=(job->>'token')::uuid;
  if public.claim_trinity_sprint(a,'sprint-fixture',10) is not null then raise exception 'duplicate generation claim'; end if;
- delivery:=jsonb_build_object('days',jsonb_build_array(1,2,3,4,5,6,7));
+ select jsonb_build_object('positioning','Fixture','audienceInsight','Fixture','experiment','Fixture','days',jsonb_agg(jsonb_build_object('day',n,'format','Fixture','hook','Fixture','script','Fixture','caption','Fixture','visualDirection','Fixture','callToAction','Fixture','metric','Fixture') order by n)) into delivery from generate_series(1,7) n;
  if not public.finish_trinity_sprint(order_id,tok,delivery,100,200,15) then raise exception 'delivery not saved'; end if;
  if public.finish_trinity_sprint(order_id,tok,delivery,100,200,15) then raise exception 'duplicate delivery'; end if;
  if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='delivered' and result is not null) then raise exception 'delivery missing'; end if;
@@ -205,6 +205,44 @@ begin
  if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='refunded' and refund_cents=2700) then raise exception 'refund not recorded'; end if;
 end $$;
 select 'TRINITY Content Sprint checkout and fulfillment regression passed' as result;
+
+\ir ../migrations/20260101000060_trinity_social_publishing.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; p uuid; job jsonb; tok uuid;
+begin
+ if has_function_privilege('authenticated','public.claim_trinity_social(uuid)','execute') then raise exception 'social execution exposed'; end if;
+ insert into public.trinity_social_posts(workspace_id,owner_id,channel,account_id,title,caption,asset_url,campaign,privacy,made_for_kids,synthetic_media,scheduled_for)
+ values(w,a,'instagram','123456','Fixture','Fixture approved caption','https://media.example.com/approved/v1.mp4','fixture','public',false,true,now()) returning id into p;
+ if public.claim_trinity_social(a) is not null then raise exception 'unapproved publication claimed'; end if;
+ update public.trinity_social_posts set status='approved',approved_at=now() where id=p;
+ job:=public.claim_trinity_social(a); tok:=(job->>'token')::uuid;
+ if (job->>'id')::uuid is distinct from p or public.claim_trinity_social(a) is not null then raise exception 'duplicate social claim'; end if;
+ if not public.finish_trinity_social(p,tok,'waiting','fixture-container',null,null) then raise exception 'container not persisted'; end if;
+ update public.trinity_social_posts set next_poll_at=now() where id=p;
+ job:=public.claim_trinity_social(a); tok:=(job->>'token')::uuid;
+ if job->>'provider_container_id'<>'fixture-container' then raise exception 'container recovery missing'; end if;
+ if not public.finish_trinity_social(p,tok,'posted','fixture-container','fixture-published',null) then raise exception 'publication not recorded'; end if;
+ if public.finish_trinity_social(p,tok,'posted','fixture-container','fixture-published',null) then raise exception 'duplicate publish settlement'; end if;
+end $$;
+select 'TRINITY social publication state regression passed' as result;
+
+\ir ../migrations/20260101000061_trinity_conversion_attribution.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; other_w uuid:='00000000-0000-4000-8000-000000000024'; i uuid; p uuid; r jsonb;
+begin
+ i:=public.capture_trinity_inquiry(a,gen_random_uuid(),'Attribution Buyer','fixture-sales@example.com','Branding & advertising','Need launch assets','{"utm_source":"fixture-sales","utm_campaign":"launch"}');
+ p:=public.promote_trinity_inquiry(w,a,i,'Fixture company','trinityfixture.example','ecommerce','wow_reel','https://trinity.example/contact');
+ if p is distinct from public.promote_trinity_inquiry(w,a,i,'Fixture company','trinityfixture.example','ecommerce','wow_reel','https://trinity.example/contact') then raise exception 'duplicate prospect'; end if;
+ if not exists(select 1 from public.prospects where id=p and workspace_id=w and status='replied') then raise exception 'sales pipeline not connected'; end if;
+ r:=public.get_trinity_campaign_metrics(w,a);
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'source'='fixture-sales' and (x->>'inquiries')::int=1 and (x->>'paidOrders')::int=0) then raise exception 'campaign attribution incorrect'; end if;
+ if exists(select 1 from jsonb_array_elements(r) x where x->>'source'='fixture' and (x->>'paidOrders')::int>0) then raise exception 'test transaction counted'; end if;
+ begin
+ perform public.get_trinity_campaign_metrics(other_w,other_a);
+ raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY inbound conversion and campaign attribution regression passed' as result;
 
 -- The separate Express product ledger is tested on disposable PostgreSQL only.
 \ir ../0052_agency_inbox.sql
