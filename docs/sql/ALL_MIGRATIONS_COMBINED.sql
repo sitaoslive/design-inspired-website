@@ -1,5 +1,5 @@
 -- Fresh-install bundle only. Existing environments must apply only missing migrations after backup and staging verification.
--- Includes customer plans and console migrations through 0011.
+-- Includes customer plans and console migrations through 0012.
 create table if not exists public.plans (
   slug text primary key,
   name text not null,
@@ -1258,4 +1258,12 @@ begin
 end $$;
 revoke all on function public.request_portal_revision(text,uuid,text) from public,anon,authenticated;
 grant execute on function public.request_portal_revision(text,uuid,text) to service_role;
+commit;
+
+
+-- Source: 0012_commercial_settings.sql
+begin;
+alter table public.workspaces add column if not exists monthly_revenue_target_cents integer not null default 4000000 check(monthly_revenue_target_cents>0);
+alter table public.offers add column if not exists estimated_internal_cost_cents integer check(estimated_internal_cost_cents>=0);
+-- Existing offers deliberately have unknown costs until approved by the owner.
 commit;
