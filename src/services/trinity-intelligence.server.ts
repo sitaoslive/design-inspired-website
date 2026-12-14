@@ -100,8 +100,36 @@ export async function executeIntelligentTask(
 
   if (params.maxInputTokens !== undefined && estInputTokens > params.maxInputTokens)
     throw new Error("Production brief exceeds input-token budget");
-  const cacheScope = params.workspaceId ? "workspace:" + params.workspaceId : params.userId ? "customer:" + params.userId : null;
-  const fingerprint = params.cacheKey && cacheScope ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([cacheScope, params.userId ?? null, params.cacheKey, safeInstructions, safePrompt, params.neokensOnly ?? false, process.env["TRINITY_NEOKENS_ONLY"] ?? "", params.maxOutputTokens ?? null, mode, manualModelId ?? null])))), b => b.toString(16).padStart(2, "0")).join("") : null;
+  const cacheScope = params.workspaceId
+    ? "workspace:" + params.workspaceId
+    : params.userId
+      ? "customer:" + params.userId
+      : null;
+  const fingerprint =
+    params.cacheKey && cacheScope
+      ? Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(
+                JSON.stringify([
+                  cacheScope,
+                  params.userId ?? null,
+                  params.cacheKey,
+                  safeInstructions,
+                  safePrompt,
+                  params.neokensOnly ?? false,
+                  process.env["TRINITY_NEOKENS_ONLY"] ?? "",
+                  params.maxOutputTokens ?? null,
+                  mode,
+                  manualModelId ?? null,
+                ]),
+              ),
+            ),
+          ),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("")
+      : null;
   const namespacedKey = fingerprint ? "intelligence-v2:" + fingerprint : null;
   // Customer and workspace caches are isolated; only cache validated production output.
   if (!params.skipCache && namespacedKey && params.db) {
@@ -255,7 +283,8 @@ export async function executeIntelligentTask(
   }
 
   if (neokensDisconnected) registryModels = registryModels.filter((m) => m.provider !== "neokens");
-  if (params.neokensOnly || process.env["TRINITY_NEOKENS_ONLY"] === "true") registryModels = registryModels.filter((m) => m.provider === "neokens");
+  if (params.neokensOnly || process.env["TRINITY_NEOKENS_ONLY"] === "true")
+    registryModels = registryModels.filter((m) => m.provider === "neokens");
   if (params.db && params.workspaceId) {
     const { data: budget, error: budgetError } = await params.db.rpc("reserve_nexus_budget", {
       p_workspace: params.workspaceId,
@@ -313,7 +342,11 @@ export async function executeIntelligentTask(
       cache_hit: false,
     });
 
-    if (!params.skipCache && namespacedKey && (!params.validateCache || params.validateCache(text))) {
+    if (
+      !params.skipCache &&
+      namespacedKey &&
+      (!params.validateCache || params.validateCache(text))
+    ) {
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
       await params.db.from("model_response_cache").upsert({
         cache_key: namespacedKey,
@@ -321,15 +354,16 @@ export async function executeIntelligentTask(
         response_text: text,
         expires_at: expiresAt,
       });
-      if (params.workspaceId && fingerprint) await params.db.from("ai_cache_metadata").upsert({
-        workspace_id: params.workspaceId,
-        fingerprint,
-        namespace: params.cacheNamespace ?? "default",
-        model_id: usedModel,
-        provider: usedProvider,
-        expires_at: expiresAt,
-        last_accessed_at: new Date().toISOString(),
-      });
+      if (params.workspaceId && fingerprint)
+        await params.db.from("ai_cache_metadata").upsert({
+          workspace_id: params.workspaceId,
+          fingerprint,
+          namespace: params.cacheNamespace ?? "default",
+          model_id: usedModel,
+          provider: usedProvider,
+          expires_at: expiresAt,
+          last_accessed_at: new Date().toISOString(),
+        });
     }
   }
 

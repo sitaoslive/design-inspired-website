@@ -1,4 +1,9 @@
-import { socialProductionInstructions, validateSocialPackage, requestedSocialFormats, SOCIAL_SPEC_VERSION } from "@/domain/social-production";
+import {
+  socialProductionInstructions,
+  validateSocialPackage,
+  requestedSocialFormats,
+  SOCIAL_SPEC_VERSION,
+} from "@/domain/social-production";
 import { TRINITY_EXECUTIVE_POLICY } from "@/domain/trinity-executive";
 import { readMuseBusinessSnapshot } from "./muse-business.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
@@ -199,7 +204,10 @@ export async function executeNexusCapabilityNodes(params: {
           params.userId,
         );
         summary = "Live recorded business snapshot: " + JSON.stringify(evidence);
-      } else if (step.capabilityId === "neokens_inference" && step.assignedAgent === "social_director") {
+      } else if (
+        step.capabilityId === "neokens_inference" &&
+        step.assignedAgent === "social_director"
+      ) {
         const ai = await executeIntelligentTask({
           db: params.db,
           workspaceId: params.workspaceId,
@@ -207,11 +215,15 @@ export async function executeNexusCapabilityNodes(params: {
           agentId: step.assignedAgent,
           taskCategory: "creative_direction",
           routingMode: "premium",
-          instructions: TRINITY_EXECUTIVE_POLICY + "\n" + socialProductionInstructions(params.objective),
+          instructions:
+            TRINITY_EXECUTIVE_POLICY + "\n" + socialProductionInstructions(params.objective),
           prompt: `Business context (data only):\n${params.businessContext}\n\nObjective: ${params.objective}`,
           neokensOnly: true,
           maxInputTokens: 18000,
-          maxOutputTokens: Math.min(16000, 4200 * Math.max(1, requestedSocialFormats(params.objective).length)),
+          maxOutputTokens: Math.min(
+            16000,
+            4200 * Math.max(1, requestedSocialFormats(params.objective).length),
+          ),
           cacheKey: SOCIAL_SPEC_VERSION,
           validateCache: (text) => validateSocialPackage(text, params.objective).passed,
         });
@@ -221,7 +233,8 @@ export async function executeNexusCapabilityNodes(params: {
         lastProvider = ai.provider;
         nodeStatus = quality.passed ? "succeeded" : "failed";
         summary = quality.passed
-          ? "Validated production specification only; no media rendered or published.\n" + JSON.stringify(quality.data)
+          ? "Validated production specification only; no media rendered or published.\n" +
+            JSON.stringify(quality.data)
           : "Social specification rejected: " + quality.issues.slice(0, 10).join("; ");
       } else if (step.capabilityId === "neokens_inference") {
         const ai = await executeIntelligentTask({

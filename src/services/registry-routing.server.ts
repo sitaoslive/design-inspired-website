@@ -23,7 +23,12 @@ export function providerRejectionStatus(error: unknown): number | null {
   return null;
 }
 
-async function runModel(model: RegistryModel, instructions: string, prompt: string, maxOutputTokens?: number) {
+async function runModel(
+  model: RegistryModel,
+  instructions: string,
+  prompt: string,
+  maxOutputTokens?: number,
+) {
   if (!isRegistryProvider(model.provider)) throw new Error("Unsupported registry provider");
   if (model.provider === "neokens") {
     const result = await executeNeokensChat({
@@ -120,7 +125,12 @@ export async function runRegistryRoutedText(params: {
   const run = async (model: RegistryModel) => {
     const started = Date.now();
     try {
-      const result = await runModel(model, params.instructions, params.prompt, params.maxOutputTokens);
+      const result = await runModel(
+        model,
+        params.instructions,
+        params.prompt,
+        params.maxOutputTokens,
+      );
       await record(model, true, "", result.latencyMs);
       return { ...result, provider: model.provider };
     } catch (error) {
