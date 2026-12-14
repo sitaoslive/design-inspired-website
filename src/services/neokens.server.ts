@@ -131,12 +131,15 @@ export async function executeNeokensChat(params: {
   userPrompt: string;
   overrideKey?: string | undefined;
   timeoutMs?: number | undefined;
+  maxOutputTokens?: number | undefined;
 }): Promise<NeokensExecutionResult> {
   const cfg = getNeokensConfig(params.overrideKey);
   if (!cfg.configured || !cfg.apiKey) {
     throw new Error("neokens_configuration_required");
   }
 
+  const maxOutput = params.maxOutputTokens ?? 2048;
+  if (!Number.isSafeInteger(maxOutput) || maxOutput < 128 || maxOutput > 16000) throw new Error("Invalid Neokens output budget");
   const isAnthropic = params.model.toLowerCase().includes("claude");
   const started = Date.now();
   const controller = new AbortController();
@@ -154,7 +157,7 @@ export async function executeNeokensChat(params: {
           },
           body: JSON.stringify({
             model: params.model,
-            max_tokens: 2048,
+            max_tokens: maxOutput,
             system: params.systemInstructions,
             messages: [{ role: "user", content: params.userPrompt }],
           }),
@@ -168,6 +171,7 @@ export async function executeNeokensChat(params: {
           },
           body: JSON.stringify({
             model: params.model,
+            ...(params.maxOutputTokens === undefined ? {} : { max_completion_tokens: maxOutput }),
             messages: [
               { role: "system", content: params.systemInstructions },
               { role: "user", content: params.userPrompt },
