@@ -105,7 +105,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
         colors: String(dna.colors ?? ""),
         visual_style: String(dna.visual_style ?? ""),
         references_notes: String(dna.references_notes ?? ""),
-        ...(dna.discovery && typeof dna.discovery.industry === "string" && dna.discovery.answers && typeof dna.discovery.answers === "object" ? { discovery: { industry: dna.discovery.industry, answers: Object.fromEntries(Object.entries(dna.discovery.answers).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } } : {}),
+        ...(dna.discovery && dna.discovery.brandName === dna.brand_name && typeof dna.discovery.industry === "string" && dna.discovery.answers && typeof dna.discovery.answers === "object" ? { discovery: { industry: dna.discovery.industry, answers: Object.fromEntries(Object.entries(dna.discovery.answers).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } } : {}),
       }
     : null;
 
@@ -148,11 +148,13 @@ export async function saveBrandDna(input: BrandDnaRow): Promise<{ ok: boolean }>
 export async function saveBrandDiscovery(input: { industry: string; answers: Record<string, string> }) {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
-  const discovery = buildDiscovery(input.industry, input.answers);
+  const { data: brand, error: brandError } = await db.from("brand_dna").select("brand_name").eq("user_id", userId).maybeSingle();
+  if (brandError || !brand) throw new Error("Save your Brand DNA before saving discovery");
+  const discovery = buildDiscovery(input.industry, { ...input.answers, business_name: String(brand.brand_name) });
   const { data, error } = await db.from("brand_dna").update({
-    discovery: { industry: input.industry, answers: discovery.confirmed },
+    discovery: { brandName: brand.brand_name, industry: input.industry, answers: discovery.confirmed },
     updated_at: new Date().toISOString(),
-  }).eq("user_id", userId).select("user_id").maybeSingle();
+  }).eq("user_id", userId).eq("brand_name", brand.brand_name).select("user_id").maybeSingle();
   if (error || !data) throw new Error("Save your Brand DNA before saving discovery");
   return { ok: true, ready: discovery.ready };
 }
