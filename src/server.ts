@@ -98,7 +98,10 @@ export default {
         const { runSocialWorkerTick } = await import("./services/social-worker.server");
         const socialPublishing = await runSocialWorkerTick();
         return withSecurityHeaders(
-          Response.json({ ...result, contentSprint, socialPublishing }, { headers: { "Cache-Control": "no-store" } }),
+          Response.json(
+            { ...result, contentSprint, socialPublishing },
+            { headers: { "Cache-Control": "no-store" } },
+          ),
         );
       }
       const handler = await getServerEntry();
