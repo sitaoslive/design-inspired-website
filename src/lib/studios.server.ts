@@ -64,11 +64,12 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   creditsBalance: number;
   assets: StudioAssetRow[];
   entitlement: CustomerEntitlement;
+  mediaJobs: ExternalMediaJobRef[];
 }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
 
-  const [{ data: dna, error: dnaErr }, { data: ledger, error: ledgerErr }, { data: planSel, error: planErr }, { data: assets }] =
+  const [{ data: dna, error: dnaErr }, { data: ledger, error: ledgerErr }, { data: planSel, error: planErr }, { data: assets }, { data: mediaJobs, error: mediaJobsError }] =
     await Promise.all([
       db.from("brand_dna").select("*").eq("user_id", userId).maybeSingle(),
       db.from("credit_ledger").select("delta").eq("user_id", userId),
@@ -79,13 +80,14 @@ export async function getCustomerWorkspaceExtras(): Promise<{
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(50),
+      db.from("studio_media_jobs").select("provider,provider_job_id,model_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(25),
     ]);
 
   const planSlug = typeof planSel?.plan_slug === "string" ? planSel.plan_slug : "spark";
   const entitlement = resolvePlanEntitlement(planSlug);
 
   if (dnaErr && isMissingTableError(dnaErr)) {
-    return { brandDna: null, creditsBalance: 0, assets: [], entitlement };
+    return { brandDna: null, creditsBalance: 0, assets: [], entitlement, mediaJobs: [] };
   }
 
   if (ledgerErr || planErr) throw new Error("Unable to verify customer credits or plan");
@@ -125,7 +127,9 @@ export async function getCustomerWorkspaceExtras(): Promise<{
     created_at: String(a.created_at),
   }));
 
-  return { brandDna, creditsBalance, assets: mappedAssets, entitlement };
+  if (mediaJobsError && !isMissingTableError(mediaJobsError)) throw new Error("Unable to retrieve media jobs");
+  const savedMediaJobs: ExternalMediaJobRef[] = (mediaJobs ?? []).flatMap(row => row.provider === "ltx_studio" || row.provider === "fal_ai" ? [{ provider: row.provider as ExternalMediaJobRef["provider"], jobId: String(row.provider_job_id), modelId: String(row.model_id), status: "saved" }] : []);
+  return { brandDna, creditsBalance, assets: mappedAssets, entitlement, mediaJobs: savedMediaJobs };
 }
 
 export async function saveBrandDna(input: BrandDnaRow): Promise<{ ok: boolean }> {
@@ -272,11 +276,7 @@ export async function runCustomerStudioJob(input: {
       .eq("id", jobId);
 
     const STUDIO_ASSET_TYPE_MAP: Record<string, StudioAssetRow["asset_type"]> = {
-      "Cinema Studio": "video",
-      "Image Studio": "image",
       "Website Studio": "sitemap",
-      "Sound Lab": "audio",
-      "3D Studio": "model_3d",
     };
     const assetType: StudioAssetRow["asset_type"] = STUDIO_ASSET_TYPE_MAP[input.studio] ?? "text";
 
@@ -567,8 +567,17 @@ export async function pollStudioMediaJob(input: {
 }): Promise<{ status: string; mediaUrl: string | null }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
-  const { data: ownedJob, error: ownershipError } = await db.from("studio_media_jobs").select("provider_job_id").eq("user_id", userId).eq("provider", input.provider).eq("provider_job_id", input.jobId).eq("model_id", input.modelId).maybeSingle();
+  const { data: ownedJob, error: ownershipError } = await db.from("studio_media_jobs").select("provider_job_id,studio_job_id").eq("user_id", userId).eq("provider", input.provider).eq("provider_job_id", input.jobId).eq("model_id", input.modelId).maybeSingle();
   if (ownershipError || !ownedJob) throw new Error("Media job unavailable");
+
+  async function persistMedia(status: string, url: string | null) {
+    if (!url) return { status, mediaUrl: null };
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("Invalid provider media URL");
+    const { data, error } = await db.from("studio_jobs").update({ output_url: url, updated_at: new Date().toISOString() }).eq("id", ownedJob!.studio_job_id).eq("user_id", userId).select("id").maybeSingle();
+    if (error || !data) throw new Error("Unable to save provider output");
+    return { status, mediaUrl: url };
+  }
 
   if (input.provider === "ltx_studio") {
     const raw: unknown = await getLtxGenerationStatus(input.jobId);
@@ -580,7 +589,7 @@ export async function pollStudioMediaJob(input: {
       typeof raw === "object" && raw !== null && "video_url" in raw && typeof raw.video_url === "string"
         ? raw.video_url
         : null;
-    return { status, mediaUrl };
+    return persistMedia(status, mediaUrl);
   }
 
   const st: unknown = await getFalRequestStatus(input.modelId, input.jobId);
@@ -600,7 +609,7 @@ export async function pollStudioMediaJob(input: {
       "url" in res.images[0] &&
       typeof res.images[0].url === "string"
     ) {
-      return { status: "COMPLETED", mediaUrl: res.images[0].url };
+      return persistMedia("COMPLETED", res.images[0].url);
     }
   }
   return { status, mediaUrl: null };
