@@ -26,7 +26,7 @@ export function TrinityInboundPanel() {
           <p className="mt-2 text-xs">{item.support_inquiries.email}</p>
           <p className="mt-2 whitespace-pre-wrap break-words text-sm">{item.support_inquiries.message}</p>
           <p className="mt-2 text-xs text-muted-foreground">Source: {typeof item.attribution["utm_source"] === "string" ? item.attribution["utm_source"] : "Not supplied"} · Campaign: {typeof item.attribution["utm_campaign"] === "string" ? item.attribution["utm_campaign"] : "Not supplied"}</p>
-          <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); review.mutate({ id: item.id, note: String(new FormData(e.currentTarget).get("note") ?? "") }); }}>
+          <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); const note = new FormData(e.currentTarget).get("note"); if (typeof note === "string") review.mutate({ id: item.id, note }); }}>
             <label className="block text-xs">Next action<textarea required name="note" maxLength={2000} className="mt-1 block w-full rounded-lg border border-border bg-card p-2" /></label>
             <button type="submit" disabled={review.isPending} className="rounded-full bg-primary px-4 py-2 text-xs text-primary-foreground">Save review</button>
           </form>
