@@ -112,7 +112,7 @@ function Agents() {
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-24 md:py-32">
-        <div className="grid gap-8 rounded-2xl border border-primary/40 bg-[radial-gradient(ellipse_at_90%_10%,rgba(255,106,0,.15),transparent_50%)] p-8 md:grid-cols-[1fr_auto] md:items-center md:p-12">
+        <div className="grid gap-8 rounded-2xl border border-primary/40 trinity-glow-panel p-8 md:grid-cols-[1fr_auto] md:items-center md:p-12">
           <div><p className="eyebrow">Make it yours</p><h2 className="mt-5 max-w-3xl font-display text-4xl md:text-6xl">The best agent starts with understanding your business.</h2><p className="mt-5 max-w-2xl text-sm leading-7 text-muted-foreground">Trinity Ad shapes the strategy and brand intelligence. Trinity AI builds the agent, connects the systems and manages the ongoing operation.</p></div>
           <Link to="/contact" className="inline-flex items-center justify-center gap-3 rounded-full bg-primary px-7 py-4 text-xs font-bold uppercase tracking-[.16em] text-primary-foreground">Request a blueprint <ArrowUpRight className="size-4" /></Link>
         </div>

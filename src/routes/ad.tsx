@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, MoveUpRight, Play, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, MoveUpRight, Sparkles } from "lucide-react";
 import product from "@/assets/product.jpg.asset.json";
 import perfume from "@/assets/perfume.jpg.asset.json";
 import car from "@/assets/car.jpg.asset.json";
@@ -116,7 +116,7 @@ function TrinityAd() {
           <div className="mt-14 grid gap-4 md:grid-cols-12">
             <figure className="group relative overflow-hidden md:col-span-7">
               <img src={product.url} alt="Cinematic product rebranding concept" loading="lazy" className="aspect-[5/4] w-full object-cover transition duration-700 group-hover:scale-[1.035]" />
-              <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-6 pt-20"><p className="eyebrow">Product reinvention</p><p className="mt-2 font-display text-2xl">A new world for your product.</p></figcaption>
+              <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/95 to-transparent p-6 pt-20"><p className="eyebrow">Product reinvention</p><p className="mt-2 font-display text-2xl">A new world for your product.</p></figcaption>
             </figure>
             <figure className="group relative overflow-hidden md:col-span-5">
               <img src={perfume.url} alt="Luxury fragrance visual concept" loading="lazy" className="aspect-[5/4] w-full object-cover transition duration-700 group-hover:scale-[1.035]" />
@@ -187,7 +187,7 @@ function TrinityAd() {
       <section className="mx-auto grid max-w-7xl gap-10 px-5 py-24 md:grid-cols-[.65fr_1.35fr] md:items-center md:py-32">
         <div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-2xl">
           <img src={founder.url} alt="Trinity Ad creative founder portrait" loading="lazy" className="aspect-[4/5] w-full object-cover grayscale" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-background/80 to-transparent" />
           <span className="absolute bottom-5 left-5 font-mono text-[10px] uppercase tracking-[.2em]">Founder / Creative direction</span>
         </div>
         <div>

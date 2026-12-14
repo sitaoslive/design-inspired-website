@@ -270,7 +270,7 @@
 
 /* Trinity unified cinematic experience */
 .trinity-site-header {
-  background-image: linear-gradient(180deg, rgb(0 0 0 / .34), transparent);
+  background-image: linear-gradient(180deg, oklch(0 0 0 / .34), transparent);
 }
 .trinity-nav-link {
   position: relative;
@@ -293,7 +293,7 @@
 }
 .trinity-home-hero {
   background:
-    radial-gradient(ellipse at 50% 50%, rgb(255 106 0 / .08), transparent 44%),
+    radial-gradient(ellipse at 50% 50%, color-mix(in oklab, var(--primary) 8%, transparent), transparent 44%),
     #080808;
 }
 .division-split {
@@ -312,7 +312,7 @@
   display: flex;
   min-height: calc(100svh - 76px);
   overflow: hidden;
-  border-right: 1px solid rgb(255 255 255 / .1);
+  border-right: 1px solid oklch(1 0 0 / .1);
   color: white;
   text-decoration: none;
 }
@@ -340,16 +340,17 @@
   inset: 0;
   z-index: -2;
   background:
-    linear-gradient(180deg, rgb(0 0 0 / .35), transparent 24%, rgb(0 0 0 / .2) 54%, rgb(0 0 0 / .88)),
-    linear-gradient(90deg, rgb(0 0 0 / .55), transparent 100%);
+    linear-gradient(180deg, oklch(0 0 0 / .35), transparent 24%, oklch(0 0 0 / .2) 54%, oklch(0 0 0 / .88)),
+    linear-gradient(90deg, oklch(0 0 0 / .55), transparent 100%);
 }
 .division-panel-ad .division-panel-wash {
   background:
-    linear-gradient(180deg, rgb(0 0 0 / .3), transparent 22%, rgb(0 0 0 / .2) 55%, rgb(0 0 0 / .9)),
-    linear-gradient(90deg, rgb(0 0 0 / .3), transparent 100%);
+    linear-gradient(180deg, oklch(0 0 0 / .3), transparent 22%, oklch(0 0 0 / .2) 55%, oklch(0 0 0 / .9)),
+    linear-gradient(90deg, oklch(0 0 0 / .3), transparent 100%);
 }
 .division-panel-content {
   display: flex;
+  flex: 1;
   width: 100%;
   flex-direction: column;
   justify-content: space-between;
@@ -359,7 +360,7 @@
 }
 .division-kicker {
   margin-bottom: 1.25rem;
-  color: rgb(255 255 255 / .65);
+  color: oklch(1 0 0 / .65);
   font-family: var(--font-sans);
   font-size: .68rem;
   font-weight: 600;
@@ -382,7 +383,7 @@
 .division-description {
   margin-top: 1.5rem;
   max-width: 33rem;
-  color: rgb(255 255 255 / .72);
+  color: oklch(1 0 0 / .72);
   font-size: clamp(.9rem, 1.2vw, 1.08rem);
   line-height: 1.8;
 }
@@ -408,7 +409,7 @@
 .division-bottomline,
 .division-corner-mark,
 .division-scroll-cue {
-  color: rgb(255 255 255 / .46);
+  color: oklch(1 0 0 / .46);
   font-family: var(--font-sans);
   font-size: .58rem;
   font-weight: 600;
@@ -420,7 +421,7 @@
   align-items: center;
   gap: .75rem;
   padding-top: 1.1rem;
-  border-top: 1px solid rgb(255 255 255 / .2);
+  border-top: 1px solid oklch(1 0 0 / .2);
 }
 .division-bottomline i {
   display: block;
@@ -446,17 +447,17 @@
   height: 42px;
   place-items: center;
   transform: translate(-50%, -50%);
-  border: 1px solid rgb(255 106 0 / .7);
+  border: 1px solid color-mix(in oklab, var(--primary) 70%, transparent);
   border-radius: 50%;
   background: #0b0b0b;
   color: var(--primary);
-  box-shadow: 0 0 40px rgb(255 106 0 / .2);
+  box-shadow: 0 0 40px color-mix(in oklab, var(--primary) 20%, transparent);
   font-size: 1.4rem;
 }
 .division-hero-brand {
   position: absolute;
   z-index: 6;
-  top: 1.45rem;
+  top: 5.9rem;
   left: 50%;
   display: flex;
   align-items: center;
@@ -473,13 +474,13 @@
   width: 25px;
   height: 25px;
   place-items: center;
-  border: 1px solid rgb(255 106 0 / .6);
+  border: 1px solid color-mix(in oklab, var(--primary) 60%, transparent);
   border-radius: 50%;
   color: var(--primary);
 }
 .division-brand-sub {
   margin-left: .25rem;
-  color: rgb(255 255 255 / .45);
+  color: oklch(1 0 0 / .45);
   font-family: var(--font-sans);
   font-size: .55rem;
   font-weight: 600;
@@ -511,7 +512,7 @@
   .division-panel {
     min-height: 62svh;
     border-right: 0;
-    border-bottom: 1px solid rgb(255 255 255 / .14);
+    border-bottom: 1px solid oklch(1 0 0 / .14);
   }
   .division-panel-content {
     min-height: 62svh;
@@ -530,9 +531,7 @@
     display: none;
   }
   .division-hero-brand {
-    top: 1.55rem;
-    left: 1.25rem;
-    transform: none;
+    display: none;
   }
   .division-scroll-cue {
     bottom: .8rem;
@@ -549,4 +548,11 @@
   .trinity-nav-link::after {
     transition: none !important;
   }
+}
+
+.trinity-glow-panel {
+  background: radial-gradient(ellipse at 80% 20%, color-mix(in oklab, var(--primary) 16%, transparent), transparent 48%);
+}
+.trinity-status-light {
+  box-shadow: 0 0 14px color-mix(in oklab, var(--primary) 80%, transparent);
 }

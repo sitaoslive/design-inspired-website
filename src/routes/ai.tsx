@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ArrowUpRight, Bot, CalendarCheck, Check, MessageSquareText, ShieldCheck, Workflow } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bot, Check, MessageSquareText, ShieldCheck, Workflow } from "lucide-react";
 import header from "@/assets/header.jpg.asset.json";
 import web from "@/assets/web.jpg.asset.json";
 
@@ -67,7 +67,7 @@ function TrinityAI() {
                 <p className="font-mono text-[10px] uppercase tracking-[.22em] text-primary">Trinity intelligence layer</p>
                 <p className="mt-1 text-sm font-semibold">Business context connected</p>
               </div>
-              <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,.8)]" />
+              <span className="size-2 rounded-full bg-primary trinity-status-light" />
             </div>
             <div className="mt-5 space-y-3">
               {[
@@ -201,7 +201,7 @@ function TrinityAI() {
       </section>
 
       <section className="relative overflow-hidden px-5 py-24 md:py-32">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_20%,rgba(255,106,0,.16),transparent_45%)]" />
+        <div className="absolute inset-0 trinity-glow-panel" />
         <div className="relative mx-auto flex max-w-7xl flex-col gap-8 md:flex-row md:items-end md:justify-between">
           <div><p className="eyebrow">More than agents</p><h2 className="mt-5 max-w-3xl font-display text-4xl md:text-6xl">Need the brand, the website and the intelligence behind it?</h2></div>
           <div className="flex flex-wrap gap-3">

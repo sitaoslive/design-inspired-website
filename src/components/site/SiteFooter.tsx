@@ -5,7 +5,7 @@ type To = NonNullable<LinkProps["to"]>;
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/10 bg-[#090909]">
+    <footer className="border-t border-white/10 bg-background">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 md:grid-cols-[1.6fr_1fr_1fr_1fr] md:py-20">
         <div>
           <Link to="/" className="inline-flex items-center gap-3">
@@ -39,7 +39,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-white/10 px-5 py-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 text-[10px] uppercase tracking-[.15em] text-white/35">
-          <span>© {new Date().getFullYear()} Trinity. All rights reserved.</span>
+          <span>© 2026 Trinity. All rights reserved.</span>
           <Link to="/contact" className="inline-flex items-center gap-2 transition hover:text-primary">Build what's next <ArrowUpRight className="size-3.5" /></Link>
         </div>
       </div>
