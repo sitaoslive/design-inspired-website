@@ -1,3 +1,4 @@
+import { getCommercialSettings } from "@/services/commercial-settings.server";
 import { isMissingTableError, requireWorkspaceMember } from "@/services/supabase-console.server";
 import {
   executeNexusCapabilityNodes,
@@ -188,7 +189,9 @@ export async function sendMuseMessage(input: {
     monthRevCents += Number(p.amount_usd_cents ?? 0) - Number(p.refunded_usd_cents ?? 0);
   }
 
+  const commercial = await getCommercialSettings(ctx.db,ctx.workspaceId);
   const revGap = analyzeRevenueGap({
+    ...commercial,
     collectedMonthCents: monthRevCents,
     activeMrrCents: 0,
     repliesWaiting: repliedCount ?? 0,
@@ -196,7 +199,7 @@ export async function sendMuseMessage(input: {
   });
 
   const businessContext = [
-    `Verified Financial Snapshot ($40,000 Target): Collected = $${(monthRevCents / 100).toFixed(2)} (${revGap.attainmentPct}%), Remaining Gap = $${(revGap.gapCents / 100).toFixed(2)}, Replies waiting = ${repliedCount ?? 0}`,
+    `Verified Financial Snapshot (${(revGap.targetCents / 100).toFixed(2)} Target): Collected = $${(monthRevCents / 100).toFixed(2)} (${revGap.attainmentPct}%), Remaining Gap = $${(revGap.gapCents / 100).toFixed(2)}, Replies waiting = ${repliedCount ?? 0}`,
     `Revenue Agent Recovery Focus: ${revGap.recoveryActions.join(" | ")}`,
     "MRR, upgrade eligibility and delivery capacity are not verified in this context. Do not present them as zero or recommend committed sales quantities.",
     "Company Brain:",
