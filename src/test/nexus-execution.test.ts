@@ -69,8 +69,10 @@ describe("Nexus execution truthfulness", () => {
     expect(result.reports[0]?.summary).toContain("Prepared 2 reviewable sales drafts. No outreach sent.");
     expect(rpcFetch).toHaveBeenCalledTimes(1);
     const [url, init] = rpcFetch.mock.calls[0] ?? [];
-    expect(String(url)).toContain("/rest/v1/rpc/prepare_commercial_drafts");
-    expect(JSON.parse(String(init?.body))).toEqual({
+    const request = url instanceof Request ? url.url : url instanceof URL ? url.href : url;
+    expect(request).toContain("/rest/v1/rpc/prepare_commercial_drafts");
+    if (typeof init?.body !== "string") throw new Error("Expected JSON body");
+    expect(JSON.parse(init.body)).toEqual({
       p_workspace: "test-workspace",
       p_actor: "test-user",
       p_limit: 5,
