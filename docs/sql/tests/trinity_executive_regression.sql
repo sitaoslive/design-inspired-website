@@ -442,3 +442,34 @@ begin
  if not exists(select 1 from public.trinity_social_posts where id=draft and status='draft' and approved_at is null and caption='Fixture caption') then raise exception 'publication bypassed review or lost caption'; end if;
 end $$;
 select 'TRINITY content publication handoff regression passed' as result;
+
+\ir ../migrations/20260101000073_trinity_client_education.sql
+do $$
+declare a uuid:='00000000-0000-4000-8000-000000000021'; buyer uuid:='00000000-0000-4000-8000-000000000022'; agent uuid; r uuid; original text; proposed text:='Verified artwork prices and delivery policy for the fixture business.';
+begin
+ select id,profile->>'approvedKnowledge' into agent,original from public.trinity_hosted_agents where customer_id=buyer order by created_at desc limit 1;
+ if not public.set_trinity_agent_state(a,agent,'active') then raise exception 'fixture activation'; end if;
+ if has_table_privilege('authenticated','public.trinity_agent_knowledge_revisions','select') or has_function_privilege('authenticated','public.review_trinity_agent_knowledge(uuid,uuid,uuid,text)','execute') then raise exception 'client knowledge privilege exposed'; end if;
+ begin
+ perform public.submit_trinity_agent_knowledge(a,agent,1,proposed);
+ raise exception 'expected agent_unavailable';
+ exception when others then if sqlerrm<>'agent_unavailable' then raise; end if; end;
+ r:=public.submit_trinity_agent_knowledge(buyer,agent,1,proposed);
+ if public.submit_trinity_agent_knowledge(buyer,agent,1,proposed)<>r then raise exception 'duplicate submission'; end if;
+ if (select profile->>'approvedKnowledge' from public.trinity_hosted_agents where id=agent) is distinct from original then raise exception 'unreviewed knowledge applied'; end if;
+ begin
+ perform public.review_trinity_agent_knowledge(buyer,agent,r,'approved');
+ raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+ if not public.review_trinity_agent_knowledge(a,agent,r,'approved') then raise exception 'approval failed'; end if;
+ if not exists(select 1 from public.trinity_hosted_agents where id=agent and profile->>'approvedKnowledge'=proposed and knowledge_version=2 and turn_limit=1) then raise exception 'approved knowledge not wired or quota changed'; end if;
+ if public.review_trinity_agent_knowledge(a,agent,r,'approved') then raise exception 'duplicate approval'; end if;
+ begin
+ perform public.submit_trinity_agent_knowledge(buyer,agent,1,proposed);
+ raise exception 'expected knowledge_version_conflict';
+ exception when others then if sqlerrm<>'knowledge_version_conflict' then raise; end if; end;
+ r:=public.submit_trinity_agent_knowledge(buyer,agent,2,'An alternative business brief to reject.');
+ if not public.review_trinity_agent_knowledge(a,agent,r,'rejected') then raise exception 'rejection failed'; end if;
+ if not exists(select 1 from public.trinity_hosted_agents where id=agent and profile->>'approvedKnowledge'=proposed and knowledge_version=2) then raise exception 'rejected knowledge changed agent'; end if;
+end $$;
+select 'TRINITY client education isolation and review regression passed' as result;

@@ -50,6 +50,7 @@ export const REQUIRED_RUNTIME_TABLES = [
   "trinity_content_plans",
   "trinity_reply_rules",
   "trinity_runtime_health",
+  "trinity_agent_knowledge_revisions",
 ] as const;
 
 export function workerTickCompleted(result: PromiseSettledResult<unknown> | undefined): boolean {

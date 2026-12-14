@@ -6,6 +6,7 @@ import { TrinitySocialPanel } from "./TrinitySocialPanel";
 import { InstagramInsightsPanel } from "./InstagramInsightsPanel";
 import { ChannelSalesPanel } from "./ChannelSalesPanel";
 import { HostedAgentFactoryPanel } from "./HostedAgentFactoryPanel";
+import { ClientEducationReviews } from "./ClientEducationReviews";
 import { ContentAutopilotPanel } from "./ContentAutopilotPanel";
 import { OperationalHealthPanel } from "./OperationalHealthPanel";
 import { formatUsdFromCents } from "@/domain/pricing";
@@ -159,7 +160,7 @@ export function TrinityGrowthPanel() {
               <ChannelSalesPanel />
             </>
           )}
-          {section === "clients" && <HostedAgentFactoryPanel />}
+          {section === "clients" && <><HostedAgentFactoryPanel /><ClientEducationReviews /></>}
           {section === "marketing" && (
             <>
               <ContentAutopilotPanel />
