@@ -137,12 +137,19 @@ export async function runFalModel(
   return res.json();
 }
 
+export function falQueueApp(modelId: string) {
+  const parts = modelId.split("/");
+  if (parts.length < 2 || parts.some(p => !/^[a-zA-Z0-9_.-]+$/.test(p) || p === "." || p === ".."))
+    throw new Error("Invalid Fal model identifier");
+  return parts.slice(0, 2).join("/");
+}
+
 export async function getFalRequestStatus(modelId: string, requestId: string): Promise<unknown> {
   const key = process.env["FAL_KEY"];
   if (!key) throw new Error("Missing FAL_KEY");
 
   const res = await fetchWithTimeout(
-    `https://queue.fal.run/${modelId}/requests/${encodeURIComponent(requestId)}/status`,
+    `https://queue.fal.run/${falQueueApp(modelId)}/requests/${encodeURIComponent(requestId)}/status`,
     {
       method: "GET",
       headers: { Authorization: `Key ${key}` },
@@ -157,7 +164,7 @@ export async function getFalRequestResult(modelId: string, requestId: string): P
   if (!key) throw new Error("Missing FAL_KEY");
 
   const res = await fetchWithTimeout(
-    `https://queue.fal.run/${modelId}/requests/${encodeURIComponent(requestId)}`,
+    `https://queue.fal.run/${falQueueApp(modelId)}/requests/${encodeURIComponent(requestId)}`,
     {
       method: "GET",
       headers: { Authorization: `Key ${key}` },
