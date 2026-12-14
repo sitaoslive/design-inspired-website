@@ -296,3 +296,28 @@ begin
  if public.claim_trinity_channel_draft(a,i) is not null then raise exception 'opt-out bypassed'; end if;
 end $$;
 select 'TRINITY channel inbox and opt-out regression passed' as result;
+
+alter table auth.users add column if not exists email_confirmed_at timestamptz;
+\ir ../migrations/20260101000065_trinity_agent_factory.sql
+do $$
+declare a uuid:='00000000-0000-4000-8000-000000000021'; buyer uuid:='00000000-0000-4000-8000-000000000022'; agent uuid; req uuid:=gen_random_uuid(); job jsonb; turn_id uuid;
+begin
+ update auth.users set email='sprint-fixture@example.com',email_confirmed_at=now() where id=buyer;
+ agent:=public.provision_trinity_agent(a,'sprint-fixture@example.com','Fixture agent','{"business":"Fixture","objective":"sales","language":"en","tone":"Clear","approvedKnowledge":"A verified business fact for this customer"}',1,30);
+ if not public.set_trinity_agent_state(a,agent,'active') then raise exception 'activation failed'; end if;
+ begin
+ perform public.claim_trinity_agent_turn(a,agent,req,'Other customer');
+ raise exception 'expected agent_unavailable';
+ exception when others then if sqlerrm<>'agent_unavailable' then raise; end if; end;
+ job:=public.claim_trinity_agent_turn(buyer,agent,req,'Hello'); turn_id:=(job->>'turnId')::uuid;
+ if job->>'state'<>'claimed' then raise exception 'turn claim failed'; end if;
+ if public.claim_trinity_agent_turn(buyer,agent,req,'Hello')->>'state'<>'running' then raise exception 'duplicate turn'; end if;
+ if not public.finish_trinity_agent_turn(buyer,turn_id,'Fixture answer') then raise exception 'answer settlement failed'; end if;
+ if public.claim_trinity_agent_turn(buyer,agent,req,'Hello')->>'answer'<>'Fixture answer' then raise exception 'idempotent answer missing'; end if;
+ begin
+ perform public.claim_trinity_agent_turn(buyer,agent,gen_random_uuid(),'Another question');
+ raise exception 'expected agent_allowance_exhausted';
+ exception when others then if sqlerrm<>'agent_allowance_exhausted' then raise; end if; end;
+ if not public.set_trinity_agent_state(a,agent,'paused') then raise exception 'pause failed'; end if;
+end $$;
+select 'TRINITY hosted agent isolation and allowance regression passed' as result;
