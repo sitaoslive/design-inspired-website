@@ -44,7 +44,8 @@ export async function runNexusWorkerTick() {
   }
   const { data, error } = await db.rpc("claim_nexus_worker_step");
   if (error) throw new Error("NEXUS queue unavailable");
-  if (!data) return { recovered: Number(recovered), processed: 0, polled, pollFailed, social, socialFailed };
+  if (!data)
+    return { recovered: Number(recovered), processed: 0, polled, pollFailed, social, socialFailed };
   const job = claimSchema.parse(data);
   await executeNexusCapabilityNodes({
     db,

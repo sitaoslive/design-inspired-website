@@ -189,7 +189,9 @@ export async function executeIntelligentTask(
     params.workspaceId ??
     (cappedSocial ? process.env["TRINITY_SOCIAL_BILLING_WORKSPACE_ID"] : undefined);
   if (cappedSocial && (!params.db || !billingWorkspaceId))
-    throw new Error("Social production spending is disabled until its billing workspace is configured");
+    throw new Error(
+      "Social production spending is disabled until its billing workspace is configured",
+    );
 
   // 2. Check configured budget limits for the billing workspace.
   if (params.db && billingWorkspaceId) {
@@ -385,7 +387,8 @@ export async function executeIntelligentTask(
       cache_hit: false,
     });
     if (reservationId) {
-      if (usageWrite.error) throw new Error("Usage accounting requires reconciliation; reservation retained");
+      if (usageWrite.error)
+        throw new Error("Usage accounting requires reconciliation; reservation retained");
       const settled = await params.db
         .from("budget_reservations")
         .update({ status: "reconciled", actual_cents: Math.max(1, estCost ?? reservedCents) })

@@ -34,20 +34,24 @@ export async function accountSocialMediaSpend(
     status: "succeeded",
     cache_hit: false,
   });
-  if (log.error) throw new Error("Media cost accounting requires reconciliation; reservation retained");
-  const { data, error } = await db.from("budget_reservations")
+  if (log.error)
+    throw new Error("Media cost accounting requires reconciliation; reservation retained");
+  const { data, error } = await db
+    .from("budget_reservations")
     .update({ status: "reconciled", actual_cents: reservation.cents })
     .eq("id", reservation.id)
     .eq("workspace_id", reservation.workspace)
     .eq("status", "reserved")
-    .select("id").maybeSingle();
+    .select("id")
+    .maybeSingle();
   if (error || !data) throw new Error("Media cost settlement requires reconciliation");
 }
 
 export function configuredSocialMediaCost(kind: "image" | "video", seconds = 1) {
-  const raw = kind === "image"
-    ? process.env["TRINITY_SOCIAL_IMAGE_COST_CENTS"]
-    : process.env["TRINITY_SOCIAL_VIDEO_COST_CENTS_PER_SECOND"];
+  const raw =
+    kind === "image"
+      ? process.env["TRINITY_SOCIAL_IMAGE_COST_CENTS"]
+      : process.env["TRINITY_SOCIAL_VIDEO_COST_CENTS_PER_SECOND"];
   const rate = Number(raw);
   if (!raw || !Number.isFinite(rate) || rate <= 0 || !Number.isSafeInteger(seconds) || seconds < 1)
     throw new Error("Administrator must configure current provider cost ceiling");

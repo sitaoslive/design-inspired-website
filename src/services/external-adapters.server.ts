@@ -139,7 +139,10 @@ export async function runFalModel(
 
 export function falQueueApp(modelId: string) {
   const parts = modelId.split("/");
-  if (parts.length < 2 || parts.some(p => !/^[a-zA-Z0-9_.-]+$/.test(p) || p === "." || p === ".."))
+  if (
+    parts.length < 2 ||
+    parts.some((p) => !/^[a-zA-Z0-9_.-]+$/.test(p) || p === "." || p === "..")
+  )
     throw new Error("Invalid Fal model identifier");
   return parts.slice(0, 2).join("/");
 }
