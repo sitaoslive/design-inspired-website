@@ -1,3 +1,4 @@
+import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { getRequest } from "@tanstack/react-start/server";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
@@ -31,6 +32,7 @@ export interface BrandDnaRow {
   colors: string;
   visual_style: string;
   references_notes: string;
+  discovery?: { industry: string; answers: Record<string, string> };
 }
 
 export interface StudioAssetRow {
@@ -103,6 +105,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
         colors: String(dna.colors ?? ""),
         visual_style: String(dna.visual_style ?? ""),
         references_notes: String(dna.references_notes ?? ""),
+        ...(dna.discovery && typeof dna.discovery.industry === "string" && dna.discovery.answers && typeof dna.discovery.answers === "object" ? { discovery: { industry: dna.discovery.industry, answers: Object.fromEntries(Object.entries(dna.discovery.answers).filter((entry): entry is [string, string] => typeof entry[1] === "string")) } } : {}),
       }
     : null;
 
@@ -140,6 +143,18 @@ export async function saveBrandDna(input: BrandDnaRow): Promise<{ ok: boolean }>
   });
   if (error) throw new Error(error.message);
   return { ok: true };
+}
+
+export async function saveBrandDiscovery(input: { industry: string; answers: Record<string, string> }) {
+  const userId = await requireCustomerUserId();
+  const db = getConsoleAdminClient();
+  const discovery = buildDiscovery(input.industry, input.answers);
+  const { data, error } = await db.from("brand_dna").update({
+    discovery: { industry: input.industry, answers: discovery.confirmed },
+    updated_at: new Date().toISOString(),
+  }).eq("user_id", userId).select("user_id").maybeSingle();
+  if (error || !data) throw new Error("Save your Brand DNA before saving discovery");
+  return { ok: true, ready: discovery.ready };
 }
 
 export interface ExternalMediaJobRef {
@@ -182,16 +197,20 @@ export async function runCustomerStudioJob(input: {
   }
 
   let projectContext = "";
+  let sameBrand = true;
   if (input.projectId) {
     const { data: project, error } = await db.from("customer_projects").select("brand_name,title,goals").eq("id", input.projectId).eq("user_id", userId).maybeSingle();
     if (error || !project) throw new Error("Project unavailable");
     projectContext = "\nProject context: " + JSON.stringify(project);
+    sameBrand = project.brand_name.trim().toLowerCase() === extras.brandDna?.brand_name.trim().toLowerCase();
   }
   const qualityMode = extras.entitlement.allowManualQualitySelection ? (input.qualityMode ?? "PRO") : "PRO";
-  const dnaContext = extras.brandDna
+  const dnaContext = sameBrand && extras.brandDna
     ? `Brand DNA:\n- Brand: ${extras.brandDna.brand_name}\n- Audience: ${extras.brandDna.audience}\n- Tone: ${extras.brandDna.tone}\n- Colors: ${extras.brandDna.colors}\n- Visual style: ${extras.brandDna.visual_style}`
     : "Brand DNA: Not configured yet.";
 
+  const discovery = sameBrand ? extras.brandDna?.discovery : undefined;
+  const discoveryContext = discovery ? "\nCustomer-provided business discovery: " + JSON.stringify(buildDiscovery(discovery.industry, discovery.answers).confirmed) : "";
   const assetQuery = db.from("studio_assets").select("studio,asset_type,title,content_text").eq("user_id", userId);
   const { data: projectAssets, error: contextError } = await (input.projectId ? assetQuery.eq("project_id", input.projectId) : assetQuery.is("project_id", null)).order("created_at", { ascending: false }).limit(3);
   if (contextError) throw new Error("Unable to verify project context");
@@ -227,9 +246,9 @@ export async function runCustomerStudioJob(input: {
       ...(input.projectId ? { projectId: input.projectId } : {}),
       taskCategory: input.studio === "Cinema Studio" ? "scriptwriting" : "creative_direction",
       routingMode: mapCustomerModeToRouting(qualityMode),
-      instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${dnaContext}${projectContext}${reuseContext}`,
+      instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${dnaContext}${discoveryContext}${projectContext}${reuseContext}`,
       prompt: input.prompt,
-      cacheKey: JSON.stringify(["studio-v2", userId, input.projectId ?? null, input.studio, qualityMode, dnaContext, projectContext, reuseContext, input.prompt]),
+      cacheKey: JSON.stringify(["studio-v2", userId, input.projectId ?? null, input.studio, qualityMode, dnaContext, discoveryContext, projectContext, reuseContext, input.prompt]),
     });
 
     const quality = evaluateDeterministicAssetQuality({
