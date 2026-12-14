@@ -18,7 +18,7 @@ export const Route = createFileRoute("/industries")({
       {
         property: "og:description",
         content:
-          "Industry-specific creative intelligence for food, beauty, automotive, fashion, real estate and technology brands.",
+          "Industry-specific brand strategy, creative production and business AI for product, service and technology companies.",
       },
       { property: "og:url", content: "/industries" },
     ],

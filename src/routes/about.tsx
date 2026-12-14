@@ -17,7 +17,7 @@ export const Route = createFileRoute("/about")({
       {
         property: "og:description",
         content:
-          "Trinity AI is built by Trinity AD, combining a world-class creative agency with advanced AI production.",
+          "One connected company: business AI systems from Trinity AI and human-led creative intelligence from Trinity Ad.",
       },
       { property: "og:url", content: "/about" },
     ],

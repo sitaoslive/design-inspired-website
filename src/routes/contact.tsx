@@ -9,15 +9,15 @@ export const Route = createFileRoute("/contact")({
   component: Contact,
   head: () => ({
     meta: [
-      { title: "Contact — Trinity AI" },
+      { title: "Contact Trinity" },
       {
         name: "description",
-        content: "Talk to Trinity AI about plans, enterprise productions and agency partnerships.",
+        content: "Talk to Trinity about AI agents, business automation, brand strategy, advertising and digital experiences.",
       },
-      { property: "og:title", content: "Contact — Trinity AI" },
+      { property: "og:title", content: "Contact Trinity" },
       {
         property: "og:description",
-        content: "Talk to Trinity AI about plans, enterprise productions and agency partnerships.",
+        content: "Talk to Trinity about AI agents, business automation, brand strategy, advertising and digital experiences.",
       },
       { property: "og:url", content: "/contact" },
     ],
@@ -26,15 +26,16 @@ export const Route = createFileRoute("/contact")({
 });
 
 const topics = [
-  ["Start creating", "Tell us about your brand and we'll set up your Trinity workspace."],
-  ["Enterprise", "Custom models, integrations, team roles and security reviews."],
-  ["Agency productions", "Work directly with the Trinity AD creative team."],
+  ["AI agents & automation", "Design a business-specific agent, subscription or connected workflow."],
+  ["Branding & advertising", "Reinvent your brand, product story or campaign with Trinity Ad."],
+  ["Websites & digital experiences", "Create a cinematic website or a complete digital customer journey."],
+  ["Enterprise & partnerships", "Discuss multi-agent systems, integrations, team access and custom delivery."],
 ];
 
 function Contact() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [topic, setTopic] = useState("Start creating");
+  const [topic, setTopic] = useState("AI agents & automation");
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
 
@@ -59,7 +60,7 @@ function Contact() {
         eyebrow="Contact"
         title="Let's make something"
         accent="impossible to ignore."
-        text="Choose what you'd like to talk about and our team will get you started."
+        text="Tell us which business outcome you want to create. We'll route your enquiry to the right Trinity team."
         image={{ url: sound.url, alt: "Trinity sound and creative studio" }}
         timecode="04:20:00:18"
       />
@@ -75,7 +76,7 @@ function Contact() {
         {sent ? (
           <div className="rounded-2xl border border-primary bg-card p-8 text-center">
             <p className="font-display text-3xl text-primary">Inquiry received.</p>
-            <p className="mt-2 text-sm text-muted-foreground">Our team will reply shortly.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Our team will route your enquiry to the right division and reply shortly.</p>
           </div>
         ) : (
           <form
@@ -114,7 +115,7 @@ function Contact() {
             <textarea
               required
               rows={5}
-              placeholder="Tell us about your project, timeline, or enterprise requirements…"
+              placeholder="Tell us about your business, what you want to improve and the outcome you're aiming for…"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm"

@@ -7,7 +7,7 @@ import { faqs } from "@/lib/site-content";
 import { formatPrice, plansQuery } from "@/lib/plans";
 
 const desc =
-  "Transparent subscriptions for Trinity AI creative production studios. Business AI agent subscriptions are scoped separately around usage, channels and integrations.";
+  "Transparent subscriptions for Trinity's AI creative production studios. Business AI agent subscriptions are scoped separately around usage, channels and integrations.";
 
 export const Route = createFileRoute("/pricing")({
   loader: ({ context }) => context.queryClient.ensureQueryData(plansQuery),
@@ -20,9 +20,9 @@ export const Route = createFileRoute("/pricing")({
   notFoundComponent: () => <p className="px-5 pt-40 text-center">Not found</p>,
   head: () => ({
     meta: [
-      { title: "Pricing — Trinity AI" },
+      { title: "Creative production pricing — Trinity" },
       { name: "description", content: desc },
-      { property: "og:title", content: "Pricing — Trinity AI" },
+      { property: "og:title", content: "Creative production pricing — Trinity" },
       { property: "og:description", content: desc },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
