@@ -1,3 +1,5 @@
+import { makeRenderManifest } from "@/domain/social-render";
+import { SocialCarouselComposer } from "./SocialCarouselComposer";
 import { socialPackageSchema, SOCIAL_FORMATS } from "@/domain/social-production";
 
 const formatName = (value: string) => value.replaceAll("_", " ");
@@ -38,6 +40,11 @@ export function SocialProductionPreview({ text }: { text: string }) {
           </div>)}
         </div>}
         <div className="rounded-lg border border-border p-3 text-sm space-y-1"><p className="font-semibold">{asset.cta.copy}</p><p>Destination: {asset.cta.destination} ({asset.cta.destinationStatus})</p><p>Measure: {asset.cta.successMetric}</p><p>Experiment: {asset.experiment.hypothesis}</p></div>
+        <button type="button" className="rounded-lg border border-primary px-3 py-2 text-sm" onClick={() => {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(makeRenderManifest(asset), null, 2)], { type: "application/json" }));
+          const link = document.createElement("a"); link.href = url; link.download = "trinity-" + asset.format + "-production.json"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}>Export production manifest</button>
+        {asset.format === "instagram_carousel" && <SocialCarouselComposer asset={asset} />}
         <details className="text-sm"><summary className="cursor-pointer font-semibold">Caption & full production contract</summary><p className="whitespace-pre-wrap py-2">{asset.caption}</p><pre className="max-h-80 overflow-auto whitespace-pre-wrap text-xs">{JSON.stringify(asset, null, 2)}</pre></details>
       </article>;
     })}
