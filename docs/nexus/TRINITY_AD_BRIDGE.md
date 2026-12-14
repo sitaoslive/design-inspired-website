@@ -1,0 +1,7 @@
+# Two-site enquiry bridge
+
+Keep the two repositories and databases separate. Trinity Ad stores the original enquiry; TRINITY HQ receives only the information needed to answer that request. The source site must disclose this processing in its privacy notice. No marketing permission is created by forwarding an enquiry.
+
+On Trinity AI configure TRINITY_EXPECTED_SUPABASE_PROJECT_REF, matching SUPABASE_URL/VITE_SUPABASE_URL, verified HQ owner, TRINITY_AD_BRIDGE_SECRET (random secret at least 32 characters) and TRINITY_AD_BRIDGE_ENABLED=true only in the correct environment. POST /api/v1/webhooks/trinity-ad accepts the exact JSON envelope source=trinity_ad, requestId (original enquiry UUID), name,email,topic,message,attribution. Sign the exact UTF-8 body using HMAC-SHA256 of unix_seconds + "." + body; header x-trinity-signature: t=<unix_seconds>,v1=<hex>. Requests expire after 300 seconds. No client-supplied workspace, arbitrary operations or messages sent. The existing atomic capture_trinity_inquiry function deduplicates by requestId and assigns a private sales task. Success only after confirmed database persistence.
+
+Source-side deployment must configure its verified target HTTPS endpoint and matching secret separately. Use a noncustomer synthetic enquiry in staging, test failed signature, changed body and retry with same ID, then verify exactly one HQ entry. Source retains its own record if target is unavailable. Keep real forwarding disabled until privacy and environment review. No credentials in Git or browser.

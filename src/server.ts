@@ -86,6 +86,10 @@ function withSecurityHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === "/api/v1/webhooks/trinity-ad") {
+        const { handleWebsiteBridge } = await import("./services/website-bridge.server");
+        return withSecurityHeaders(await handleWebsiteBridge(request));
+      }
       if (new URL(request.url).pathname === "/api/v1/webhooks/meta") {
         const { handleMetaWebhook } = await import("./services/meta-channel.server");
         return withSecurityHeaders(await handleMetaWebhook(request));
