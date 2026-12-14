@@ -104,15 +104,17 @@ export default {
           import("./services/channel-sales-worker.server").then((m) => m.runChannelSalesTick()),
         ]);
         const outcomes = Object.fromEntries(
-          ["nexus", "contentSprint", "social", "instagramInsights", "channelSales"].map((name, index) => {
-            const result = tasks[index];
-            return [
-              name,
-              result?.status === "fulfilled"
-                ? { ok: true, result: result.value }
-                : { ok: false, error: "worker_requires_attention" },
-            ];
-          }),
+          ["nexus", "contentSprint", "social", "instagramInsights", "channelSales"].map(
+            (name, index) => {
+              const result = tasks[index];
+              return [
+                name,
+                result?.status === "fulfilled"
+                  ? { ok: true, result: result.value }
+                  : { ok: false, error: "worker_requires_attention" },
+              ];
+            },
+          ),
         );
         return withSecurityHeaders(
           Response.json(outcomes, {

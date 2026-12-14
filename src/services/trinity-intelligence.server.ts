@@ -95,7 +95,32 @@ export async function executeIntelligentTask(
   const estInputTokens = estimateTokensFromText(`${safeInstructions}\n${safePrompt}`);
 
   // Bind cache identity to the caller, task, instructions and exact input.
-  const fingerprint = params.cacheKey && params.userId ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([params.workspaceId,params.userId,params.projectId,params.agentId,params.cacheNamespace,params.cacheKey,params.routingMode,params.manualModelId,requirements,safeInstructions,safePrompt])))), (byte) => byte.toString(16).padStart(2,"0")).join("") : null;
+  const fingerprint =
+    params.cacheKey && params.userId
+      ? Array.from(
+          new Uint8Array(
+            await crypto.subtle.digest(
+              "SHA-256",
+              new TextEncoder().encode(
+                JSON.stringify([
+                  params.workspaceId,
+                  params.userId,
+                  params.projectId,
+                  params.agentId,
+                  params.cacheNamespace,
+                  params.cacheKey,
+                  params.routingMode,
+                  params.manualModelId,
+                  requirements,
+                  safeInstructions,
+                  safePrompt,
+                ]),
+              ),
+            ),
+          ),
+          (byte) => byte.toString(16).padStart(2, "0"),
+        ).join("")
+      : null;
   // 1. Check caller-isolated cache
   if (!params.skipCache && fingerprint && params.db && params.workspaceId) {
     const { data: cached } = await params.db
@@ -279,7 +304,9 @@ export async function executeIntelligentTask(
   const actualModel = registryModels.find(
     (m) => m.provider === usedProvider && m.modelId === usedModel,
   );
-  const estCost = routed.accountedCostCents ?? (actualModel ? estimateModelCostCents(inputTokens, outputTokens, actualModel) : null);
+  const estCost =
+    routed.accountedCostCents ??
+    (actualModel ? estimateModelCostCents(inputTokens, outputTokens, actualModel) : null);
 
   if (params.db && params.workspaceId) {
     if (fingerprint && !params.skipCache) {
