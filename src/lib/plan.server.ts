@@ -1,3 +1,6 @@
+import { getRequest } from "@tanstack/react-start/server";
+import { getConsoleAdminClient } from "@/services/supabase-console.server";
+import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { GatewayError, PaymentRequiredError, RateLimitError, streamResponse } from "@lovable.dev/ai-gateway";
 import { IMAGE_TYPES, planJsonSchema, planSchema, type PlanInput, type ProjectPlan } from "./plan-schema";
 import { studios } from "./site-content";
@@ -14,6 +17,24 @@ Use 3-4 phases with specific deliverables. In referenceInsights, describe what y
 Be confident, premium and specific. No prices, no timelines in days, no promises of features.`;
 
 export async function createPlan(input: PlanInput): Promise<PlanResult> {
+  // Public planning is deliberately bounded independently of the caller's session.
+  // A global bucket prevents bypass by varying addresses. The edge must overwrite
+  // CF-Connecting-IP; without it, requests share the conservative anonymous bucket.
+  try {
+    const db = getConsoleAdminClient();
+    const address = getRequest()?.headers.get("cf-connecting-ip")?.trim().slice(0, 64) || "anonymous";
+    const individual = await checkRateLimitEdge(db, `planner:visitor:${address}`, 3);
+    if (!individual.allowed) return { plan: null, error: "Planning is temporarily limited. Please try again in a minute." };
+    const global = await checkRateLimitEdge(db, "planner:global", 20);
+    if (!global.allowed) return { plan: null, error: "Planning is temporarily at capacity. Please try again shortly." };
+  } catch {
+    return { plan: null, error: "Planning is temporarily unavailable." };
+  }
+  for (const ref of input.references) {
+    if (IMAGE_TYPES.includes(ref.type) && (!ref.content.startsWith(`data:${ref.type};base64,`) || !/^[A-Za-z0-9+/]+={0,2}$/.test(ref.content.slice(ref.content.indexOf(",") + 1)))) {
+      return { plan: null, error: "Please upload an image file rather than a remote image URL." };
+    }
+  }
   const content: Array<{ type: "input_text"; text: string } | { type: "input_image"; image_url: string; detail: "auto" }> = [
     { type: "input_text", text: `Brand/project: ${input.brand}\nPreferred studio: ${input.studio}\nGoals:\n${input.goals}` },
   ];
