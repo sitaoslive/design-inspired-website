@@ -243,8 +243,8 @@ function ModelCommandCentrePage() {
 
           {showRotateHelp && (
             <div className="rounded-xl border border-border bg-background p-3 text-xs text-muted-foreground">
-              Update <code>NEOKENS_API_KEY</code> in your server environment / Lovable Cloud
-              Secrets, then click <strong>Test Connection</strong>. Keys are never stored in browser
+              Update <code>NEOKENS_API_KEY</code> in your server environment
+              secrets, then click <strong>Test Connection</strong>. Keys are never stored in browser
               code or logged.
             </div>
           )}

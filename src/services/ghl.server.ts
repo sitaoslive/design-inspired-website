@@ -33,7 +33,8 @@ export async function sendEmailViaGhl(input:GhlSendInput):Promise<GhlSendResult>
  // One submission only. A timeout or ambiguous response must be reconciled.
  const response=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+process.env["GHL_API_KEY"],Version:"2021-04-15","Content-Type":"application/json","Idempotency-Key":input.idempotencyKey},body:JSON.stringify({type:"Email",locationId:process.env["GHL_LOCATION_ID"],emailTo:input.to,subject:input.subject,message:input.bodyText}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw new Error("ghl_http_"+response.status);
- const data=await response.json() as {messageId?:unknown};
- if(typeof data.messageId!=="string"||!data.messageId.trim())throw new Error("ghl_provider_id_missing");
- return {ghlMessageId:data.messageId};
+ const data:unknown=await response.json();
+ const messageId=data&&typeof data==="object"&&"messageId" in data?data.messageId:null;
+ if(typeof messageId!=="string"||!messageId.trim())throw new Error("ghl_provider_id_missing");
+ return {ghlMessageId:messageId};
 }

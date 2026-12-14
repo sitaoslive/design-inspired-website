@@ -1,11 +1,7 @@
-{
-  "version": 1,
-  "asset_id": "4b204052-edd7-4958-9db0-60fb1b9d8be7",
-  "project_id": "4a8e4204-294a-407e-87c0-68d02860aabf",
-  "url": "/__l5e/assets-v1/4b204052-edd7-4958-9db0-60fb1b9d8be7/product.jpg",
-  "r2_key": "a/v1/4a8e4204-294a-407e-87c0-68d02860aabf/4b204052-edd7-4958-9db0-60fb1b9d8be7/product.jpg",
-  "original_filename": "product.jpg",
-  "size": 260782,
-  "content_type": "image/jpeg",
-  "created_at": "2026-12-13T19:16:52Z"
+﻿{
+    "content_type":  "image/jpeg",
+    "size":  623559,
+    "url":  "/assets/product.jpg",
+    "version":  1,
+    "original_filename":  "product.jpg"
 }

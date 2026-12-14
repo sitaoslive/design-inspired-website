@@ -1,5 +1,5 @@
 import {getStudioPrice} from "./studio-prices.server";
-import {streamResponse} from "@lovable.dev/ai-gateway";
+import {streamResponse} from "@/services/ai-gateway.server";
 import {requireBrandCustomer} from "./customer-brands.server";
 import {checkRateLimitEdge} from "./rate-limit.server";
 import {semanticReferenceSchema,semanticReferenceJsonSchema,visualProfileSchema,type VisualProfile} from "@/domain/visual-reference";

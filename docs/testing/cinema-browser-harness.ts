@@ -2,7 +2,8 @@ import {assembleCinemaClips,supportedAssemblyMime} from "../../src/lib/cinema-as
 const status=document.querySelector<HTMLParagraphElement>("#status")!;
 const input=document.querySelector<HTMLInputElement>("#files")!;
 const button=document.querySelector<HTMLButtonElement>("#export")!;
-button.addEventListener("click",async()=>{
+button.addEventListener("click", () => {
+ void (async () => {
  button.disabled=true;
  try{
   if(!supportedAssemblyMime())throw new Error("Chromium recorder unavailable");
@@ -13,4 +14,5 @@ button.addEventListener("click",async()=>{
   status.textContent="Export complete.";
  }catch(e){status.textContent="ERROR: "+(e instanceof Error?e.message:String(e));}
  finally{button.disabled=false;}
+ })();
 });

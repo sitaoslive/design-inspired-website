@@ -1,16 +1,16 @@
 // Unified Model Routing, Caching, and Cost Optimization Engine.
-// Keeps in-app LLM calls on @lovable.dev/ai-gateway per AGENTS.md and routes
+// Routes in-app LLM calls through Neokens V2 / direct provider gateway and routes
 // specialized media/scraping tasks to configured provider adapters.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { streamResponse } from "@lovable.dev/ai-gateway";
+import { streamResponse } from "@/services/ai-gateway.server";
 
 export type TaskTier = "fast_cheap" | "balanced" | "high_reasoning" | "media_video" | "media_image" | "scrape";
 
-type GatewayModel = Parameters<typeof streamResponse>[0]["model"];
+type GatewayModel = string;
 
 export interface RouteDecision {
-  provider: "lovable_gateway" | "fal_ai" | "ltx_studio" | "apify";
+  provider: "neokens" | "openai" | "fal_ai" | "ltx_studio" | "apify";
   model: string;
   gatewayModel?: GatewayModel;
   estimatedCostPer1kCents: number;
@@ -18,19 +18,19 @@ export interface RouteDecision {
 
 const TASK_ROUTES: Record<TaskTier, RouteDecision> = {
   fast_cheap: {
-    provider: "lovable_gateway",
+    provider: "neokens",
     model: "openai/gpt-5.4-nano",
     gatewayModel: "openai/gpt-5.4-nano",
     estimatedCostPer1kCents: 1,
   },
   balanced: {
-    provider: "lovable_gateway",
+    provider: "neokens",
     model: "openai/gpt-6.1-sol",
     gatewayModel: "openai/gpt-6.1-sol",
     estimatedCostPer1kCents: 3,
   },
   high_reasoning: {
-    provider: "lovable_gateway",
+    provider: "neokens",
     model: "openai/gpt-6.1-sol",
     gatewayModel: "openai/gpt-6.1-sol",
     estimatedCostPer1kCents: 12,

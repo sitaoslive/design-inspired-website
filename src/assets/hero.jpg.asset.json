@@ -1,11 +1,7 @@
-{
-  "version": 1,
-  "asset_id": "d117015b-b703-436d-bf41-d83fc76e9506",
-  "project_id": "4a8e4204-294a-407e-87c0-68d02860aabf",
-  "url": "/__l5e/assets-v1/d117015b-b703-436d-bf41-d83fc76e9506/hero.jpg",
-  "r2_key": "a/v1/4a8e4204-294a-407e-87c0-68d02860aabf/d117015b-b703-436d-bf41-d83fc76e9506/hero.jpg",
-  "original_filename": "hero.jpg",
-  "size": 264568,
-  "content_type": "image/jpeg",
-  "created_at": "2026-12-13T19:16:51Z"
+﻿{
+    "content_type":  "image/jpeg",
+    "size":  535539,
+    "url":  "/assets/hero.jpg",
+    "version":  1,
+    "original_filename":  "hero.jpg"
 }

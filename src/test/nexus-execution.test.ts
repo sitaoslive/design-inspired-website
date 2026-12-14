@@ -1,5 +1,5 @@
 import { describe,it,expect,vi,beforeEach } from "vitest";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import type { PlannedTaskStep } from "@/domain/capability-registry";
 import { executeNexusCapabilityNodes } from "@/services/nexus.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
@@ -13,7 +13,7 @@ vi.mock("@/services/external-adapters.server",async(importOriginal)=>({
 
 const step=(capabilityId:string,stepOrder:number):PlannedTaskStep=>({capabilityId,stepOrder,assignedAgent:"trinity_ceo",tier:2,requiresApproval:true,estimatedCostCents:10,description:"Test operation"});
 const run=(steps:PlannedTaskStep[])=>executeNexusCapabilityNodes({
- db:{} as SupabaseClient,workspaceId:"test-workspace",userId:"test-user",graphId:null,objective:"Test workflow",businessContext:"Test fixture only",steps,
+ db:createClient("http://localhost:54321","test-anon-key"),workspaceId:"test-workspace",userId:"test-user",graphId:null,objective:"Test workflow",businessContext:"Test fixture only",steps,
 });
 describe("Nexus execution truthfulness",()=>{
  beforeEach(()=>vi.clearAllMocks());

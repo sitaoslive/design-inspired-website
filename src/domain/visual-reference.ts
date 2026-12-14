@@ -1,6 +1,8 @@
 import {z} from "zod";
 export const visualProfileSchema=z.object({width:z.number().int().min(1).max(20000),height:z.number().int().min(1).max(20000),palette:z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).min(1).max(6),brightness:z.number().int().min(0).max(255)});
 export type VisualProfile=z.infer<typeof visualProfileSchema>;
+const toHex = (x: number) => Math.round(x).toString(16).padStart(2, "0");
+
 /** Quantized pixel statistics, not semantic recognition or a confirmed brand palette. */
 export function sampleVisualProfile(pixels:Uint8ClampedArray,width:number,height:number):VisualProfile{
  const counts=new Map<number,{count:number;r:number;g:number;b:number}>();
@@ -14,8 +16,7 @@ export function sampleVisualProfile(pixels:Uint8ClampedArray,width:number,height
   luminance+=.2126*r+.7152*g+.0722*b;total++;
  }
  if(!total)throw new Error("Image has no visible pixels");
- const hex=(x:number)=>Math.round(x).toString(16).padStart(2,"0");
- return visualProfileSchema.parse({width,height,brightness:Math.round(luminance/total),palette:[...counts.values()].sort((a,b)=>b.count-a.count).slice(0,6).map(c=>"#"+hex(c.r/c.count)+hex(c.g/c.count)+hex(c.b/c.count))});
+ return visualProfileSchema.parse({width,height,brightness:Math.round(luminance/total),palette:[...counts.values()].toSorted((a,b)=>b.count-a.count).slice(0,6).map(c=>"#"+toHex(c.r/c.count)+toHex(c.g/c.count)+toHex(c.b/c.count))});
 }
 
 export const semanticReferenceSchema=z.object({subjects:z.array(z.string().trim().min(1).max(200)).max(12),materials:z.array(z.string().trim().min(1).max(200)).max(12),lighting:z.string().trim().max(500),composition:z.string().trim().max(500),creativeDirection:z.string().trim().max(1000),limitations:z.array(z.string().trim().min(1).max(300)).max(10)}).strict();

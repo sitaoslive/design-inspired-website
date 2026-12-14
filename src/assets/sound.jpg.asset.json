@@ -1,11 +1,7 @@
-{
-  "version": 1,
-  "asset_id": "a97dce42-7364-4a55-bb21-9ae134b6f4ea",
-  "project_id": "4a8e4204-294a-407e-87c0-68d02860aabf",
-  "url": "/__l5e/assets-v1/a97dce42-7364-4a55-bb21-9ae134b6f4ea/sound.jpg",
-  "r2_key": "a/v1/4a8e4204-294a-407e-87c0-68d02860aabf/a97dce42-7364-4a55-bb21-9ae134b6f4ea/sound.jpg",
-  "original_filename": "sound.jpg",
-  "size": 293080,
-  "content_type": "image/jpeg",
-  "created_at": "2026-12-13T20:00:29Z"
+﻿{
+    "content_type":  "image/jpeg",
+    "size":  634876,
+    "url":  "/assets/sound.jpg",
+    "version":  1,
+    "original_filename":  "sound.jpg"
 }

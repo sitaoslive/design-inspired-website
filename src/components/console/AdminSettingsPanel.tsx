@@ -9,14 +9,18 @@ type Offer=Settings["offers"][number];
 type Plan=Settings["plans"][number];
 const field="mt-1 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
 const action="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50";
-const value=(f:FormData,key:string)=>String(f.get(key)??"").trim();
+const value=(f:FormData,key:string)=>{const raw=f.get(key);return typeof raw==="string"?raw.trim():"";};
+const STUDIO_OPTIONS:("Cinema Studio"|"Image Studio"|"Website Studio"|"Campaign Studio"|"Social Studio"|"Sound Lab"|"3D Studio"|"AI Creative Director"|"Creative Director")[]=["Cinema Studio","Image Studio","Website Studio","Campaign Studio","Social Studio","Sound Lab","3D Studio","AI Creative Director","Creative Director"];
+function parseSegment(v:string):"ecommerce"|"local_premium"|"launch_startup"|"any"{if(v==="ecommerce"||v==="local_premium"||v==="launch_startup")return v;return "any";}
+function parsePlanSlug(v:string):"spark"|"director"|"studio"{if(v==="director"||v==="studio")return v;return "spark";}
+function parseDelivery(v:string):"self_service"|"managed"|"hybrid"{if(v==="managed"||v==="hybrid")return v;return "self_service";}
 function cents(s:string){if(!/^\d+(\.\d{1,2})?$/.test(s))throw new Error("Enter a dollar amount with up to two decimal places");return Math.round(Number(s)*100);}
 function TextField({name,label,initial,type="text",required=true}:{name:string;label:string;initial:string|number;type?:string;required?:boolean}){
  return <label className="block text-xs">{label}<input name={name} type={type} defaultValue={initial} required={required} className={field}/></label>;
 }
 function OfferEditor({offer,enabled,onSaved}:{offer?:Offer;enabled:boolean;onSaved:()=>void}){
  const [workflow,setWorkflow]=useState(offer?.workflow??[]);
- const save=useMutation({mutationFn:async(f:FormData)=>saveAdminOfferFn({headers:await getConsoleAuthHeaders(),data:{revision:offer?.revision??0,code:offer?.code??value(f,"code"),name:value(f,"name"),segment:value(f,"segment") as "ecommerce"|"local_premium"|"launch_startup"|"any",priceCents:cents(value(f,"price")),costCents:value(f,"cost")?cents(value(f,"cost")):null,billing:value(f,"billing") as "one_time"|"monthly",deliveryDays:value(f,"days")?Number(value(f,"days")):null,revisions:Number(value(f,"revisions")),stripePriceId:value(f,"stripe"),active:f.has("active"),create:!offer,description:value(f,"description"),deliverables:value(f,"deliverables").split("\n").map(s=>s.trim()).filter(Boolean),intakeRequirements:value(f,"intake").split("\n").map(s=>s.trim()).filter(Boolean),workflow}}),onSuccess:onSaved});
+ const save=useMutation({mutationFn:async(f:FormData)=>saveAdminOfferFn({headers:await getConsoleAuthHeaders(),data:{revision:offer?.revision??0,code:offer?.code??value(f,"code"),name:value(f,"name"),segment:parseSegment(value(f,"segment")),priceCents:cents(value(f,"price")),costCents:value(f,"cost")?cents(value(f,"cost")):null,billing:value(f,"billing")==="monthly"?"monthly":"one_time",deliveryDays:value(f,"days")?Number(value(f,"days")):null,revisions:Number(value(f,"revisions")),stripePriceId:value(f,"stripe"),active:f.has("active"),create:!offer,description:value(f,"description"),deliverables:value(f,"deliverables").split("\n").map(s=>s.trim()).filter(Boolean),intakeRequirements:value(f,"intake").split("\n").map(s=>s.trim()).filter(Boolean),workflow}}),onSuccess:onSaved});
  return <details className="rounded-xl border border-border bg-background p-3">
   <summary className="cursor-pointer font-medium text-sm">{offer?offer.name+" · $"+(offer.priceCents/100).toFixed(2)+(offer.active?"":" · Inactive"):"＋ Create a service"}</summary>
   <form onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="mt-3 space-y-3">
@@ -47,7 +51,7 @@ function StudioCreditEditor({price,enabled,onSaved}:{price:Settings["studioPrice
  return <form onSubmit={e=>{e.preventDefault();save.mutate(Number(new FormData(e.currentTarget).get("credits")));}} className="rounded-lg border border-border p-3 space-y-2"><label className="block text-xs">{price.operation}<input name="credits" type="number" required min={1} max={1000} defaultValue={price.credits} disabled={!enabled||save.isPending} className={field}/></label><button disabled={!enabled||save.isPending} className={action}>Save credits</button>{save.isError&&<p role="alert" className="text-xs text-destructive">{save.error.message}</p>}{save.isSuccess&&<p role="status" className="text-xs">Saved</p>}</form>;
 }
 function PlanEditor({plan,enabled,onSaved}:{plan:Plan;enabled:boolean;onSaved:()=>void}){
- const save=useMutation({mutationFn:async(f:FormData)=>saveAdminPlanFn({headers:await getConsoleAuthHeaders(),data:{revision:plan.revision,slug:plan.slug as "spark"|"director"|"studio",name:value(f,"name"),priceCents:value(f,"price")?cents(value(f,"price")):null,tagline:value(f,"tagline"),features:value(f,"features").split("\n").map(s=>s.trim()).filter(Boolean),featured:f.has("featured"),sortOrder:Number(value(f,"order")),allowedStudios:f.getAll("studio").map(String) as ("Cinema Studio"|"Image Studio"|"Website Studio"|"Campaign Studio"|"Social Studio"|"Sound Lab"|"3D Studio"|"AI Creative Director"|"Creative Director")[],deliveryModel:value(f,"delivery") as "self_service"|"managed"|"hybrid",allowManualQualitySelection:f.has("manual_quality"),monthlyCredits:Number(value(f,"monthly_credits")),stripeMonthlyPriceId:value(f,"monthly_price_id"),checkoutEnabled:f.has("checkout_enabled")}}),onSuccess:onSaved});
+ const save=useMutation({mutationFn:async(f:FormData)=>{const picked=f.getAll("studio").filter((x):x is string=>typeof x==="string");return saveAdminPlanFn({headers:await getConsoleAuthHeaders(),data:{revision:plan.revision,slug:parsePlanSlug(plan.slug),name:value(f,"name"),priceCents:value(f,"price")?cents(value(f,"price")):null,tagline:value(f,"tagline"),features:value(f,"features").split("\n").map(s=>s.trim()).filter(Boolean),featured:f.has("featured"),sortOrder:Number(value(f,"order")),allowedStudios:STUDIO_OPTIONS.filter(s=>picked.includes(s)),deliveryModel:parseDelivery(value(f,"delivery")),allowManualQualitySelection:f.has("manual_quality"),monthlyCredits:Number(value(f,"monthly_credits")),stripeMonthlyPriceId:value(f,"monthly_price_id"),checkoutEnabled:f.has("checkout_enabled")}});},onSuccess:onSaved});
  return <details className="rounded-xl border border-border bg-background p-3"><summary className="cursor-pointer font-medium text-sm">{plan.name} · {plan.priceCents===null?"Custom":"$"+(plan.priceCents/100).toFixed(2)+"/mo"}</summary>
   <form onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="mt-3 space-y-3"><fieldset disabled={!enabled||save.isPending} className="grid gap-3 sm:grid-cols-2 disabled:opacity-70">
    <TextField name="name" label="Public plan name" initial={plan.name}/><TextField name="price" label="Monthly USD (blank for custom)" initial={plan.priceCents===null?"":(plan.priceCents/100).toFixed(2)} required={false}/>
@@ -58,6 +62,7 @@ function PlanEditor({plan,enabled,onSaved}:{plan:Plan;enabled:boolean;onSaved:()
  </details>;
 }
 function CustomerAccessEditor(){
+ const [nowMs]=useState(()=>Date.now());
  const [page,setPage]=useState(1);
  const [filter,setFilter]=useState("");
  const [selected,setSelected]=useState("");
@@ -65,7 +70,7 @@ function CustomerAccessEditor(){
  const accounts=useQuery({queryKey:["admin-customers",page],queryFn:async()=>listAdminCustomersFn({headers:await getConsoleAuthHeaders(),data:{page}})});
  const detail=useQuery({queryKey:["admin-customer",selected],queryFn:async()=>getAdminCustomerFn({headers:await getConsoleAuthHeaders(),data:{userId:selected}}),enabled:!!selected});
  const refresh=()=>{void qc.invalidateQueries({queryKey:["admin-customer",selected]});};
- const save=useMutation({mutationFn:async(f:FormData)=>saveCustomerAccessFn({headers:await getConsoleAuthHeaders(),data:{userId:selected,planSlug:value(f,"plan") as "spark"|"director"|"studio",days:Number(value(f,"days")),reason:value(f,"reason"),revoke:value(f,"action")==="revoke"}}),onSuccess:refresh});
+ const save=useMutation({mutationFn:async(f:FormData)=>saveCustomerAccessFn({headers:await getConsoleAuthHeaders(),data:{userId:selected,planSlug:parsePlanSlug(value(f,"plan")),days:Number(value(f,"days")),reason:value(f,"reason"),revoke:value(f,"action")==="revoke"}}),onSuccess:refresh});
  const [pending,setPending]=useState<{userId:string;requestId:string;delta:number;reason:string}|null>(null);
  const credit=useMutation({mutationFn:async(input:{userId:string;requestId:string;delta:number;reason:string})=>adjustAdminCustomerCreditsFn({headers:await getConsoleAuthHeaders(),data:input}),onSuccess:()=>{setPending(null);refresh();}});
  const d=detail.data;
@@ -79,7 +84,7 @@ function CustomerAccessEditor(){
  {selected&&detail.isPending&&<p role="status">Loading customer…</p>}{detail.isError&&<p role="alert" className="text-destructive text-xs">{detail.error.message}</p>}
  {d&&<div key={d.id} className="space-y-4 rounded-xl border border-border p-3">
  <h4 className="font-semibold break-all">{d.email}</h4><p className="text-sm">{d.brandName??"No brand profile"} · {d.projectCount} projects · <strong>{d.credits} credits</strong></p>
- <p className="text-xs">Plan preference: {d.preferredPlan??"None"} · Manual access: {d.accessPlan&&d.expiresAt&&Date.parse(d.expiresAt)>Date.now()?d.accessPlan+" until "+new Date(d.expiresAt).toLocaleDateString():"No active premium grant"}</p>
+ <p className="text-xs">Plan preference: {d.preferredPlan??"None"} · Manual access: {d.accessPlan&&d.expiresAt&&Date.parse(d.expiresAt)>nowMs?d.accessPlan+" until "+new Date(d.expiresAt).toLocaleDateString():"No active premium grant"}</p>
  <form key={d.accessPlan+String(d.expiresAt)} onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="space-y-3"><fieldset disabled={busy} className="space-y-3 disabled:opacity-60">
  <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs">Plan<select name="plan" defaultValue={d.accessPlan??"spark"} className={field}><option value="spark">Spark</option><option value="director">Director</option><option value="studio">Studio</option></select></label><TextField name="days" label="Access duration in days (1–365)" initial={30} type="number"/></div>
  <TextField name="reason" label="Reason for access change" initial=""/><label className="text-xs">Action<select name="action" className={field}><option value="grant">Grant / update access</option><option value="revoke">Revoke premium access</option></select></label>

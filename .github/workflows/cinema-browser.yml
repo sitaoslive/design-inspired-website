@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - name: Install isolated browser test tools
         run: |
           mkdir -p "$RUNNER_TEMP/trinity-cinema"

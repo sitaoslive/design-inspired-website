@@ -85,8 +85,8 @@ export function planRevenueRecovery(input: {
   if (!Number.isSafeInteger(input.gapCents) || input.gapCents < 0) throw new Error("Invalid revenue gap");
   let remaining = input.gapCents;
   const allocations: Array<{ code: string; units: number; potentialRevenueCents: number; estimatedCostCents: number }> = [];
-  const offers = [...(input.catalogue ?? UNIVERSAL_SERVICE_CATALOGUE)].filter((s):s is RevenueOffer & {estimatedInternalCostCents:number} => s.priceUsdCents>0 && s.estimatedInternalCostCents!==null && (revenueOfferMargin(s) ?? -Infinity)>=(input.minimumMarginPct ?? 65))
-    .sort((a,b)=>(revenueOfferMargin(b)??0)-(revenueOfferMargin(a)??0)||b.priceUsdCents-a.priceUsdCents);
+  const offers = (input.catalogue ?? UNIVERSAL_SERVICE_CATALOGUE).filter((s):s is RevenueOffer & {estimatedInternalCostCents:number} => s.priceUsdCents>0 && s.estimatedInternalCostCents!==null && (revenueOfferMargin(s) ?? -Infinity)>=(input.minimumMarginPct ?? 65))
+    .toSorted((a,b)=>(revenueOfferMargin(b)??0)-(revenueOfferMargin(a)??0)||b.priceUsdCents-a.priceUsdCents);
   for (const offer of offers) {
     const capacity = input.availableUnits[offer.code] ?? 0;
     if (!Number.isSafeInteger(capacity) || capacity < 0) throw new Error("Invalid delivery capacity");

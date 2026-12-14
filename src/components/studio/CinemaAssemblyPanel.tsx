@@ -9,7 +9,7 @@ export function CinemaAssemblyPanel({scenes,aspectRatio,title}:{scenes:CinemaSce
  const mounted=useRef(false);
  useEffect(()=>{mounted.current=true;setSupported(!!supportedAssemblyMime());return()=>{mounted.current=false;abort.current?.abort();};},[]);
  useEffect(()=>()=>{if(result)URL.revokeObjectURL(result);},[result]);
- const ordered=[...scenes].sort((a,b)=>a.sceneNumber-b.sceneNumber);
+ const ordered=scenes.toSorted((a,b)=>a.sceneNumber-b.sceneNumber);
  const ready=ordered.length>0&&ordered.length<=12&&ordered.every(s=>s.status==="approved"&&!!files[s.sceneNumber]);
  const start=async()=>{
   if(!ready||busy)return;

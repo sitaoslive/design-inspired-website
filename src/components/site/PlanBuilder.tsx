@@ -5,6 +5,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { generatePlan } from "@/lib/plan.functions";
 import { AUTO_STUDIO, IMAGE_TYPES, MAX_FILES, MAX_FILE_BYTES, TEXT_TYPES, planInputSchema, type PlanInput } from "@/lib/plan-schema";
 import { studioMatchCopy, studios } from "@/lib/site-content";
+import { trackClientEvent } from "@/lib/error-reporting";
 import { PlanResultView } from "./PlanResultView";
 
 type Ref = PlanInput["references"][number];
@@ -50,7 +51,7 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
       setRefs((r) => [...r, ...read]);
       if (read.length > 0) {
         const images = read.filter((f) => IMAGE_TYPES.includes(f.type)).length;
-        window.__lovableEvents?.track?.("project.planner_reference_uploaded", { file_count: read.length, image_count: images, text_count: read.length - images });
+        trackClientEvent("project.planner_reference_uploaded", { file_count: read.length, image_count: images, text_count: read.length - images });
       }
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Couldn't read that file.");
@@ -62,11 +63,11 @@ export function PlanBuilder({ initialStudio }: { initialStudio: string }) {
     const parsed = planInputSchema.safeParse({ brand, goals, studio, references: refs });
     if (!parsed.success) { setFormError(parsed.error.issues[0]?.message ?? "Check the form."); return; }
     setFormError(null);
-    window.__lovableEvents?.track?.("project.planner_started", { studio: parsed.data.studio, reference_count: parsed.data.references.length });
+    trackClientEvent("project.planner_started", { studio: parsed.data.studio, reference_count: parsed.data.references.length });
     mutation.mutate(parsed.data, {
       onSuccess: (res) => {
         if (res.plan) {
-          window.__lovableEvents?.track?.("project.planner_completed", { studio: parsed.data.studio, reference_count: parsed.data.references.length, phase_count: res.plan.phases.length });
+          trackClientEvent("project.planner_completed", { studio: parsed.data.studio, reference_count: parsed.data.references.length, phase_count: res.plan.phases.length });
         }
       },
     });

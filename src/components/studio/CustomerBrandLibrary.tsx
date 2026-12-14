@@ -15,7 +15,7 @@ function BrandEditor({brand,onSaved}:{brand?:CustomerBrand;onSaved:()=>void}){
  const questions=buildDiscovery(industry,answers).questions.filter(q=>!["business_name","audience","tone"].includes(q.id));
  const qc=useQueryClient();
  const save=useMutation({mutationFn:async(f:FormData)=>{
-  const val=(key:string)=>String(f.get(key)??"").trim();
+  const val=(key:string)=>{const raw=f.get(key);return typeof raw==="string"?raw.trim():"";};
   return saveCustomerBrandFn({headers:await getConsoleAuthHeaders(),data:{...(brand?{id:brand.id}:{}),brand_name:val("name"),audience:val("audience"),tone:val("tone"),colors:val("colors"),visual_style:val("style"),references_notes:val("notes"),industry,answers}});
  },onSuccess:async()=>{await Promise.all([qc.invalidateQueries({queryKey:["customer-brands"]}),qc.invalidateQueries({queryKey:["customer-workspace-extras"]})]);onSaved();}});
  return <form onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="space-y-3">

@@ -96,8 +96,8 @@ function ConsoleShell() {
           <div className="mt-4 rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm">
             <p className="font-semibold text-primary">Database Setup Required</p>
             <p className="mt-1 text-muted-foreground">
-              Apply <code>docs/sql/0001_core.sql</code> and <code>docs/sql/0002_guardrails.sql</code>{" "}
-              in Supabase / Lovable, then seed your workspace in <code>workspaces</code> and{" "}
+              Apply the SQL migrations in <code>supabase/migrations/</code> (or <code>docs/sql/ALL_MIGRATIONS_COMBINED.sql</code>){" "}
+              in your Supabase project, then seed your workspace in <code>workspaces</code> and{" "}
               <code>workspace_members</code>.
             </p>
           </div>

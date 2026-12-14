@@ -45,7 +45,7 @@ export interface IntelligenceRunResult {
 }
 
 const FALLBACK_BALANCED_MODEL: RegistryModel = {
-  provider: "lovable_gateway",
+  provider: "neokens",
   modelId: "openai/gpt-6.1-sol",
   displayName: "GPT-6.1 Sol",
   modelFamily: "gpt",
@@ -64,7 +64,7 @@ const FALLBACK_BALANCED_MODEL: RegistryModel = {
 
 const DEFAULT_FALLBACK_MODELS: readonly RegistryModel[] = [
   {
-    provider: "lovable_gateway",
+    provider: "neokens",
     modelId: "openai/gpt-5.4-nano",
     displayName: "GPT-5.4 Nano",
     modelFamily: "gpt",
@@ -275,7 +275,7 @@ export async function executeIntelligentTask(
         prompt: safePrompt,
       });
       text = gw.text;
-      usedProvider = "lovable_gateway";
+      usedProvider = "neokens";
       usedModel = gw.model;
       outputTokens = estimateTokensFromText(text);
       latencyMs = Date.now() - started;
@@ -297,7 +297,7 @@ export async function executeIntelligentTask(
       prompt: safePrompt,
     });
     text = gw.text;
-    usedProvider = "lovable_gateway";
+    usedProvider = "neokens";
     usedModel = gw.model;
     outputTokens = estimateTokensFromText(text);
     latencyMs = Date.now() - started;

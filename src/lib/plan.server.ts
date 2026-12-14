@@ -1,7 +1,7 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { getConsoleAdminClient } from "@/services/supabase-console.server";
 import { checkRateLimitEdge } from "@/lib/rate-limit.server";
-import { GatewayError, PaymentRequiredError, RateLimitError, streamResponse } from "@lovable.dev/ai-gateway";
+import { GatewayError, PaymentRequiredError, RateLimitError, streamResponse } from "@/services/ai-gateway.server";
 import { IMAGE_TYPES, planJsonSchema, planSchema, type PlanInput, type ProjectPlan } from "./plan-schema";
 import { studios } from "./site-content";
 import { recordFunnelEvent } from "./funnel.server";

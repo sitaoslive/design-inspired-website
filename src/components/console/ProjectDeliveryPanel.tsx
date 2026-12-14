@@ -10,13 +10,14 @@ export function ProjectDeliveryPanel({projectId,scope}:{projectId:string;scope:s
  const [file,setFile]=useState<File|null>(null);
  const [confirm,setConfirm]=useState(false);
  const refresh=async()=>{await Promise.all([qc.invalidateQueries({queryKey:key}),qc.invalidateQueries({queryKey:["console-pipeline"]}),qc.invalidateQueries({queryKey:["project-intake",projectId]})]);};
+ const ACCEPTED_MIMES:("image/png"|"image/jpeg"|"image/webp"|"application/pdf"|"video/mp4")[]=["image/png","image/jpeg","image/webp","application/pdf","video/mp4"];
  const upload=useMutation({mutationFn:async()=>{
  if(!file||!title.trim())throw new Error("Choose a deliverable and a file");
  if(file.size>5242880||!file.size)throw new Error("Choose a file up to 5 MB");
- const mime=["image/png","image/jpeg","image/webp","application/pdf","video/mp4"].find(m=>m===file.type);
+ const mime=ACCEPTED_MIMES.find(m=>m===file.type);
  if(!mime)throw new Error("Choose a PNG, JPEG, WebP, PDF or MP4");
  const bytes=new Uint8Array(await file.arrayBuffer());let binary="";for(const b of bytes)binary+=String.fromCharCode(b);
- return stageProjectDeliverableFn({headers:await getConsoleAuthHeaders(),data:{projectId,title,mime:mime as "image/png"|"image/jpeg"|"image/webp"|"application/pdf"|"video/mp4",base64:btoa(binary)}});
+ return stageProjectDeliverableFn({headers:await getConsoleAuthHeaders(),data:{projectId,title,mime,base64:btoa(binary)}});
  },onSuccess:async()=>{setFile(null);setConfirm(false);await refresh();}});
  const publish=useMutation({mutationFn:async()=>publishProjectDeliverablesFn({headers:await getConsoleAuthHeaders(),data:{projectId}}),onSuccess:async()=>{setConfirm(false);await refresh();}});
  const files=query.data?.files??[];

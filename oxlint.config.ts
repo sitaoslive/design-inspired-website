@@ -175,21 +175,8 @@ export default {
     ".roo/**",
     ".windsurf/**",
     ".workspace/**",
-    // Lovable keeps project settings here.
-    ".lovable/**",
-    // Lovable Cloud, Lovable Auth, Lovable Emails and the AI Gateway CLI rewrite these files,
-    // so edits do not last.
+    // Generated Supabase bindings and helper modules
     "src/integrations/supabase/**",
-    "src/integrations/lovable/**",
-    "src/integrations/lovable-client.ts",
-    "src/integrations/lovable.server.ts",
-    "src/routes/lovable/email/**",
-    "src/routes/email/unsubscribe.ts",
-    "src/lib/email-templates/**",
-    "src/generated/ai-gateway/models.d.ts",
-    "src/generated/ai-gateway/models.d.cts",
-    // The database tool keeps `drizzle/schema.ts` as a placeholder next to the SQL migrations.
-    "drizzle/**",
     // Edge functions run on Deno, with types this project's `tsconfig.json` does not load.
     "supabase/functions/**",
     // Companion apps are separate packages.

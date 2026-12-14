@@ -8,12 +8,13 @@ export function confirmedKnowledgeContext(facts:KnowledgeFact[]){
  return facts.filter(f=>f.status==="confirmed").map(f=>({layer:f.layer,text:f.text,source:f.source})).map(f=>JSON.stringify(f)).join("\n").slice(0,16000);
 }
 
+const readText = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
 /** Imports recorded observations as suggestions, never auto-confirmed facts. */
 export function suggestBrandKnowledge(input:{profile:Record<string,unknown>;answers:Record<string,string>;references:readonly {fileName:string;palette:string[];brightness:number}[];preferences:readonly {title:string;feedback:string}[]}):KnowledgeFact[]{
  const result:KnowledgeFact[]=[];
- const text=(v:unknown)=>typeof v==="string"?v.trim():"";
  const add=(layer:KnowledgeFact["layer"],values:readonly [string,unknown][],source:string)=>{
-  const content=values.map(([label,v])=>[label,text(v)] as const).filter(([,v])=>!!v).map(([label,v])=>label+": "+v).join("\n").slice(0,1500);
+  const content=values.map(([label,v])=>[label,readText(v)] as const).filter(([,v])=>!!v).map(([label,v])=>label+": "+v).join("\n").slice(0,1500);
   if(content)result.push({layer,text:content,source:source.slice(0,500),status:"suggested"});
  };
  const p=input.profile,d=input.answers;
