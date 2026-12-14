@@ -70,3 +70,30 @@ export function parseAcquisitionPaste(raw: string) {
       }),
   );
 }
+
+export function scoreProspectQualification(input: {
+  designScore: number;
+  opportunityScore: number;
+  offerSegment: string;
+  prospectSegment: string;
+  priceUsdCents: number;
+  estimatedInternalCostCents: number | null;
+}) {
+  const cost = input.estimatedInternalCostCents;
+  const fitScore =
+    cost === null
+      ? 2
+      : cost >= input.priceUsdCents
+        ? 1
+        : input.offerSegment === input.prospectSegment
+          ? 5
+          : 4;
+  const total = input.designScore + input.opportunityScore + fitScore;
+  const profitable = cost !== null && cost < input.priceUsdCents;
+  return {
+    fitScore,
+    total,
+    profitable,
+    qualified: total >= 11 && fitScore >= 4 && profitable,
+  };
+}

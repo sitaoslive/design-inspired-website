@@ -1,4 +1,4 @@
--- Run after migrations 0045 and 0046 in a disposable/staging database.
+-- Run after migrations 0045 through 0049 in a disposable/staging database.
 begin;
 
 do $$
@@ -48,6 +48,68 @@ begin
   ) then
     raise exception 'Private storage paths are missing from media records';
   end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname='prospects_source_check'
+      and pg_get_constraintdef(oid) like '%apify_research%'
+  ) then
+    raise exception 'Apify research source is not accepted by the prospect schema';
+  end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='research_runs'
+      and column_name='country_code'
+  ) then
+    raise exception 'Research run country code is missing';
+  end if;
+
+  if to_regclass('public.research_runs_active_fingerprint_unique') is null then
+    raise exception 'Active research fingerprint uniqueness is missing';
+  end if;
+
+  insert into auth.users(id)
+    values ('00000000-0000-0000-0000-000000000049')
+    on conflict (id) do nothing;
+
+  if public.touch_user_session_activity(
+    '00000000-0000-0000-0000-000000000049',
+    'session-tombstone-regression-0001',
+    604800
+  ) is distinct from true then
+    raise exception 'A new session should be registered';
+  end if;
+
+  update public.user_session_activity
+    set last_active_at = now() - interval '8 days',
+        expires_at = now() - interval '1 day'
+    where session_key = 'session-tombstone-regression-0001';
+
+  if public.touch_user_session_activity(
+    '00000000-0000-0000-0000-000000000049',
+    'session-tombstone-regression-0001',
+    604800
+  ) is distinct from false then
+    raise exception 'An expired session must not be revived';
+  end if;
+
+  if not exists (
+    select 1 from public.user_session_activity
+    where session_key = 'session-tombstone-regression-0001'
+      and expires_at <= now()
+  ) then
+    raise exception 'Expired session tombstone must be retained';
+  end if;
+
+  if public.touch_user_session_activity(
+    '00000000-0000-0000-0000-000000000049',
+    'session-tombstone-regression-0001',
+    604800
+  ) is distinct from false then
+    raise exception 'A retained expired session tombstone must remain denied';
+  end if;
 end $$;
 
 rollback;
+select 'Trinity completion, paid research and session regression checks passed' as result;
