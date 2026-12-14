@@ -8,17 +8,17 @@ export const Route = createFileRoute("/industries")({
   component: Industries,
   head: () => ({
     meta: [
-      { title: "Industries — Trinity AI" },
+      { title: "Industries — Trinity" },
       {
         name: "description",
         content:
-          "Industry-specific creative intelligence for food, beauty, automotive, fashion, real estate and technology brands.",
+          "Brand strategy, creative production and intelligent business systems for product, service and technology companies.",
       },
-      { property: "og:title", content: "Industries — Trinity AI" },
+      { property: "og:title", content: "Industries — Trinity" },
       {
         property: "og:description",
         content:
-          "Industry-specific creative intelligence for food, beauty, automotive, fashion, real estate and technology brands.",
+          "Industry-specific brand strategy, creative production and business AI for product, service and technology companies.",
       },
       { property: "og:url", content: "/industries" },
     ],
@@ -33,7 +33,7 @@ function Industries() {
         eyebrow="Industry intelligence"
         title="Your market."
         accent="Mastered."
-        text="Trinity AI understands what works in your category: the visual codes, the audiences and the formats that sell."
+        text="We connect category understanding, brand strategy, creative production and business-specific AI around the needs of your market."
         image={{ url: car.url, alt: "Cinematic automotive production frame" }}
         timecode="02:08:19:14"
       />
