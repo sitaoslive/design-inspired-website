@@ -1,3 +1,4 @@
+import {readCustomerEntitlement} from "./customer-entitlement.server";
 import {getConfirmedBrandKnowledge} from "./brand-knowledge.server";
 import {readProviderRequestId,normalizeProviderObservation} from "@/domain/provider-observation";
 import {checkRateLimitEdge} from "@/lib/rate-limit.server";
@@ -17,7 +18,6 @@ import {
 import { mapCustomerModeToRouting, type CustomerQualityMode } from "@/domain/ai-router";
 import {
   assertStudioEntitlement,
-  resolvePlanEntitlement,
   type CustomerEntitlement,
 } from "@/domain/entitlements";
 import {
@@ -92,7 +92,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
 
   const studioPrices=Object.fromEntries((await getStudioPrices(db)).map(p=>[p.operation,p.credits]));
   const planSlug = typeof planSel?.plan_slug === "string" ? planSel.plan_slug : "spark";
-  const entitlement = resolvePlanEntitlement(planSlug);
+  const entitlement = await readCustomerEntitlement(db,planSlug);
 
   if (dnaErr && isMissingTableError(dnaErr)) {
     return { brandDna: null, creditsBalance: 0, assets: [], entitlement, mediaJobs: [],studioPrices };
@@ -735,7 +735,7 @@ export async function listBrandMaterials(brandId?:string){
 async function requireCinemaAccess(db:ReturnType<typeof getConsoleAdminClient>,userId:string){
  const {data,error}=await db.from("customer_access_grants").select("plan_slug").eq("user_id",userId).gt("expires_at",new Date().toISOString()).maybeSingle();
  if(error)throw new Error("Could not verify Cinema access");
- const allowed=assertStudioEntitlement(resolvePlanEntitlement(data?.plan_slug),"Cinema Studio");
+ const allowed=assertStudioEntitlement(await readCustomerEntitlement(db,typeof data?.plan_slug==="string"?data.plan_slug:"spark"),"Cinema Studio");
  if(!allowed.allowed)throw new Error(allowed.reason);
 }
 export async function listCinemaPlans(brandId?:string){

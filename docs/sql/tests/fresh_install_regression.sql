@@ -320,3 +320,19 @@ begin
  if has_table_privilege('authenticated','public.muse_messages','insert') then raise exception 'untrusted conversation write'; end if;
 end $$;
 select 'MUSE internal business action regression checks passed' as result;
+
+do $$
+declare u uuid:='00000000-0000-4000-8000-000000000022'; b uuid;
+begin
+ if not public.customer_studio_allowed(u,'Cinema Studio') then raise exception 'director default policy missing'; end if;
+ update public.plans set delivery_model='managed' where slug='director';
+ if public.customer_studio_allowed(u,'Cinema Studio') then raise exception 'managed policy ignored'; end if;
+ insert into public.video_production_bibles(user_id,title,scenes) values(u,'Policy fixture','[{"sceneNumber":1,"title":"Shot","prompt":"Fixture","durationSec":5,"status":"approved"}]') returning id into b;
+ begin
+  perform public.prepare_cinema_scene_render(u,b,1,1,7);
+  raise exception 'expected access refusal';
+ exception when others then if sqlerrm<>'cinema_access_required' then raise; end if; end;
+ update public.plans set delivery_model='self_service',allowed_studios=array['Image Studio'] where slug='director';
+ if public.customer_studio_allowed(u,'Cinema Studio') or not public.customer_studio_allowed(u,'Image Studio') then raise exception 'editable studio permissions ignored'; end if;
+end $$;
+select 'Editable plan entitlement regression checks passed' as result;
