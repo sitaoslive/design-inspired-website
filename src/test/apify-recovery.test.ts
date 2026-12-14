@@ -11,9 +11,15 @@ describe("Apify research recovery", () => {
     expect(apifyRunObservation(run, []).researchSummary).toContain("[]");
   });
   it("extracts bounded evidence, deduplicates and removes unsafe URLs", () => {
-    const row = { title: "Example", url: "https://example.com/page?tracking=abc", description: "Public description" };
+    const row = {
+      title: "Example",
+      url: "https://example.com/page?tracking=abc",
+      description: "Public description",
+    };
     const rows = [{ organicResults: [row, row, { title: "unsafe", url: "http://example.com" }] }];
-    expect(summarizeApifyDataset(rows)).toEqual([{ title: "Example", url: "https://example.com/page", excerpt: "Public description" }]);
+    expect(summarizeApifyDataset(rows)).toEqual([
+      { title: "Example", url: "https://example.com/page", excerpt: "Public description" },
+    ]);
   });
   it("does not confuse failed and pending runs with completed results", () => {
     expect(apifyRunObservation({ id: "Run123", status: "FAILED" }).state).toBe("provider_failed");

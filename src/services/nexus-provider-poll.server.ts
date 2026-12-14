@@ -27,7 +27,8 @@ export async function pollSavedNexusRequest(db: SupabaseClient) {
   if (job.capability === "ltx_video") {
     observation = normalizeProviderObservation(await getLtxGenerationStatus(job.requestId));
   } else if (job.capability === "apify_research") {
-    if (job.modelId !== "apify/google-search-scraper") throw new Error("Unsupported research actor");
+    if (job.modelId !== "apify/google-search-scraper")
+      throw new Error("Unsupported research actor");
     observation = await checkApifyResearchResult(job.requestId);
   } else {
     if (job.modelId !== "fal-ai/flux/schnell") throw new Error("Unsupported image provider model");

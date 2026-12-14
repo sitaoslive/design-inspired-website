@@ -20,7 +20,11 @@ function publicSource(raw: string) {
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
-    if (!url.hostname.includes(".") || /^(?:\d+\.|localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(url.hostname)) return null;
+    if (
+      !url.hostname.includes(".") ||
+      /^(?:\d+\.|localhost|127\.|10\.|192\.168\.|169\.254\.)/.test(url.hostname)
+    )
+      return null;
     url.search = "";
     url.hash = "";
     return url.href.slice(0, 500);
@@ -62,9 +66,17 @@ export function apifyRunObservation(run: ReturnType<typeof readApifyRun>, items?
   const completed = providerStatus === "SUCCEEDED" && Array.isArray(items);
   const sources = completed ? summarizeApifyDataset(items) : [];
   return {
-    state: failed ? "provider_failed" : completed ? "result_available" : ["READY", "RUNNING", "ABORTING", "TIMING-OUT"].includes(providerStatus) ? "pending" : "unknown",
+    state: failed
+      ? "provider_failed"
+      : completed
+        ? "result_available"
+        : ["READY", "RUNNING", "ABORTING", "TIMING-OUT"].includes(providerStatus)
+          ? "pending"
+          : "unknown",
     providerStatus,
     resultUrl: completed ? "https://console.apify.com/view/runs/" + run.id : null,
-    researchSummary: completed ? "Untrusted search evidence (not verified leads): " + JSON.stringify(sources) : null,
+    researchSummary: completed
+      ? "Untrusted search evidence (not verified leads): " + JSON.stringify(sources)
+      : null,
   };
 }
