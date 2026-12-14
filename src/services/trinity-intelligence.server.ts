@@ -94,12 +94,14 @@ export async function executeIntelligentTask(
   const safePrompt = redactSensitiveContext(params.prompt);
   const estInputTokens = estimateTokensFromText(`${safeInstructions}\n${safePrompt}`);
 
-  // 1. Check workspace-isolated cache (Layers 1-3)
-  if (!params.skipCache && params.cacheKey && params.db && params.workspaceId) {
+  // Bind cache identity to the caller, task, instructions and exact input.
+  const fingerprint = params.cacheKey && params.userId ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([params.workspaceId,params.userId,params.projectId,params.agentId,params.cacheNamespace,params.cacheKey,params.routingMode,params.manualModelId,requirements,safeInstructions,safePrompt])))), (byte) => byte.toString(16).padStart(2,"0")).join("") : null;
+  // 1. Check caller-isolated cache
+  if (!params.skipCache && fingerprint && params.db && params.workspaceId) {
     const { data: cached } = await params.db
       .from("model_response_cache")
       .select("response_text, model, expires_at")
-      .eq("cache_key", `${params.workspaceId}:${params.cacheKey}`)
+      .eq("cache_key", `${params.workspaceId}:${fingerprint}`)
       .maybeSingle();
 
     if (
@@ -257,6 +259,8 @@ export async function executeIntelligentTask(
   const routed = await runRegistryRoutedText({
     db: params.db,
     workspaceId: params.workspaceId,
+    requestId,
+    agentId: params.agentId,
     models: registryModels,
     requirements,
     mode,
@@ -271,37 +275,14 @@ export async function executeIntelligentTask(
   const outputTokens = routed.outputTokens || estimateTokensFromText(text);
   const cachedTokens = routed.cachedTokens;
   const latencyMs = routed.latencyMs;
-  const status = routed.usedFallback ? "fallback_succeeded" : "succeeded";
 
   const actualModel = registryModels.find(
     (m) => m.provider === usedProvider && m.modelId === usedModel,
   );
-  const estCost = actualModel
-    ? estimateModelCostCents(inputTokens, outputTokens, actualModel)
-    : null;
+  const estCost = routed.accountedCostCents ?? (actualModel ? estimateModelCostCents(inputTokens, outputTokens, actualModel) : null);
 
   if (params.db && params.workspaceId) {
-    await params.db.from("ai_execution_logs").insert({
-      request_id: requestId,
-      workspace_id: params.workspaceId,
-      user_id: params.userId ?? null,
-      project_id: params.projectId ?? null,
-      agent_id: params.agentId ?? null,
-      task_category: requirements.category,
-      routing_mode: mode,
-      provider: usedProvider,
-      model_id: usedModel,
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
-      cached_tokens: cachedTokens,
-      estimated_cost_usd_cents: estCost,
-      actual_cost_usd_cents: null,
-      latency_ms: latencyMs,
-      status,
-      cache_hit: false,
-    });
-
-    if (params.cacheKey) {
+    if (fingerprint && !params.skipCache) {
       const namespacedKey = `${params.workspaceId}:${params.cacheKey}`;
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
       await params.db.from("model_response_cache").upsert({
@@ -312,7 +293,7 @@ export async function executeIntelligentTask(
       });
       await params.db.from("ai_cache_metadata").upsert({
         workspace_id: params.workspaceId,
-        fingerprint: params.cacheKey,
+        fingerprint,
         namespace: params.cacheNamespace ?? "default",
         model_id: usedModel,
         provider: usedProvider,

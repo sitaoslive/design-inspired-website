@@ -261,3 +261,19 @@ begin
  exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
 end $$;
 select 'TRINITY Instagram insights isolation and partial-read regression passed' as result;
+
+\ir ../migrations/20260101000063_trinity_inference_budget.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; r jsonb; a uuid; before_count bigint;
+begin
+ if has_function_privilege('authenticated','public.reserve_trinity_inference(uuid,text,text,text,integer,integer)','execute') then raise exception 'inference authority exposed'; end if;
+ r:=public.reserve_trinity_inference(w,'inference-fixture','neokens','sprint-fixture',12000,4096); a:=(r->>'attemptId')::uuid;
+ if (r->>'reservedCents')::integer<1 then raise exception 'missing reservation'; end if;
+ if public.finish_trinity_inference(w,a,'succeeded',100,200,1,'trinity_ceo','business_analysis','balanced')->>'settled'<>'true' then raise exception 'inference settlement failed'; end if;
+ select count(*) into before_count from public.ai_execution_logs where request_id='inference-fixture';
+ if before_count<>1 then raise exception 'inference accounting duplicated'; end if;
+ r:=public.reserve_trinity_inference(w,'inference-uncertain','neokens','sprint-fixture',12000,4096); a:=(r->>'attemptId')::uuid;
+ if public.finish_trinity_inference(w,a,'uncertain',null,null,1,'trinity_ceo','business_analysis','balanced')->>'settled'<>'false' then raise exception 'uncertain inference released'; end if;
+ if not exists(select 1 from public.trinity_inference_attempts i join public.budget_reservations b on b.id=i.reservation_id where i.id=a and b.status='reserved') then raise exception 'uncertain hold lost'; end if;
+end $$;
+select 'TRINITY inference budget regression passed' as result;

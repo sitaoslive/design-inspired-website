@@ -34,6 +34,7 @@ export type GatewayContentPart =
 export interface StreamResponseParams {
   model: string;
   provider?: RegistryProvider;
+  maxOutputTokens?: number;
   instructions: string;
   input: Array<{
     role: "user" | "assistant" | "system";
@@ -299,7 +300,7 @@ export async function streamResponse(
         .join("\n");
       body = {
         model: target.model,
-        max_tokens: 4096,
+        max_tokens: params.maxOutputTokens ?? 4096,
         system: params.instructions,
         messages: [{ role: "user", content: promptText }],
       };
@@ -307,6 +308,7 @@ export async function streamResponse(
       body = {
         model: target.model,
         messages: toOpenAiMessages(params),
+        ...(params.maxOutputTokens ? { max_completion_tokens: params.maxOutputTokens } : {}),
         ...(params.text?.format
           ? {
               response_format: {
@@ -325,6 +327,7 @@ export async function streamResponse(
     const res = await fetch(target.url, {
       method: "POST",
       signal: controller.signal,
+      redirect: "error",
       headers: target.headers,
       body: JSON.stringify(body),
     });
