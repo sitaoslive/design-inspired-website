@@ -132,6 +132,7 @@ export async function executeNeokensChat(params: {
   overrideKey?: string | undefined;
   timeoutMs?: number | undefined;
   maxOutputTokens?: number | undefined;
+  imageUrls?: readonly string[] | undefined;
 }): Promise<NeokensExecutionResult> {
   const cfg = getNeokensConfig(params.overrideKey);
   if (!cfg.configured || !cfg.apiKey) {
@@ -142,6 +143,8 @@ export async function executeNeokensChat(params: {
   if (!Number.isSafeInteger(maxOutput) || maxOutput < 128 || maxOutput > 16000)
     throw new Error("Invalid Neokens output budget");
   const isAnthropic = params.model.toLowerCase().includes("claude");
+  if (params.imageUrls?.length && (isAnthropic || params.imageUrls.length > 4))
+    throw new Error("Use a verified OpenAI-compatible vision model with at most four images");
   const started = Date.now();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 30_000);
@@ -175,7 +178,7 @@ export async function executeNeokensChat(params: {
             ...(params.maxOutputTokens === undefined ? {} : { max_completion_tokens: maxOutput }),
             messages: [
               { role: "system", content: params.systemInstructions },
-              { role: "user", content: params.userPrompt },
+              { role: "user", content: params.imageUrls?.length ? [{ type: "text", text: params.userPrompt }, ...params.imageUrls.map(url => ({ type: "image_url", image_url: { url, detail: "high" } }))] : params.userPrompt },
             ],
           }),
         });
