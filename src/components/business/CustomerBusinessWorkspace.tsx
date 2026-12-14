@@ -1,3 +1,5 @@
+import { BusinessSpecialistDrafts } from "./BusinessSpecialistDrafts";
+import { refreshCustomerDailyIntelligenceFn } from "@/lib/customer-daily-intelligence.functions";
 import { BusinessWelcome } from "./BusinessWelcome";
 import { BusinessDailyIntelligence } from "./BusinessDailyIntelligence";
 import { useState, type ReactNode } from "react";
@@ -97,7 +99,13 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
     onSuccess: async () => {
       setNotice("Your business profile and confirmed Company Brain facts have been saved.");
       setActiveTab("home");
+      try {
+        await refreshCustomerDailyIntelligenceFn({ headers: await getConsoleAuthHeaders() });
+      } catch {
+        setNotice("Your profile is saved. The first daily review is not available yet.");
+      }
       await refreshWorkspace();
+      await queryClient.invalidateQueries({ queryKey: ["customer-daily-intelligence"] });
     },
     onError: (error) => setNotice(error.message),
   });
@@ -293,6 +301,11 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
             onNavigate={setActiveTab}
             onTaskStatusChange={(taskId, status) => taskMutation.mutate({ taskId, status })}
           />
+        )}
+        {visibleTab === "home" && (
+          <div className="mt-6">
+            <BusinessSpecialistDrafts tasks={data.tasks} profileId={profile.id} canSend={canSend} />
+          </div>
         )}
         {visibleTab === "business" && (
           <BusinessProfilePanel

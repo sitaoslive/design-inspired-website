@@ -31,7 +31,8 @@ export function BusinessDailyIntelligence({
       saveCustomerDailyIntelligenceFn({ data: input, headers: await getConsoleAuthHeaders() }),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: key }); },
   });
-  const briefing = query.data?.briefing;
+  const settings = query.data;
+  const briefing = settings?.briefing;
   const evidence = briefing?.evidence;
   const attention = evidence ? evidence.pendingApprovals + evidence.blockedApprovals : 0;
   return (
@@ -80,18 +81,18 @@ export function BusinessDailyIntelligence({
       ) : (
         <p className="mt-6 rounded-xl bg-background p-4 text-sm text-muted-foreground">No review has been recorded yet. Tap Review now to generate your first evidence-backed briefing.</p>
       )}
-      {query.data && (
+      {settings && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
           <div>
             <p className="flex items-center gap-2 text-sm font-semibold"><Bell className="size-4 text-primary" /> Daily review preference</p>
-            <p className="mt-1 text-xs text-muted-foreground">In-app briefing at {query.data.hour}:00 ({profile.timezone}) when the server scheduler is configured. No external messages.</p>
+            <p className="mt-1 text-xs text-muted-foreground">In-app briefing at {settings.hour}:00 ({profile.timezone}) when the server scheduler is configured. No external messages.</p>
           </div>
           <div className="flex items-center gap-2">
             <label className="sr-only" htmlFor="muse-review-hour">Review hour</label>
-            <select id="muse-review-hour" value={query.data.hour} disabled={preference.isPending} onChange={(event) => preference.mutate({ enabled: query.data.enabled, hour: Number(event.target.value) })} className="rounded-lg border border-border bg-background p-2 text-xs">
+            <select id="muse-review-hour" value={settings.hour} disabled={preference.isPending} onChange={(event) => preference.mutate({ enabled: settings.enabled, hour: Number(event.target.value) })} className="rounded-lg border border-border bg-background p-2 text-xs">
               {Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, "0")}:00</option>)}
             </select>
-            <button type="button" aria-pressed={query.data.enabled} disabled={preference.isPending} onClick={() => preference.mutate({ enabled: !query.data.enabled, hour: query.data.hour })} className="rounded-full border border-primary px-4 py-2 text-xs font-semibold text-primary disabled:opacity-50">{query.data.enabled ? "Pause daily review" : "Enable daily review"}</button>
+            <button type="button" aria-pressed={settings.enabled} disabled={preference.isPending} onClick={() => preference.mutate({ enabled: !settings.enabled, hour: settings.hour })} className="rounded-full border border-primary px-4 py-2 text-xs font-semibold text-primary disabled:opacity-50">{settings.enabled ? "Pause daily review" : "Enable daily review"}</button>
           </div>
         </div>
       )}
