@@ -1,11 +1,13 @@
-import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
+import { getConsoleAdminClient } from "@/services/supabase-console.server";
+import { getRequest } from "@tanstack/react-start/server";
+import { checkRateLimitEdge } from "./rate-limit.server";
+import { cleanAttribution } from "@/domain/inbound-attribution";
 import { regenerateSingleBibleScene } from "@/services/continuity.server";
 import {
   getFalRequestResult,
   getFalRequestStatus,
   getLtxGenerationStatus,
 } from "@/services/external-adapters.server";
-import { sendTelegramAlert } from "@/services/telegram.server";
 import { requireCustomerUserId } from "./customer-auth.server";
 import { requireCinemaAccess } from "./cinema.server";
 import type { BrandDnaRow } from "./studios.server";
@@ -40,28 +42,27 @@ export async function submitSupportInquiry(input: {
   email: string;
   topic: string;
   message: string;
+  requestId?: string | undefined;
+  attribution?: Record<string, unknown> | undefined;
 }): Promise<{ ok: boolean }> {
-  try {
-    const db = getConsoleAdminClient();
-    const { error } = await db.from("support_inquiries").insert({
-      name: input.name,
-      email: input.email.toLowerCase(),
-      topic: input.topic,
-      message: input.message,
-    });
-    if (error && !isMissingTableError(error)) {
-      throw new Error(error.message);
-    }
-    await sendTelegramAlert(
-      "prospect.replied",
-      `New contact inquiry (${input.topic}) from ${input.name}: ${input.message.slice(0, 200)}`,
-    );
-    return { ok: true };
-  } catch (err) {
-    throw new Error(err instanceof Error ? err.message : "Could not submit inquiry", {
-      cause: err,
-    });
-  }
+  const db = getConsoleAdminClient();
+  const ip = (getRequest()?.headers.get("cf-connecting-ip") ?? "unknown").slice(0, 64);
+  if (!(await checkRateLimitEdge(db, "inquiry:" + ip, 5)).allowed)
+    throw new Error("Too many requests. Please try again shortly.");
+  const owner = process.env["TRINITY_PLATFORM_OWNER_USER_ID"];
+  if (!owner) throw new Error("Contact service is being configured. Please try again later.");
+  const { data, error } = await db.rpc("capture_trinity_inquiry", {
+    p_owner: owner,
+    p_request: input.requestId ?? crypto.randomUUID(),
+    p_name: input.name,
+    p_email: input.email,
+    p_topic: input.topic,
+    p_message: input.message,
+    p_attribution: cleanAttribution(input.attribution ?? {}),
+  });
+  if (error || typeof data !== "string")
+    throw new Error("We could not save your enquiry. Please try again later.");
+  return { ok: true };
 }
 
 export function isSafePublicWebsiteUrl(rawUrl: string): URL {

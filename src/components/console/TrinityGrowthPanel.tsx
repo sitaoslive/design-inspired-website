@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { TrinityInboundPanel } from "./TrinityInboundPanel";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
@@ -122,6 +123,7 @@ export function TrinityGrowthPanel() {
       )}
       {data?.binding === "bound" && (
         <>
+          <TrinityInboundPanel />
           <div className="rounded-xl border border-primary/40 bg-background p-4">
             <p className="eyebrow">— Next best action / recorded business data</p>
             <p className="mt-2 font-medium">{data.nextAction}</p>
@@ -237,7 +239,8 @@ export function TrinityGrowthPanel() {
                     <p className="rounded-lg border border-border p-2 text-xs text-muted-foreground">
                       Recorded lifetime: {pilot.metrics.paymentCount} payment records ·{" "}
                       {formatUsdFromCents(pilot.metrics.netCollectedCents)} net collected ·{" "}
-                      {pilot.metrics.deliveredProjects} delivered · {pilot.metrics.openProjects} open
+                      {pilot.metrics.deliveredProjects} delivered · {pilot.metrics.openProjects}{" "}
+                      open
                     </p>
                   )}
                   <details className="text-xs text-muted-foreground">
