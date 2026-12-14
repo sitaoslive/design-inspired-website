@@ -1,3 +1,4 @@
+import { correctedMotionPrompt } from "@/domain/creative-correction";
 import { z } from "zod";
 import { getConsoleAdminClient } from "@/services/supabase-console.server";
 import { requireCustomerUserId } from "./customer-auth.server";
@@ -35,7 +36,7 @@ export async function renderSocialMotion(input: Input) {
   return renderOwnedSocialMotion(input, await requireCustomerUserId());
 }
 
-export async function renderOwnedSocialMotion(input: Input, userId: string) {
+export async function renderOwnedSocialMotion(input: Input, userId: string, replacements: Record<string, string> = {}) {
   const db = getConsoleAdminClient();
   if (process.env["TRINITY_SOCIAL_VIDEO_ENABLED"] !== "true" || !process.env["FAL_KEY"])
     throw new Error("Social motion rendering is disabled");
@@ -85,7 +86,7 @@ export async function renderOwnedSocialMotion(input: Input, userId: string) {
   const frameUrl = async (key: string) => {
     const frame = units.find((u) => u.key === key);
     if (!frame) throw new Error("Missing frame specification");
-    const id = await socialImageJobId({
+    const id = replacements[key] ?? await socialImageJobId({
       userId,
       assetId: input.assetId,
       revision: input.revision,
@@ -110,9 +111,9 @@ export async function renderOwnedSocialMotion(input: Input, userId: string) {
       !url.hostname.endsWith(".fal.media")
     )
       throw new Error("Unsupported frame media host");
-    return url.href;
+    return { url: url.href, id };
   };
-  const [startUrl, endUrl] = await Promise.all([
+  const [start, end] = await Promise.all([
     frameUrl(scene.startFrameKey),
     frameUrl(scene.endFrameKey),
   ]);
@@ -133,7 +134,7 @@ export async function renderOwnedSocialMotion(input: Input, userId: string) {
     revision: input.revision,
     assetIndex: input.assetIndex,
     key: scene.id,
-    prompt: scene.prompt,
+    prompt: correctedMotionPrompt(scene.prompt, replacements[scene.startFrameKey] || replacements[scene.endFrameKey] ? [start.id, end.id] : undefined),
   });
   const inserted = await db
     .from("studio_jobs")
@@ -167,8 +168,8 @@ export async function renderOwnedSocialMotion(input: Input, userId: string) {
     );
     submitted = true;
     const result = await runFalModel(SOCIAL_VIDEO_MODEL, {
-      image_url: startUrl,
-      end_image_url: endUrl,
+      image_url: start.url,
+      end_image_url: end.url,
       prompt:
         scene.prompt +
         "\nUse natural movement across the entire clip; preserve first and last keyframes. No generated captions or soundtrack.",

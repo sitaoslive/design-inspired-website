@@ -1,3 +1,5 @@
+import { correctedMotionPrompt } from "@/domain/creative-correction";
+import { socialImageUnits } from "@/domain/social-image-render";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { socialImageJobId } from "@/domain/social-image-render";
@@ -31,6 +33,7 @@ export type PictureContext = {
   assetId: string;
   revision: number;
   assetIndex: number;
+  replacements?: Record<string, string>;
 };
 
 export function pictureMasterCosts() {
@@ -148,13 +151,21 @@ export async function advancePictureMaster(ctx: PictureContext, asset: Asset, st
   const costs = pictureMasterCosts();
   const clips = await Promise.all(
     socialMotionUnits(asset).map(async (unit) => {
+      const replacements = ctx.replacements ?? {};
+      const frameId = async (key: string) => {
+        if (replacements[key]) return replacements[key];
+        const frame = socialImageUnits(asset).find(f => f.key === key);
+        if (!frame) throw new Error("Missing source frame");
+        return socialImageJobId({ userId: ctx.userId, assetId: ctx.assetId, revision: ctx.revision, assetIndex: ctx.assetIndex, key, prompt: frame.prompt });
+      };
+      const frameIds: [string, string] | undefined = replacements[unit.startFrameKey] || replacements[unit.endFrameKey] ? [await frameId(unit.startFrameKey), await frameId(unit.endFrameKey)] : undefined;
       const id = await socialVideoJobId({
         userId: ctx.userId,
         assetId: ctx.assetId,
         revision: ctx.revision,
         assetIndex: ctx.assetIndex,
         key: unit.id,
-        prompt: unit.prompt,
+        prompt: correctedMotionPrompt(unit.prompt, frameIds),
       });
       const row = await ctx.db
         .from("studio_jobs")

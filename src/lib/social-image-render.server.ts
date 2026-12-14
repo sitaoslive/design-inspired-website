@@ -29,7 +29,7 @@ export async function renderSocialImage(input: Input) {
   return renderOwnedSocialImage(input, await requireCustomerUserId());
 }
 
-export async function renderOwnedSocialImage(input: Input, userId: string) {
+export async function renderOwnedSocialImage(input: Input, userId: string, correction?: string) {
   const db = getConsoleAdminClient();
   if (process.env["TRINITY_SOCIAL_RENDER_ENABLED"] !== "true" || !process.env["FAL_KEY"])
     throw new Error(
@@ -95,13 +95,14 @@ export async function renderOwnedSocialImage(input: Input, userId: string) {
   const cost = await getStudioPrice(db, "Image Studio");
   if (input.expectedCredits !== cost)
     throw new Error("Credit price changed; refresh before approving.");
+  const prompt = correction ? unit.prompt + "\n" + correction : unit.prompt;
   const id = await socialImageJobId({
     userId,
     assetId: input.assetId,
     revision: input.revision,
     assetIndex: input.assetIndex,
     key: unit.key,
-    prompt: unit.prompt,
+    prompt,
   });
   // Insert exactly once, BEFORE credit reservation or external submission. Unknown outcomes are never replayed.
   const inserted = await db
@@ -112,7 +113,7 @@ export async function renderOwnedSocialImage(input: Input, userId: string) {
       project_id: asset.project_id,
       brand_id: asset.brand_id,
       studio: "Image Studio",
-      prompt: unit.prompt,
+      prompt,
       model: SOCIAL_IMAGE_MODEL,
       provider: "fal_ai",
       estimated_credits: cost,
@@ -134,7 +135,7 @@ export async function renderOwnedSocialImage(input: Input, userId: string) {
     const reservation = await reserveSocialMediaSpend(db, configuredSocialMediaCost("image"));
     submissionStarted = true;
     const result = await runFalModel(SOCIAL_IMAGE_MODEL, {
-      prompt: unit.prompt,
+      prompt,
       image_size: { width: unit.width, height: unit.height },
       num_images: 1,
       output_format: "png",

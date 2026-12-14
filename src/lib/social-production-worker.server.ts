@@ -1,3 +1,4 @@
+import { boundedImageCorrection } from "@/domain/creative-correction";
 import { advanceAudioMaster, audioMasterCosts } from "./social-audio-master.server";
 import { advancePictureMaster, pictureMasterCosts } from "./social-video-master.server";
 import { z } from "zod";
@@ -19,6 +20,9 @@ const stateSchema = z.object({
   imageCredits: z.number().int().positive(),
   videoCredits: z.number().int().positive(),
   cursor: z.number().int().nonnegative(),
+  correctionsRemaining: z.number().int().min(0).max(1).default(0),
+  replacements: z.record(z.string(), z.string().uuid()).default({}),
+  correction: z.string().max(1800).optional(),
   phase: z.enum(["images", "inspect", "motion", "assemble", "audio", "done"]),
   assemblePicture: z.boolean().default(false),
   finishAudio: z.boolean().default(false),
@@ -67,6 +71,7 @@ export async function queueSocialProduction(input: {
   maxCredits: number;
   assemblePicture?: boolean | undefined;
   finishAudio?: boolean | undefined;
+  allowCorrection?: boolean | undefined;
   confirmed: true;
 }) {
   const ctx = await requireWorkspaceMember();
@@ -94,7 +99,7 @@ export async function queueSocialProduction(input: {
     motion = socialMotionUnits(asset);
   if (motion.some((u) => u.renderSeconds === null))
     throw new Error("Split scenes longer than supported render duration");
-  const total = units.length * imageCredits + motion.length * videoCredits;
+  const total = (units.length + (input.allowCorrection ? 1 : 0)) * imageCredits + motion.length * videoCredits;
   if (total > input.maxCredits) throw new Error("Batch exceeds approved credits: " + total);
   const state = stateSchema.parse({
     assetId: input.assetId,
@@ -103,6 +108,7 @@ export async function queueSocialProduction(input: {
     imageCredits,
     videoCredits,
     cursor: 0,
+    correctionsRemaining: input.allowCorrection ? 1 : 0,
     phase: "images",
     assemblePicture: input.assemblePicture ?? false,
     finishAudio: input.finishAudio ?? false,
@@ -119,7 +125,7 @@ export async function queueSocialProduction(input: {
       : input.assemblePicture
         ? "batch-picture-v1"
         : "batch-v1",
-    prompt: "unattended",
+    prompt: input.allowCorrection ? "unattended-correction-v1" : "unattended",
   });
   const { error } = await ctx.db.from("studio_jobs").insert({
     id,
@@ -218,16 +224,26 @@ export async function runSocialProductionTick(db: SupabaseClient) {
           polls: 0,
         };
       else {
-        const imageId = await socialImageJobId({
+        const imageId = state.replacements[unit.key] ?? await socialImageJobId({
           ...base,
           userId: cfg.userId,
           key: unit.key,
           prompt: unit.prompt,
         });
-        const review = await inspectRenderedImageForUser(imageId, cfg.userId);
-        if (review.disposition !== "candidate_for_approval")
-          throw new Error("Rendered visual needs creative review; batch paused");
-        next = { ...state, cursor: state.cursor + 1 };
+        if (state.correction) {
+          const result = state.pending ? await readOwnedSocialImageJob(state.pending, cfg.userId) : await renderOwnedSocialImage({ ...base, unitKey: unit.key, expectedCredits: state.imageCredits }, cfg.userId, state.correction);
+          if (result.status === "result_available") next = { ...state, replacements: { ...state.replacements, [unit.key]: result.id }, correction: undefined, pending: null, polls: 0 };
+          else if (["submitted", "IN_QUEUE", "IN_PROGRESS"].includes(result.status) && state.polls < 30) next = { ...state, pending: result.id, polls: state.polls + 1 };
+          else throw new Error("Corrected image requires reconciliation");
+        } else {
+          const review = await inspectRenderedImageForUser(imageId, cfg.userId);
+          if (review.disposition === "candidate_for_approval") next = { ...state, cursor: state.cursor + 1 };
+          else {
+            const correction = boundedImageCorrection(review.report, state.correctionsRemaining);
+            if (!correction) throw new Error("Rendered visual needs creative review; batch paused");
+            next = { ...state, correction, correctionsRemaining: state.correctionsRemaining - 1, pending: null, polls: 0 };
+          }
+        }
       }
     } else if (state.phase === "motion") {
       const unit = motion[state.cursor];
@@ -249,6 +265,7 @@ export async function runSocialProductionTick(db: SupabaseClient) {
                 confirmedFrames: true,
               },
               cfg.userId,
+              state.replacements,
             );
         if (result.status === "result_available")
           next = { ...state, cursor: state.cursor + 1, pending: null, polls: 0 };
@@ -264,7 +281,7 @@ export async function runSocialProductionTick(db: SupabaseClient) {
       if (asset.format === "instagram_carousel")
         throw new Error("Picture assembly requires motion");
       const master = await advancePictureMaster(
-        { db, userId: cfg.userId, batchId: String(row.id), ...base },
+        { db, userId: cfg.userId, batchId: String(row.id), ...base, replacements: state.replacements },
         asset,
         state.pictureStep,
       );
@@ -348,6 +365,8 @@ export async function readSocialProductionBatch(id: string) {
     pictureStep: state.pictureStep,
     audioStep: state.audioStep,
     finishAudio: state.finishAudio,
+    correctionsRemaining: state.correctionsRemaining,
+    correctedFrames: Object.keys(state.replacements).length,
     error: typeof data.error === "string" ? data.error : null,
     pictureUrl:
       data.status === "succeeded" && state.assemblePicture && data.output_url
