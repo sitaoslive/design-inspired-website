@@ -197,7 +197,7 @@ begin
  if (job->>'id')::uuid is distinct from order_id then raise exception 'paid sprint not claimed'; end if;
  tok:=(job->>'token')::uuid;
  if public.claim_trinity_sprint(a,'sprint-fixture',10) is not null then raise exception 'duplicate generation claim'; end if;
- delivery:=jsonb_build_object('days',jsonb_build_array(1,2,3,4,5,6,7));
+ select jsonb_build_object('positioning','Fixture','audienceInsight','Fixture','experiment','Fixture','days',jsonb_agg(jsonb_build_object('day',n,'format','Fixture','hook','Fixture','script','Fixture','caption','Fixture','visualDirection','Fixture','callToAction','Fixture','metric','Fixture') order by n)) into delivery from generate_series(1,7) n;
  if not public.finish_trinity_sprint(order_id,tok,delivery,100,200,15) then raise exception 'delivery not saved'; end if;
  if public.finish_trinity_sprint(order_id,tok,delivery,100,200,15) then raise exception 'duplicate delivery'; end if;
  if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='delivered' and result is not null) then raise exception 'delivery missing'; end if;

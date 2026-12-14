@@ -27,7 +27,7 @@ export const getInboundSalesFn = createServerFn({ method: "GET" }).handler(async
       z.object({
         id: z.string().uuid(),
         topic: z.string(),
-        attribution: z.record(z.string(), z.unknown()),
+        attribution: z.record(z.string(), z.string()),
         status: z.string(),
         created_at: z.string(),
         owner_note: z.string().nullable(),

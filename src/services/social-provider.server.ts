@@ -135,6 +135,10 @@ export async function uploadYoutubeVideo(post: SocialDraft) {
   return result.id;
 }
 
+function count(value: string | undefined) {
+  return value !== undefined && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+}
+
 export async function readSocialMetrics(channel: SocialDraft["channel"], providerId: string) {
   const post = id.parse(providerId);
   if (channel === "instagram") {
@@ -151,6 +155,5 @@ export async function readSocialMetrics(channel: SocialDraft["channel"], provide
   })) }).parse(await jsonRequest("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id=" + encodeURIComponent(post), cfg.token));
   const video = data.items[0];
   if (data.items.length !== 1 || !video || video.id !== post || video.snippet.channelId !== cfg.channel) throw new Error("YouTube video mismatch");
-  const count = (value: string | undefined) => value !== undefined && Number.isSafeInteger(Number(value)) ? Number(value) : null;
   return { likes: count(video.statistics.likeCount), comments: count(video.statistics.commentCount), views: count(video.statistics.viewCount) };
 }
