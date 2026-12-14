@@ -39,14 +39,14 @@ async function readEntitlements(
   });
   if (error) throw new Error("Customer service entitlements unavailable. Apply migration 0046.");
   return (data ?? []).map((row: ServiceEntitlementSummaryRow) => ({
-    id: String(row.id),
-    serviceKey: String(row.service_key),
-    allowanceUnits: Number(row.allowance_units),
-    usedUnits: Number(row.used_units),
-    remainingUnits: Number(row.remaining_units),
+    id: row.id,
+    serviceKey: row.service_key,
+    allowanceUnits: row.allowance_units,
+    usedUnits: row.used_units,
+    remainingUnits: row.remaining_units,
     periodUnit: row.period_unit === "lifetime" ? "lifetime" : "monthly",
     expiresAt: typeof row.expires_at === "string" ? row.expires_at : null,
-    reason: String(row.reason),
+    reason: row.reason,
   }));
 }
 
