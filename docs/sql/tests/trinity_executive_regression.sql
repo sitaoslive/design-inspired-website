@@ -473,3 +473,32 @@ begin
  if not exists(select 1 from public.trinity_hosted_agents where id=agent and profile->>'approvedKnowledge'=proposed and knowledge_version=2) then raise exception 'rejected knowledge changed agent'; end if;
 end $$;
 select 'TRINITY client education isolation and review regression passed' as result;
+
+\ir ../migrations/20260101000074_trinity_client_catalogue.sql
+do $$
+declare a uuid:='00000000-0000-4000-8000-000000000021'; buyer uuid:='00000000-0000-4000-8000-000000000022'; agent uuid; r jsonb; i uuid;
+begin
+ select id into agent from public.trinity_hosted_agents where customer_id=buyer order by created_at desc limit 1;
+ if has_table_privilege('authenticated','public.trinity_client_products','select') then raise exception 'client catalogue exposed'; end if;
+ begin
+ perform public.save_trinity_client_product(a,agent,'ART-1',0,'Fixture artwork','','USD',150000,1,'available');
+ raise exception 'expected agent_unavailable';
+ exception when others then if sqlerrm<>'agent_unavailable' then raise; end if; end;
+ r:=public.save_trinity_client_product(buyer,agent,'ART-1',0,'Fixture artwork','Medium and dimensions','USD',150000,1,'available');
+ i:=(r->>'id')::uuid;
+ if r->>'revision'<>'1' then raise exception 'product not created'; end if;
+ if (public.save_trinity_client_product(buyer,agent,'ART-1',0,'Fixture artwork','Medium and dimensions','USD',150000,1,'available')->>'id')::uuid<>i then raise exception 'duplicate product'; end if;
+ r:=public.save_trinity_client_product(buyer,agent,'ART-1',1,'Fixture artwork','Medium and dimensions','USD',150000,0,'available');
+ if r->>'revision'<>'2' then raise exception 'stock update missing'; end if;
+ begin
+ perform public.save_trinity_client_product(buyer,agent,'ART-1',1,'Fixture artwork','Medium and dimensions','USD',150000,1,'available');
+ raise exception 'expected product_revision_conflict';
+ exception when others then if sqlerrm<>'product_revision_conflict' then raise; end if; end;
+ if not exists(select 1 from public.trinity_client_products where id=i and stock=0 and price_minor=150000 and customer_id=buyer) then raise exception 'catalogue facts incorrect'; end if;
+ perform public.set_trinity_agent_state(a,agent,'paused');
+ begin
+ perform public.save_trinity_client_product(buyer,agent,'ART-2',0,'Fixture artwork','','USD',100,1,'draft');
+ raise exception 'expected agent_unavailable';
+ exception when others then if sqlerrm<>'agent_unavailable' then raise; end if; end;
+end $$;
+select 'TRINITY client catalogue isolation, revision and stock regression passed' as result;

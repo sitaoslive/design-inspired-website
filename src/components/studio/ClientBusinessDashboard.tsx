@@ -5,6 +5,7 @@ import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { supabase } from "@/integrations/supabase/client";
 import { HostedAgentPanel } from "./HostedAgentPanel";
 import { ClientEducationPanel } from "./ClientEducationPanel";
+import { ClientCataloguePanel } from "./ClientCataloguePanel";
 import { AccountSecurityPanel } from "./AccountSecurityPanel";
 
 export function ClientBusinessDashboard() {
@@ -70,6 +71,7 @@ export function ClientBusinessDashboard() {
         </div>
       )}
       {!!agents.data?.length && <HostedAgentPanel />}
+      <ClientCataloguePanel />
       <ClientEducationPanel />
       <AccountSecurityPanel />
       <p className="text-center text-xs text-muted-foreground">Powered by TRINITY</p>
