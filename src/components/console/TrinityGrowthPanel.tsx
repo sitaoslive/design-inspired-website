@@ -160,7 +160,12 @@ export function TrinityGrowthPanel() {
               <ChannelSalesPanel />
             </>
           )}
-          {section === "clients" && <><HostedAgentFactoryPanel /><ClientEducationReviews /></>}
+          {section === "clients" && (
+            <>
+              <HostedAgentFactoryPanel />
+              <ClientEducationReviews />
+            </>
+          )}
           {section === "marketing" && (
             <>
               <ContentAutopilotPanel />
