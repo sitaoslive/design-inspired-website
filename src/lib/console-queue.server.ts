@@ -1,6 +1,5 @@
 import {queueAcquisition} from "./acquisition.server";
 import {
-  appendConsoleEvent,
   isMissingTableError,
   requireWorkspaceMember,
 } from "@/services/supabase-console.server";
