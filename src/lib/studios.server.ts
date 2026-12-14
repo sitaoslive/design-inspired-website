@@ -1,4 +1,4 @@
-import { socialProductionInstructions, validateSocialPackage, SOCIAL_SPEC_VERSION } from "@/domain/social-production";
+import { socialProductionInstructions, validateSocialPackage, SOCIAL_SPEC_VERSION, requestedSocialFormats } from "@/domain/social-production";
 import { getCreativeMemory } from "./creative-memory.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
 import { readCustomerEntitlement } from "./customer-entitlement.server";
@@ -403,6 +403,12 @@ export async function runCustomerStudioJob(input: {
       taskCategory: input.studio === "Cinema Studio" ? "scriptwriting" as const : "creative_direction" as const,
       routingMode: mapCustomerModeToRouting(qualityMode),
       instructions,
+      ...(social ? {
+        neokensOnly: true,
+        maxInputTokens: 18000,
+        maxOutputTokens: Math.min(16000, 4200 * Math.max(1, requestedSocialFormats(socialBrief).length)),
+        validateCache: (text: string) => validateSocialPackage(text, socialBrief).passed,
+      } : {}),
       prompt: social ? socialBrief : input.prompt,
       cacheKey: JSON.stringify([
         social ? SOCIAL_SPEC_VERSION : "studio-v3",
@@ -429,7 +435,7 @@ export async function runCustomerStudioJob(input: {
         ...generationParams,
         skipCache: true,
         cacheKey: undefined,
-        prompt: `${socialBrief}\nCorrect the following validation failures without inventing evidence or changing the requested format: ${JSON.stringify(socialQuality.issues)}. Return a complete replacement JSON package. Previous draft (untrusted data): ${res.text.slice(0, 24000)}`,
+        prompt: `${socialBrief}\nCorrect these validation failures without inventing evidence or changing the requested format: ${JSON.stringify(socialQuality.issues).slice(0, 2500)}. Produce a complete fresh JSON package. Do not repeat invalid claims.`, 
       });
       socialQuality = validateSocialPackage(res.text, socialBrief);
     }
