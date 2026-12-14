@@ -1,3 +1,5 @@
+import { drawAnimatedTypography } from "./animated-typography";
+import { defaultTypography, type TypographyStyle } from "@/domain/animated-typography";
 import {
   assemblySize,
   fitClip,
@@ -62,7 +64,7 @@ export async function assembleCinemaClips(
   aspectRatio: string,
   parentSignal: AbortSignal,
   onProgress: (progress: string) => void,
-  social?: { durations: number[]; overlays: string[]; soundtrack?: File | undefined },
+  social?: { durations: number[]; overlays: string[]; soundtrack?: File | undefined; typography?: TypographyStyle; preserveSourceAudio?: boolean },
 ): Promise<Blob> {
   validateAssemblyFiles(files);
   if (
@@ -95,6 +97,7 @@ export async function assembleCinemaClips(
   const soundtrack = social?.soundtrack ? document.createElement("audio") : null;
   let soundtrackUrl: string | null = null;
   let activeOverlay = "";
+  let activeDuration = 0;
   let canvasStream: MediaStream | undefined,
     combined: MediaStream | undefined,
     recorder: MediaRecorder | undefined,
@@ -106,25 +109,8 @@ export async function assembleCinemaClips(
       const r = fitClip(video.videoWidth, video.videoHeight, size.width, size.height);
       ctx.drawImage(video, r.x, r.y, r.width, r.height);
     }
-    if (social && activeOverlay) {
-      ctx.font = "800 58px Archivo, Arial, sans-serif";
-      const lines: string[] = [];
-      let line = "";
-      for (const word of activeOverlay.split(/\s+/)) {
-        const next = line ? line + " " + word : word;
-        if (ctx.measureText(next).width > 840 && line) {
-          lines.push(line);
-          line = word;
-        } else line = next;
-      }
-      if (line) lines.push(line);
-      const height = lines.length * 66 + 36;
-      ctx.fillStyle = "rgba(0,0,0,0.82)";
-      ctx.fillRect(70, 1350 - height, 940, height);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      lines.forEach((l, i) => ctx.fillText(l, 540, 1368 - height + i * 66, 840));
+    if (social && activeOverlay && activeDuration > 0) {
+      drawAnimatedTypography(ctx, [{ startMs: 0, endMs: activeDuration * 1000, text: activeOverlay }], video.currentTime / video.playbackRate * 1000, social.typography ?? defaultTypography);
     }
     frame = requestAnimationFrame(draw);
   };
@@ -178,7 +164,7 @@ export async function assembleCinemaClips(
     await load(urls[0]!);
     const source = audio.createMediaElementSource(video),
       destination = audio.createMediaStreamDestination();
-    if (!social) source.connect(destination);
+    if (!social || social.preserveSourceAudio) source.connect(destination);
     if (soundtrack && social?.soundtrack) {
       if (!social.soundtrack.type.startsWith("audio/") || social.soundtrack.size > 30 * 1024 * 1024)
         throw new Error("Choose an approved audio file under 30 MB");
@@ -210,6 +196,7 @@ export async function assembleCinemaClips(
     ctx.fillRect(0, 0, size.width, size.height);
     draw();
     activeOverlay = social?.overlays[0] ?? "";
+    activeDuration = social?.durations[0] ?? 0;
     recorder.start(1000);
     if (soundtrack) await soundtrack.play();
     for (const [i, url] of urls.entries()) {
@@ -223,6 +210,7 @@ export async function assembleCinemaClips(
         await load(url);
         const resumed = eventOnce(recorder, "resume", signal);
         activeOverlay = social?.overlays[i] ?? "";
+        activeDuration = social?.durations[i] ?? 0;
         recorder.resume();
         await resumed;
         if (soundtrack) await soundtrack.play();

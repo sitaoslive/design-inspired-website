@@ -1,3 +1,4 @@
+import { defaultTypography, type TypographyStyle } from "@/domain/animated-typography";
 import { useEffect, useRef, useState } from "react";
 import { assembleCinemaClips, supportedAssemblyMime } from "@/lib/cinema-assembly";
 
@@ -8,6 +9,8 @@ export function SocialVideoAssemblyPanel({
 }) {
   const [files, setFiles] = useState<Record<number, File>>({});
   const [audio, setAudio] = useState<File>();
+  const [typography, setTypography] = useState<TypographyStyle>(defaultTypography);
+  const [preserveSourceAudio, setPreserveSourceAudio] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [supported, setSupported] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,6 +45,8 @@ export function SocialVideoAssemblyPanel({
           durations: scenes.map((s) => (s.endMs - s.startMs) / 1000),
           overlays: scenes.map((s) => s.overlay),
           soundtrack: audio,
+          typography,
+          preserveSourceAudio: preserveSourceAudio && !audio,
         },
       );
       if (!abort.signal.aborted) setResult({ url: URL.createObjectURL(blob), mime: blob.type });
@@ -84,6 +89,8 @@ export function SocialVideoAssemblyPanel({
           />
         </label>
       ))}
+      <div className="grid gap-2 sm:grid-cols-3 text-sm"><label>Accent <input type="color" value={typography.accent} onChange={e => { setTypography(t => ({ ...t, accent: e.target.value })); setConfirmed(false); }} /></label><label>Font <select value={typography.font} onChange={e => { setTypography(t => ({ ...t, font: e.target.value as TypographyStyle["font"] })); setConfirmed(false); }}><option>Archivo</option><option>Inter</option><option>Arial</option></select></label><label>Text motion <select value={typography.motion} onChange={e => { setTypography(t => ({ ...t, motion: e.target.value as TypographyStyle["motion"] })); setConfirmed(false); }}><option value="rise">Editorial rise</option><option value="reveal">Mask reveal</option><option value="static">Static</option></select></label></div>
+      <label className="flex gap-2 text-xs"><input type="checkbox" checked={preserveSourceAudio} onChange={e => { setPreserveSourceAudio(e.target.checked); setConfirmed(false); }} />Preserve existing clip audio if no separate mix is chosen.</label>
       <label className="block text-sm">
         Optional final music / voiceover mix
         <input
