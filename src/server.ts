@@ -95,6 +95,7 @@ export default {
         const { authenticateCronRequest } = await import("./integrations/supabase/cron-auth");
         const unauthorized = await authenticateCronRequest(request);
         if (unauthorized) return withSecurityHeaders(unauthorized);
+        const started = new Date().toISOString();
         // A failure in one subsystem must not starve the other queues.
         const tasks = await Promise.allSettled([
           import("./services/nexus-worker.server").then((m) => m.runNexusWorkerTick()),
@@ -122,9 +123,11 @@ export default {
             ];
           }),
         );
+        const { recordWorkerHealth } = await import("./services/operational-health.server");
+        const heartbeatRecorded = await recordWorkerHealth(started, tasks).catch(() => false);
         return withSecurityHeaders(
-          Response.json(outcomes, {
-            status: tasks.every((result) => result.status === "fulfilled") ? 200 : 503,
+          Response.json({ ...outcomes, heartbeatRecorded }, {
+            status: heartbeatRecorded && tasks.every((result) => result.status === "fulfilled") ? 200 : 503,
             headers: { "Cache-Control": "no-store" },
           }),
         );

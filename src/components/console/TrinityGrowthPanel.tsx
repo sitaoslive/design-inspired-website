@@ -7,6 +7,7 @@ import { InstagramInsightsPanel } from "./InstagramInsightsPanel";
 import { ChannelSalesPanel } from "./ChannelSalesPanel";
 import { HostedAgentFactoryPanel } from "./HostedAgentFactoryPanel";
 import { ContentAutopilotPanel } from "./ContentAutopilotPanel";
+import { OperationalHealthPanel } from "./OperationalHealthPanel";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
@@ -129,6 +130,7 @@ export function TrinityGrowthPanel() {
       {data?.binding === "bound" && (
         <>
           <TrinityInboundPanel />
+          <OperationalHealthPanel />
           <ChannelSalesPanel />
           <HostedAgentFactoryPanel />
           <ContentAutopilotPanel />

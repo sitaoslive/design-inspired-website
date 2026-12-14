@@ -371,3 +371,19 @@ begin
  if public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}') is not null then raise exception 'disabled rule used'; end if;
 end $$;
 select 'TRINITY authorized automatic reply regression passed' as result;
+
+\ir ../migrations/20260101000069_trinity_operational_health.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; h jsonb;
+begin
+ if not public.record_trinity_runtime_health(a,now(),'{"nexus":"completed","social":"attention"}') then raise exception 'heartbeat missing'; end if;
+ perform public.record_trinity_runtime_health(a,now()-interval '1 minute','{"social":"completed"}');
+ h:=public.get_trinity_operational_health(w,a);
+ if not exists(select 1 from jsonb_array_elements(h->'workers') x where x->>'subsystem'='social' and x->>'state'='attention') then raise exception 'old heartbeat overwrote latest'; end if;
+ if (h->>'uncertainAttempts')::int<1 then raise exception 'uncertain holds missing'; end if;
+ begin
+ perform public.get_trinity_operational_health(w,other_a);
+ raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY operational health regression passed' as result;
