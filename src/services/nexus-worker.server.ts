@@ -1,3 +1,4 @@
+import { runQuickOrderTick } from "@/lib/quick-orders.server";
 import { runAgencyInboxTick } from "@/lib/agency-inbox.server";
 import { runSocialProductionTick } from "@/lib/social-production-worker.server";
 import { runInstagramWorkerTick } from "@/lib/instagram-publication.server";
@@ -30,6 +31,9 @@ export async function runNexusWorkerTick() {
   const db = getConsoleAdminClient();
   let social: Awaited<ReturnType<typeof runInstagramWorkerTick>> | null = null;
   let socialFailed = false;
+  let quickOrderProcessed = false;
+  let quickOrderFailed = false;
+  try { quickOrderProcessed = await runQuickOrderTick(db); } catch { quickOrderFailed = true; }
   let inboxProcessed = false;
   let inboxFailed = false;
   try {
@@ -61,7 +65,7 @@ export async function runNexusWorkerTick() {
   const { data, error } = await db.rpc("claim_nexus_worker_step");
   if (error) throw new Error("NEXUS queue unavailable");
   if (!data)
-    return { recovered: Number(recovered), processed: 0, polled, pollFailed, social, socialFailed, productionProcessed, productionFailed, inboxProcessed, inboxFailed };
+    return { recovered: Number(recovered), processed: 0, polled, pollFailed, social, socialFailed, productionProcessed, productionFailed, inboxProcessed, inboxFailed, quickOrderProcessed, quickOrderFailed };
   const job = claimSchema.parse(data);
   await executeNexusCapabilityNodes({
     db,
@@ -78,5 +82,5 @@ export async function runNexusWorkerTick() {
     p_token: job.token,
   });
   if (settleError) throw new Error("NEXUS step requires reconciliation");
-  return { recovered: Number(recovered), processed: 1, polled, pollFailed, social, socialFailed, productionProcessed, productionFailed, inboxProcessed, inboxFailed };
+  return { recovered: Number(recovered), processed: 1, polled, pollFailed, social, socialFailed, productionProcessed, productionFailed, inboxProcessed, inboxFailed, quickOrderProcessed, quickOrderFailed };
 }
