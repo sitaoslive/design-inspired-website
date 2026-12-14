@@ -12,7 +12,7 @@ function fitLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number,
     const lines: string[] = [];
     let line = "";
     for (const word of text.trim().split(/\s+/)) {
-      if (ctx.measureText(word).width > maxWidth) { lines.push(word); continue; }
+      if (ctx.measureText(word).width > maxWidth) { if (line) lines.push(line); lines.push(word); line = ""; continue; }
       const candidate = line ? line + " " + word : word;
       if (ctx.measureText(candidate).width > maxWidth) { if (line) lines.push(line); line = word; }
       else line = candidate;
@@ -84,7 +84,7 @@ export function SocialCarouselComposer({ asset }: { asset: Carousel }) {
     {asset.slides.map(slide => <div className="mt-3 rounded-lg border border-border p-3 space-y-2" key={slide.number}>
       <p className="font-semibold">{slide.number}. {slide.headline}</p>
       <input aria-label={"Approved visual for slide " + slide.number} type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) setFiles(prev => ({ ...prev, [slide.number]: f })); }} />
-      <button className="block rounded-lg border border-primary px-3 py-2 disabled:opacity-50" disabled={!files[slide.number] || busy} onClick={async () => { setBusy(true); setError(""); try { await document.fonts.ready; await exportSlide(slide); } catch (e) { setError(e instanceof Error ? e.message : "Export failed"); } finally { setBusy(false); } }}>Export slide PNG</button>
+      <button className="block rounded-lg border border-primary px-3 py-2 disabled:opacity-50" type="button" disabled={!files[slide.number] || busy} onClick={async () => { setBusy(true); setError(""); try { await document.fonts.ready; await exportSlide(slide); } catch (e) { setError(e instanceof Error ? e.message : "Export failed"); } finally { setBusy(false); } }}>Export slide PNG</button>
       {notes[slide.number] && <p className="text-xs text-muted-foreground">{notes[slide.number]}</p>}
     </div>)}
     {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
