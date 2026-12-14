@@ -303,7 +303,11 @@ export async function runNexusOrchestration(params: {
         graphId: null,
         mode: "PLAN",
         status: "planned",
-        answer: proposed.plan.summary,
+        answer: [
+          proposed.plan.summary,
+          ...plan.steps.map((step) => `${step.stepOrder}. ${step.description}`),
+          `Estimated workflow cost: ${(plan.totalEstimatedCostCents / 100).toFixed(2)}. No workflow submitted.`,
+        ].join("\n"),
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,
         requiresApproval: plan.requiresApproval,
