@@ -1,3 +1,4 @@
+import { readFormValue } from "./AdminSettingsFormUtils";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
@@ -131,13 +132,13 @@ export function PaidResearchPanel() {
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         <label className="text-xs font-semibold">
           Segment
-          <select value={segment} onChange={(event) => setSegment(event.target.value as typeof segment)} className={fieldClass}>
+          <select value={segment} onChange={(event) => { const option = segments.find((item) => item.value === event.target.value); if (option) setSegment(option.value); }} className={fieldClass}>
             {segments.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
         <label className="text-xs font-semibold">
           Country
-          <select value={countryCode} onChange={(event) => setCountryCode(event.target.value as typeof countryCode)} className={fieldClass}>
+          <select value={countryCode} onChange={(event) => { const option = countries.find((item) => item.value === event.target.value); if (option) setCountryCode(option.value); }} className={fieldClass}>
             {countries.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
           </select>
         </label>
@@ -249,8 +250,8 @@ export function PaidResearchPanel() {
                       const form = new FormData(event.currentTarget);
                       importRecord.mutate({
                         recordId: record.id,
-                        domain: String(form.get("companyDomain") ?? ""),
-                        companyName: String(form.get("companyName") ?? ""),
+                        domain: readFormValue(form, "companyDomain"),
+                        companyName: readFormValue(form, "companyName"),
                       });
                     }}
                   >

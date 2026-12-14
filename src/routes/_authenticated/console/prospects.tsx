@@ -1,3 +1,4 @@
+import { readFormValue } from "@/components/console/AdminSettingsFormUtils";
 import { AcquisitionPanel } from "@/components/console/AcquisitionPanel";
 import { PaidResearchPanel } from "@/components/console/PaidResearchPanel";
 import { createFileRoute } from "@tanstack/react-router";
@@ -429,11 +430,13 @@ function ProspectsPage() {
                   onSubmit={(event) => {
                     event.preventDefault();
                     const form = new FormData(event.currentTarget);
+                    const kind = readFormValue(form, "kind");
+                    if (kind !== "email" && kind !== "contact_form" && kind !== "linkedin_company" && kind !== "instagram_business") return;
                     addContactMut.mutate({
                       prospectId: String(detailQuery.data.prospect.id),
-                      kind: String(form.get("kind")) as "email" | "contact_form" | "linkedin_company" | "instagram_business",
-                      value: String(form.get("value") ?? ""),
-                      sourceUrl: String(form.get("sourceUrl") ?? ""),
+                      kind,
+                      value: readFormValue(form, "value"),
+                      sourceUrl: readFormValue(form, "sourceUrl"),
                     });
                   }}
                 >
@@ -474,10 +477,10 @@ function ProspectsPage() {
                       const form = new FormData(event.currentTarget);
                       qualifyMut.mutate({
                         prospectId: String(detailQuery.data.prospect.id),
-                        offerCode: String(form.get("offerCode") ?? ""),
+                        offerCode: readFormValue(form, "offerCode"),
                         designScore: Number(form.get("designScore")),
                         opportunityScore: Number(form.get("opportunityScore")),
-                        rationale: String(form.get("rationale") ?? ""),
+                        rationale: readFormValue(form, "rationale"),
                       });
                     }}
                   >
