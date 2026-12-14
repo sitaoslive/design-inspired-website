@@ -60,7 +60,16 @@ export async function listInstagramPublications() {
   const ctx = await ownerContext();
   const { data, error } = await ctx.db.from("studio_jobs").select("id,status,prompt,output_text,error").eq("user_id", ctx.userId).eq("studio", STUDIO).order("created_at", { ascending: false }).limit(30);
   if (error) throw new Error("Publication history unavailable");
-  return { enabled: ctx.cfg.enabled, items: (data ?? []).flatMap(row => {
+  const { data: assets, error: assetError } = await ctx.db.from("studio_assets").select("id,title,review_revision,content_text").eq("user_id", ctx.userId).eq("studio", "Social Studio").eq("review_status", "approved").order("created_at", { ascending: false }).limit(25);
+  if (assetError) throw new Error("Approved creative library unavailable");
+  const candidates = (assets ?? []).flatMap(row => {
+    const validated = validateSocialPackage(String(row.content_text ?? ""), "");
+    return (validated.passed ? validated.data?.assets ?? [] : []).flatMap((asset, index) => {
+      if (asset.format !== "instagram_reel" && asset.format !== "instagram_carousel") return [];
+      return [{ assetId: String(row.id), revision: Number(row.review_revision), assetIndex: index, title: asset.title, format: asset.format, caption: asset.caption, fileCount: asset.format === "instagram_carousel" ? asset.slides.length : 1 }];
+    });
+  });
+  return { enabled: ctx.cfg.enabled, candidates, items: (data ?? []).flatMap(row => {
     try {
       const p = instagramPlanSchema.parse(JSON.parse(String(row.prompt))), s = instagramStateSchema.parse(JSON.parse(String(row.output_text)));
       return [{ id: String(row.id), status: String(row.status), format: p.format, concept: p.concept, scheduledAt: p.scheduledAt, phase: s.phase, mediaId: s.mediaId, error: typeof row.error === "string" ? row.error : null, observations: s.observations }];
