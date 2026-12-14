@@ -4,9 +4,7 @@ import {
   isMissingTableError,
   requireWorkspaceMember,
 } from "@/services/supabase-console.server";
-import { dispatchN8nJob } from "@/services/n8n.server";
-import { runIncrementalResearch } from "@/services/research.server";
-import { moveProspect, type ProspectStatus } from "@/domain/transitions";
+import { moveProspect } from "@/domain/transitions";
 import type { ConsoleHeaderSummary, ProspectRow } from "@/lib/console-types";
 import type { manualProspectInputSchema } from "@/lib/console-schemas";
 import type { z } from "zod";
@@ -287,7 +285,8 @@ export async function disqualifyProspect(
   return { ok: true };
 }
 
-export async function dispatchN8nResearchRun(_input:{segment:string;query:string;city?:string|undefined;limit:number}):Promise<{jobId:string;dispatched:boolean;reason?:string|undefined}>{
+export async function dispatchN8nResearchRun(input:{segment:string;query:string;city?:string|undefined;limit:number}):Promise<{jobId:string;dispatched:boolean;reason?:string|undefined}>{
  const ctx=await requireWorkspaceMember();if(ctx.role!=="owner")throw new Error("Owner access required");
+ if(!input.query.trim())throw new Error("Research query is required");
  return {jobId:"not_started",dispatched:false,reason:"Use the reviewed acquisition import; paid research is not enabled."};
 }
