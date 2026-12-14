@@ -19,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/console/muse")({
 function MuseAssistantPage() {
   const qc = useQueryClient();
   const [selectedConvId, setSelectedConvId] = useState<string | undefined>(undefined);
+  const [newThread,setNewThread] = useState(false);
   const [mode, setMode] = useState<MuseInteractionMode>("ASK");
   const [input, setInput] = useState("");
 
@@ -40,13 +41,14 @@ function MuseAssistantPage() {
         data: {
           mode,
           message: input,
-          ...(selectedConvId ? { conversationId: selectedConvId } : {}),
+          ...(!newThread && (selectedConvId ?? stateQuery.data?.activeConversationId) ? { conversationId: (selectedConvId ?? stateQuery.data?.activeConversationId)! } : {}),
         },
         headers,
       });
     },
     onSuccess: async (res) => {
       setInput("");
+      setNewThread(false);
       setSelectedConvId(res.conversationId);
       await qc.invalidateQueries({ queryKey: ["console-muse"] });
     },
@@ -100,7 +102,8 @@ function MuseAssistantPage() {
         <div className="rounded-2xl border border-border bg-card p-3 space-y-2">
           <button
             type="button"
-            onClick={() => setSelectedConvId(undefined)}
+            disabled={sendMut.isPending}
+            onClick={() => { setNewThread(true); setSelectedConvId(undefined); }}
             className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-primary/50 py-2 text-xs font-bold uppercase text-primary"
           >
             <MessageSquarePlus className="size-3.5" /> New Thread
@@ -109,9 +112,10 @@ function MuseAssistantPage() {
             <button
               key={c.id}
               type="button"
-              onClick={() => setSelectedConvId(c.id)}
+              disabled={sendMut.isPending}
+              onClick={() => { setNewThread(false); setSelectedConvId(c.id); }}
               className={`w-full truncate rounded-xl border px-3 py-2 text-left text-xs ${
-                (selectedConvId ?? state?.activeConversationId) === c.id
+                !newThread && (selectedConvId ?? state?.activeConversationId) === c.id
                   ? "border-primary bg-primary/10"
                   : "border-border hover:border-primary/50"
               }`}
@@ -124,7 +128,7 @@ function MuseAssistantPage() {
         {/* Conversation Feed */}
         <div className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 min-h-[460px]">
           <div className="space-y-3 overflow-y-auto max-h-[420px] pr-1">
-            {(state?.messages ?? []).length === 0 ? (
+            {newThread || (state?.messages ?? []).length === 0 ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
                 <Sparkles className="mx-auto mb-3 size-6 text-primary" />
                 Ask MUSE about revenue, priorities, or switch to <strong>PLAN</strong> /{" "}
@@ -149,6 +153,8 @@ function MuseAssistantPage() {
             )}
           </div>
 
+          {stateQuery.isError && <p role="alert" className="text-sm text-destructive">{stateQuery.error.message}</p>}
+          {sendMut.isError && <p role="alert" className="text-sm text-destructive">{sendMut.error.message}</p>}
           <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-border pt-4">
             <input
               value={input}
@@ -173,6 +179,7 @@ function MuseAssistantPage() {
               <ShieldAlert className="size-4 text-primary" />
               <p className="eyebrow">— NEXUS Task Graphs & Approvals</p>
             </div>
+            {decideMut.isError && <p role="alert" className="text-xs text-destructive">{decideMut.error.message}</p>}
             {(state?.taskGraphs ?? []).length === 0 ? (
               <p className="text-xs text-muted-foreground">No active task graphs.</p>
             ) : (
@@ -187,6 +194,7 @@ function MuseAssistantPage() {
                     <div className="flex gap-2">
                       <button
                         type="button"
+                        disabled={decideMut.isPending}
                         onClick={() => decideMut.mutate({ graphId: g.id, decision: "approve" })}
                         className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground"
                       >
