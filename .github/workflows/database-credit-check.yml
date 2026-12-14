@@ -4,10 +4,12 @@ on:
     branches: [main]
     paths:
       - 'docs/sql/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/database-credit-check.yml'
   pull_request:
     paths:
       - 'docs/sql/**'
+      - 'supabase/migrations/**'
       - '.github/workflows/database-credit-check.yml'
 permissions:
   contents: read
@@ -39,3 +41,5 @@ jobs:
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d trinity_test -v ON_ERROR_STOP=1 -f /tmp/trinity-sql/tests/delivery_release_regression.sql
           docker exec "${{ job.services.postgres.id }}" createdb -U postgres trinity_fresh
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d trinity_fresh -v ON_ERROR_STOP=1 -f /tmp/trinity-sql/tests/fresh_install_regression.sql
+          docker cp supabase/migrations "${{ job.services.postgres.id }}:/tmp/trinity-sql/migrations"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d trinity_fresh -v ON_ERROR_STOP=1 -f /tmp/trinity-sql/tests/trinity_executive_regression.sql

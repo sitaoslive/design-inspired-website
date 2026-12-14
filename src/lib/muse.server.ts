@@ -158,7 +158,7 @@ export async function getMuseWorkspaceState(conversationId?: string) {
         createdAt: String(d.created_at),
         graphId: typeof d.graph_id === "string" ? d.graph_id : null,
       }))
-      .sort((a, b) => executivePriority(a) - executivePriority(b)),
+      .toSorted((a, b) => executivePriority(a) - executivePriority(b)),
   };
 }
 
