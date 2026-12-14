@@ -1,3 +1,4 @@
+import { BrandDiscoveryPanel } from "@/components/studio/BrandDiscoveryPanel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
@@ -232,7 +233,7 @@ function Account() {
   const current = plans.data?.find((p) => p.slug === mine.data?.plan_slug);
   const projects = projectsQuery.data?.projects ?? [];
   const notifications = buildCustomerNotifications({
-    creditsBalance: extrasQuery.data?.creditsBalance ?? 10,
+    creditsBalance: extrasQuery.data?.creditsBalance ?? 0,
     hasBrandDna: Boolean(extrasQuery.data?.brandDna?.brand_name),
     projectCount: projects.length,
   });
@@ -253,7 +254,7 @@ function Account() {
         <div className="mt-4 flex flex-wrap items-center gap-4 text-muted-foreground">
           <span>{formatPrice(current.monthly_price_cents)} / month · saved to your account</span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-card px-3 py-1 font-mono text-xs text-primary">
-            <Coins className="size-3.5" /> {extrasQuery.data?.creditsBalance ?? 10} credits
+            <Coins className="size-3.5" /> {extrasQuery.data?.creditsBalance ?? 0} credits
           </span>
           <Link
             to="/studio"
@@ -309,7 +310,8 @@ function Account() {
         </div>
       )}
 
-      <UniversalCreateCard brandIndustryHint={dnaStyle || dnaAudience} />
+      <UniversalCreateCard brandIndustryHint={extrasQuery.data?.brandDna?.discovery?.industry || dnaStyle || dnaAudience} />
+      {extrasQuery.data?.brandDna && <BrandDiscoveryPanel key={extrasQuery.data.brandDna.brand_name} dna={extrasQuery.data.brandDna} />}
 
       {/* Trinity Brand DNA */}
       <div className="mt-16 rounded-2xl border border-border bg-card p-6 space-y-4">
