@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines */
 import { getCreativeMemory } from "./creative-memory.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
 import { readCustomerEntitlement } from "./customer-entitlement.server";

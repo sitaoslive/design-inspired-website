@@ -11,7 +11,7 @@ import {
   listAdminCustomerServiceEntitlementsFn,
   saveCustomerServiceEntitlementFn,
 } from "@/lib/customer-service-entitlements.functions";
-import { customerServiceKeys, type CustomerServiceKey } from "@/domain/customer-service-entitlements";
+import { customerServiceKeys } from "@/domain/customer-service-entitlements";
 import {
   AdminTextField,
   adminActionClass,
@@ -67,9 +67,9 @@ export function CustomerAccessEditor() {
   });
   const serviceGrant = useMutation({
     mutationFn: async (form: FormData) => {
-      const serviceKey = readFormValue(form, "serviceKey");
-      if (!customerServiceKeys.includes(serviceKey as CustomerServiceKey))
-        throw new Error("Select a valid studio service");
+      const rawServiceKey = readFormValue(form, "serviceKey");
+      const serviceKey = customerServiceKeys.find((key) => key === rawServiceKey);
+      if (!serviceKey) throw new Error("Select a valid studio service");
       const periodUnit = readFormValue(form, "periodUnit");
       if (periodUnit !== "monthly" && periodUnit !== "lifetime")
         throw new Error("Select a valid allowance period");
@@ -77,7 +77,7 @@ export function CustomerAccessEditor() {
         headers: await getConsoleAuthHeaders(),
         data: {
           userId: selected,
-          serviceKey: serviceKey as CustomerServiceKey,
+          serviceKey,
           allowanceUnits: Number(readFormValue(form, "allowanceUnits")),
           periodUnit,
           days: Number(readFormValue(form, "days")),

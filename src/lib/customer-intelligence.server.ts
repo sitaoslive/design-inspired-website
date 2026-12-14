@@ -17,6 +17,17 @@ export const customerIntelligenceProfileSchema = z.object({
 export type CustomerIntelligenceProfile = z.infer<typeof customerIntelligenceProfileSchema>;
 const emptyProfile = customerIntelligenceProfileSchema.parse({});
 type IntelligenceDimension = keyof CustomerIntelligenceProfile;
+const intelligenceDimensions: IntelligenceDimension[] = [
+  "business",
+  "brand",
+  "audience",
+  "product",
+  "creative",
+  "marketing",
+  "performance",
+  "commercial",
+  "experience",
+];
 type IntelligenceEvent = {
   signal_type: string;
   dimension: string;
@@ -83,7 +94,7 @@ async function readRecentEvents(
   query = brandId ? query.eq("brand_id", brandId) : query.is("brand_id", null);
   const { data, error } = await query;
   if (error) throw new Error("Customer intelligence activity could not be loaded");
-  return (data ?? []) as IntelligenceEvent[];
+  return data ?? [];
 }
 function buildObservedTaste(events: IntelligenceEvent[]) {
   const selectText = (type: string) =>
@@ -150,17 +161,20 @@ export async function saveCustomerIntelligenceProfile(input: {
     revision = Number(data.revision);
   }
   const previous = existing ? readProfile(existing.confirmed_profile) : emptyProfile;
-  const changes = Object.entries(profile).filter(([key, value]) =>
-    previous[key as IntelligenceDimension] !== value,
+  const changes = intelligenceDimensions.filter(
+    (dimension) => previous[dimension] !== profile[dimension],
   );
   if (changes.length) {
     const { error } = await db.from("customer_intelligence_events").insert(
-      changes.map(([key, value]) => ({
+      changes.map((dimension) => ({
         user_id: userId,
         brand_id: input.brandId ?? null,
         signal_type: "brand_updated",
-        dimension: key,
-        signal: { action: value.trim() ? "updated" : "cleared", scope: "brand" },
+        dimension,
+        signal: {
+          action: profile[dimension].trim() ? "updated" : "cleared",
+          scope: "brand",
+        },
         provenance: "customer_confirmed",
         confidence: 1,
       })),

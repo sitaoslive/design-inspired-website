@@ -25,7 +25,7 @@ export async function dispatchN8nJob(params: DispatchJobInput): Promise<{
   dispatched: boolean;
   reason?: string;
 }> {
-  const baseUrl = process.env["N8N_BASE_URL"]?.replace(/\\/+$/, "");
+  const baseUrl = process.env["N8N_BASE_URL"]?.replace(/\/+$/, "");
   const secret = process.env["N8N_HMAC_SECRET"];
   if (!baseUrl || !secret) return { jobId: "", dispatched: false, reason: "n8n_not_configured" };
   let target: URL;

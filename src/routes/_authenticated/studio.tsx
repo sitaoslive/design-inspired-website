@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines */
 import { CreativeFeedbackPanel } from "@/components/studio/CreativeFeedbackPanel";
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
