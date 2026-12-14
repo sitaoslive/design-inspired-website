@@ -20,6 +20,7 @@ The database-credit regression workflow also passed on the preceding database-on
 - Removed unused imports and added a guard against blank manual research queries.
 - Split customer authentication, private brand-material storage, and cinema operations into focused server modules.
 - Replaced unsafe external-response/form-value assertions with runtime validation, and removed impure time reads from render paths.
+- Replaced Node `Buffer` file decoding with bounded Web API base64 decoding and byte-signature checks for Cloudflare Worker compatibility.
 - Re-enabled the lint step in CI after clearing the repository-wide findings.
 
 ## Features now present that older audit notes may still list as missing
