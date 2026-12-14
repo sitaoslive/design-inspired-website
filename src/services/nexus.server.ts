@@ -350,7 +350,8 @@ export async function runNexusOrchestration(params: {
         mode: "PLAN",
         status: "planned",
         answer: [
-          proposed?.plan.summary ?? "Validated social production planning; no media render or publication.",
+          proposed?.plan.summary ??
+            "Validated social production planning; no media render or publication.",
           ...plan.steps.map((step) => `${step.stepOrder}. ${step.description}`),
           `Estimated workflow cost (USD): ${(plan.totalEstimatedCostCents / 100).toFixed(2)}. No workflow submitted.`,
         ].join("\n"),

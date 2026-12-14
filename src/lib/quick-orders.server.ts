@@ -95,7 +95,8 @@ export async function startQuickCheckout(input: {
   if (!cfg.enabled || !cfg.workspace || !cfg.owner || !cfg.origin)
     throw new Error("Quick products not enabled");
   const key = process.env["STRIPE_SECRET_KEY"] ?? "";
-  if (!key.startsWith(cfg.live ? "sk_live_" : "sk_test_")) throw new Error("Stripe key and quick order mode do not match");
+  if (!key.startsWith(cfg.live ? "sk_live_" : "sk_test_"))
+    throw new Error("Stripe key and quick order mode do not match");
   if (!(await checkRateLimitEdge(db, "quick-order:" + userId, 3)).allowed)
     throw new Error("Please retry later");
   const brief = customerBriefSchema.parse(input.brief);
