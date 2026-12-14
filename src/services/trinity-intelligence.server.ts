@@ -26,6 +26,10 @@ export interface IntelligenceRunParams {
   cacheNamespace?: string | undefined;
   cacheKey?: string | undefined;
   skipCache?: boolean | undefined;
+  neokensOnly?: boolean | undefined;
+  maxOutputTokens?: number | undefined;
+  maxInputTokens?: number | undefined;
+  validateCache?: ((text: string) => boolean) | undefined;
 }
 
 export interface IntelligenceRunResult {
@@ -94,23 +98,29 @@ export async function executeIntelligentTask(
   const safePrompt = redactSensitiveContext(params.prompt);
   const estInputTokens = estimateTokensFromText(`${safeInstructions}\n${safePrompt}`);
 
-  // 1. Check workspace-isolated cache (Layers 1-3)
-  if (!params.skipCache && params.cacheKey && params.db && params.workspaceId) {
+  if (params.maxInputTokens !== undefined && estInputTokens > params.maxInputTokens)
+    throw new Error("Production brief exceeds input-token budget");
+  const cacheScope = params.workspaceId ? "workspace:" + params.workspaceId : params.userId ? "customer:" + params.userId : null;
+  const fingerprint = params.cacheKey && cacheScope ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([cacheScope, params.userId ?? null, params.cacheKey, safeInstructions, safePrompt, params.neokensOnly ?? false, params.maxOutputTokens ?? null, mode, manualModelId ?? null])))), b => b.toString(16).padStart(2, "0")).join("") : null;
+  const namespacedKey = fingerprint ? "intelligence-v2:" + fingerprint : null;
+  // Customer and workspace caches are isolated; only cache validated production output.
+  if (!params.skipCache && namespacedKey && params.db) {
     const { data: cached } = await params.db
       .from("model_response_cache")
       .select("response_text, model, expires_at")
-      .eq("cache_key", `${params.workspaceId}:${params.cacheKey}`)
+      .eq("cache_key", namespacedKey)
       .maybeSingle();
 
     if (
       cached &&
       typeof cached.response_text === "string" &&
       typeof cached.expires_at === "string" &&
-      new Date(cached.expires_at).getTime() > Date.now()
+      new Date(cached.expires_at).getTime() > Date.now() &&
+      (!params.validateCache || params.validateCache(cached.response_text))
     ) {
       await params.db.from("ai_execution_logs").insert({
         request_id: requestId,
-        workspace_id: params.workspaceId,
+        workspace_id: params.workspaceId ?? null,
         user_id: params.userId ?? null,
         project_id: params.projectId ?? null,
         agent_id: params.agentId ?? null,
@@ -245,6 +255,7 @@ export async function executeIntelligentTask(
   }
 
   if (neokensDisconnected) registryModels = registryModels.filter((m) => m.provider !== "neokens");
+  if (params.neokensOnly || process.env["TRINITY_NEOKENS_ONLY"] === "true") registryModels = registryModels.filter((m) => m.provider === "neokens");
   if (params.db && params.workspaceId) {
     const { data: budget, error: budgetError } = await params.db.rpc("reserve_nexus_budget", {
       p_workspace: params.workspaceId,
@@ -263,6 +274,7 @@ export async function executeIntelligentTask(
     manualModelId,
     instructions: safeInstructions,
     prompt: safePrompt,
+    maxOutputTokens: params.maxOutputTokens,
   });
   const text = routed.text;
   const usedProvider = routed.provider;
@@ -280,7 +292,7 @@ export async function executeIntelligentTask(
     ? estimateModelCostCents(inputTokens, outputTokens, actualModel)
     : null;
 
-  if (params.db && params.workspaceId) {
+  if (params.db && (params.workspaceId || params.userId)) {
     await params.db.from("ai_execution_logs").insert({
       request_id: requestId,
       workspace_id: params.workspaceId,
@@ -301,8 +313,7 @@ export async function executeIntelligentTask(
       cache_hit: false,
     });
 
-    if (params.cacheKey) {
-      const namespacedKey = `${params.workspaceId}:${params.cacheKey}`;
+    if (!params.skipCache && namespacedKey && (!params.validateCache || params.validateCache(text))) {
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
       await params.db.from("model_response_cache").upsert({
         cache_key: namespacedKey,
@@ -310,9 +321,9 @@ export async function executeIntelligentTask(
         response_text: text,
         expires_at: expiresAt,
       });
-      await params.db.from("ai_cache_metadata").upsert({
+      if (params.workspaceId && fingerprint) await params.db.from("ai_cache_metadata").upsert({
         workspace_id: params.workspaceId,
-        fingerprint: params.cacheKey,
+        fingerprint,
         namespace: params.cacheNamespace ?? "default",
         model_id: usedModel,
         provider: usedProvider,
