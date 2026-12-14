@@ -7,6 +7,8 @@ import {
   getMuseWorkspaceState,
   getNexusExecutionDetails,
   checkNexusProviderResult,
+  resolveNexusProviderResult,
+  resumeNexusRemaining,
   recoverNexusOutcome,
   sendMuseMessage,
 } from "./muse.server";
@@ -59,3 +61,6 @@ export const getNexusExecutionDetailsFn=createServerFn({method:"GET"}).inputVali
 export const recoverNexusOutcomeFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({graphId:z.string().uuid()}).parse(d)).handler(({data})=>recoverNexusOutcome(data.graphId));
 
 export const checkNexusProviderResultFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({graphId:z.string().uuid(),nodeId:z.string().uuid()}).parse(d)).handler(({data})=>checkNexusProviderResult(data.graphId,data.nodeId));
+
+export const resolveNexusProviderResultFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({graphId:z.string().uuid(),nodeId:z.string().uuid(),costCents:z.number().int().min(0).max(100000000),evidence:z.string().trim().min(3).max(500)}).parse(d)).handler(({data})=>resolveNexusProviderResult(data));
+export const resumeNexusRemainingFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({graphId:z.string().uuid()}).parse(d)).handler(({data})=>resumeNexusRemaining(data.graphId));

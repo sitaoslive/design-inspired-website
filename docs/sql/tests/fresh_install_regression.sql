@@ -189,3 +189,22 @@ begin
  if (select count(*) from public.messages where prospect_id=p)<>1 then raise exception 'duplicate scheduled draft'; end if;
 end $$;
 select 'Scheduled commercial draft preparation regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; g uuid; n uuid; r jsonb;
+begin
+ update public.neokens_gateway_config set daily_limit_cents=10000 where workspace_id=w;
+ insert into public.nexus_task_graphs(workspace_id,objective,mode,status,estimated_cost_cents) values(w,'Recover result','EXECUTE','waiting_provider',100) returning id into g;
+ insert into public.nexus_task_nodes(workspace_id,graph_id,step_order,capability_id,assigned_agent,status,estimated_cost_cents,provider_request_id,provider_observation) values(w,g,1,'ltx_video','video_director','waiting_provider',80,'req','{"state":"result_available","resultUrl":"https://example.com/result.mp4"}') returning id into n;
+ insert into public.nexus_task_nodes(workspace_id,graph_id,step_order,capability_id,assigned_agent,status,estimated_cost_cents) values(w,g,2,'deterministic_engine','trinity_ceo','queued',0);
+ insert into public.budget_reservations(workspace_id,graph_id,reserved_cents) values(w,g,100);
+ r:=public.resolve_nexus_provider_result(w,a,g,n,70,'Fixture invoice');
+ if r->>'status'<>'waiting_provider' or not exists(select 1 from public.nexus_task_nodes where id=n and status='completed' and provider_cost_cents=70) then raise exception 'provider reconciliation missing'; end if;
+ r:=public.claim_nexus_remaining(w,a,g);
+ if jsonb_array_length(r->'steps')<>1 or (r->'steps'->0->>'stepOrder')::int<>2 then raise exception 'recovery replayed completed steps'; end if;
+ update public.nexus_task_nodes set status='completed',actual_cost_cents=0 where graph_id=g and step_order=2;
+ r:=public.finish_nexus_graph(w,g);
+ if r->>'status'<>'completed' or not exists(select 1 from public.budget_reservations where graph_id=g and status='reconciled' and actual_cents=70) then raise exception 'recovered graph not reconciled'; end if;
+ if has_function_privilege('authenticated','public.claim_nexus_remaining(uuid,uuid,uuid)','execute') then raise exception 'unsafe resume privilege'; end if;
+end $$;
+select 'Nexus provider reconciliation and continuation regression checks passed' as result;

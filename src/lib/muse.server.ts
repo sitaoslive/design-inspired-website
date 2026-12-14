@@ -1,3 +1,4 @@
+import {z} from "zod";
 import {normalizeProviderObservation} from "@/domain/provider-observation";
 import {getFalRequestStatus,getFalRequestResult,getLtxGenerationStatus} from "@/services/external-adapters.server";
 import {checkRateLimitEdge} from "@/lib/rate-limit.server";
@@ -365,7 +366,7 @@ export async function getNexusExecutionDetails(graphId:string){
  ctx.db.from("budget_reservations").select("reserved_cents,status").eq("workspace_id",ctx.workspaceId).eq("graph_id",graphId),
  ]);
  if(steps.error||reservations.error)throw new Error("Could not load execution evidence");
- return {status:String(graph.status),canRecover:ctx.role==="owner"&&graph.status==="running",reservedCents:(reservations.data??[]).filter(r=>r.status==="reserved").reduce((sum,r)=>sum+Number(r.reserved_cents),0),steps:(steps.data??[]).map(s=>({id:String(s.id),order:Number(s.step_order),capability:String(s.capability_id),status:String(s.status),description:String(s.input_summary),result:s.output_summary==null?null:String(s.output_summary),estimatedCents:Number(s.estimated_cost_cents),canPoll:ctx.role==="owner"&&graph.status==="waiting_provider"&&s.status==="waiting_provider"&&!!s.provider_request_id&&["ltx_video","fal_image"].includes(String(s.capability_id))&&!["result_available","provider_failed"].includes(String(s.provider_observation?.state)),observation:s.provider_observation?normalizeSavedObservation(s.provider_observation):null,checkedAt:s.provider_checked_at?String(s.provider_checked_at):null}))};
+ return {status:String(graph.status),canResume:ctx.role==='owner'&&graph.status==='waiting_provider'&&(steps.data??[]).some(s=>s.status==='queued'||s.status==='awaiting_approval')&&(steps.data??[]).every(s=>['completed','queued','awaiting_approval'].includes(String(s.status))),canRecover:ctx.role==="owner"&&graph.status==="running",reservedCents:(reservations.data??[]).filter(r=>r.status==="reserved").reduce((sum,r)=>sum+Number(r.reserved_cents),0),steps:(steps.data??[]).map(s=>({id:String(s.id),order:Number(s.step_order),capability:String(s.capability_id),status:String(s.status),description:String(s.input_summary),result:s.output_summary==null?null:String(s.output_summary),estimatedCents:Number(s.estimated_cost_cents),canResolve:ctx.role==="owner"&&graph.status==="waiting_provider"&&s.status==="waiting_provider"&&["result_available","provider_failed"].includes(String(s.provider_observation?.state)),canPoll:ctx.role==="owner"&&graph.status==="waiting_provider"&&s.status==="waiting_provider"&&!!s.provider_request_id&&["ltx_video","fal_image"].includes(String(s.capability_id))&&!["result_available","provider_failed"].includes(String(s.provider_observation?.state)),observation:s.provider_observation?normalizeSavedObservation(s.provider_observation):null,checkedAt:s.provider_checked_at?String(s.provider_checked_at):null}))};
 }
 export async function recoverNexusOutcome(graphId:string){
  const ctx=await requireWorkspaceMember();
@@ -396,4 +397,22 @@ export async function checkNexusProviderResult(graphId:string,nodeId:string){
  const {data,error:saveError}=await ctx.db.rpc("record_nexus_provider_observation",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_graph:graphId,p_node:nodeId,p_request:n.provider_request_id,p_observation:observation});
  if(saveError||data!==true)throw new Error("Provider evidence not saved; refresh before retrying");
  return observation;
+}
+
+export async function resolveNexusProviderResult(input:{graphId:string;nodeId:string;costCents:number;evidence:string}){
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data,error}=await ctx.db.rpc("resolve_nexus_provider_result",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_graph:input.graphId,p_node:input.nodeId,p_cost:input.costCents,p_evidence:input.evidence});
+ if(error||!data)throw new Error("Result could not be reconciled. Refresh and confirm terminal provider evidence and cost.");
+ return {status:String(data.status),summary:String(data.summary)};
+}
+const resumeSchema=z.object({objective:z.string(),context:z.string(),steps:z.array(z.object({stepOrder:z.number().int().positive(),capabilityId:z.string(),assignedAgent:z.string(),tier:z.union([z.literal(0),z.literal(1),z.literal(2),z.literal(3),z.literal(4)]),requiresApproval:z.boolean(),estimatedCostCents:z.number().int().nonnegative(),description:z.string()})).min(1).max(20)});
+export async function resumeNexusRemaining(graphId:string){
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data,error}=await ctx.db.rpc("claim_nexus_remaining",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_graph:graphId});
+ if(error||!data)throw new Error("Remaining work could not be claimed. Check approved budget and resolved dependencies.");
+ const plan=resumeSchema.parse(data);
+ await executeNexusCapabilityNodes({db:ctx.db,workspaceId:ctx.workspaceId,userId:ctx.userId,graphId,objective:plan.objective,businessContext:plan.context,steps:plan.steps});
+ return finishNexusGraph(ctx.db,ctx.workspaceId,graphId);
 }
