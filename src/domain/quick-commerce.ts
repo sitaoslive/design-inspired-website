@@ -3,7 +3,7 @@ import { z } from "zod";
 export const QUICK_PRODUCTS = [
   { code: "social_starter", name: "Brand Content Starter", proposedCents: 2700, costCeilingCents: 400, scope: "10 tailored posts, hooks, captions and 7-day calendar" },
   { code: "campaign_starter", name: "Campaign in a Box", proposedCents: 7900, costCeilingCents: 1200, scope: "One campaign concept, three ads, email and landing-page copy" },
-  { code: "website_express", name: "Website Express", proposedCents: 19700, costCeilingCents: 3500, scope: "Responsive one-page website; one design direction; one revision; hosting and domain excluded" },
+  { code: "website_express", name: "Website Express", proposedCents: 19700, costCeilingCents: 3500, scope: "Responsive one-page downloadable HTML website; one design direction; hosting, domain and revisions excluded" },
   { code: "website_growth", name: "Website Growth", proposedCents: 39700, costCeilingCents: 6500, scope: "One-page website plus tailored offer copy, FAQ and lead CTA; hosting and domain excluded" },
 ] as const;
 
