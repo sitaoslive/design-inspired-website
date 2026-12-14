@@ -12,10 +12,10 @@ export async function requireBrandCustomer(){
  return {db,userId:data.user.id};
 }
 export function mapCustomerBrand(row:Record<string,unknown>):CustomerBrand{
- const industry=String(row.industry??"other");
- const raw=row.discovery;
+ const industry=String(row["industry"]??"other");
+ const raw=row["discovery"];
  const answers=raw&&typeof raw==="object"&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter((entry):entry is [string,string]=>typeof entry[1]==="string")):{};
- return {id:String(row.id),brand_name:String(row.brand_name),audience:String(row.audience??""),tone:String(row.tone??""),colors:String(row.colors??""),visual_style:String(row.visual_style??""),references_notes:String(row.references_notes??""),industry,discovery:{industry,answers}};
+ return {id:String(row["id"]),brand_name:String(row["brand_name"]),audience:String(row["audience"]??""),tone:String(row["tone"]??""),colors:String(row["colors"]??""),visual_style:String(row["visual_style"]??""),references_notes:String(row["references_notes"]??""),industry,discovery:{industry,answers}};
 }
 export async function listCustomerBrands(){
  const {db,userId}=await requireBrandCustomer();
@@ -23,7 +23,7 @@ export async function listCustomerBrands(){
  if(error)throw new Error("Brand library unavailable. Check migration 0014.");
  return (data??[]).map(mapCustomerBrand);
 }
-export async function saveCustomerBrand(input:Omit<CustomerBrand,"id"|"discovery">&{id?:string;answers:Record<string,string>}){
+export async function saveCustomerBrand(input:Omit<CustomerBrand,"id"|"discovery">&{id?:string|undefined;answers:Record<string,string>}){
  const {db,userId}=await requireBrandCustomer();
  const discovery=buildDiscovery(input.industry,{...input.answers,business_name:input.brand_name,audience:input.audience,tone:input.tone});
  const row={brand_name:input.brand_name,audience:input.audience,tone:input.tone,colors:input.colors,visual_style:input.visual_style,references_notes:input.references_notes,industry:input.industry,discovery:discovery.confirmed,updated_at:new Date().toISOString()};
