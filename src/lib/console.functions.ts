@@ -47,6 +47,8 @@ import {
   deleteBrainEntry,
   generateTrinityCeoBriefing,
   getBrainAndGoalsData,
+  getDailyOperationsReview,
+  runDailyOperationsReview,
   updateAgentTaskStatus,
   updateStudioGoalProgress,
 } from "./console-brain.server";
@@ -249,3 +251,6 @@ export const getIntegrationSetupFn = createServerFn({ method: "GET" }).handler(a
   if (ctx.role !== "owner") throw new Error("Integration setup is available to the workspace owner.");
   return getIntegrationsHealth();
 });
+
+export const getDailyOperationsReviewFn=createServerFn({method:"GET"}).handler(()=>getDailyOperationsReview());
+export const runDailyOperationsReviewFn=createServerFn({method:"POST"}).handler(()=>runDailyOperationsReview());
