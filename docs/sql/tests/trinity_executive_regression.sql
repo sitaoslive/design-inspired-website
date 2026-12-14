@@ -117,3 +117,18 @@ begin
  exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
 end $$;
 select 'TRINITY ranked memory regression passed' as result;
+
+\ir ../migrations/20260101000055_trinity_owner_growth.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022';
+begin
+ if has_function_privilege('authenticated','public.bind_trinity_hq(uuid,uuid)','execute') or has_table_privilege('authenticated','public.trinity_hq_binding','select') then raise exception 'HQ binding exposed'; end if;
+ if not public.bind_trinity_hq(w,a) or not public.bind_trinity_hq(w,a) then raise exception 'HQ binding not idempotent'; end if;
+ if (select count(*) from public.trinity_hq_binding where owner_user_id=a)<>1 then raise exception 'duplicate HQ binding'; end if;
+ begin
+  perform public.bind_trinity_hq(w,other_a);
+  raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ if exists(select 1 from public.trinity_hq_binding where workspace_id=other_w) then raise exception 'HQ tenant leak'; end if;
+end $$;
+select 'TRINITY HQ isolation regression passed' as result;

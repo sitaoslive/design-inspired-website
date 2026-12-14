@@ -59,6 +59,13 @@ export const TRINITY_SKILLS = [
     capabilities: ["deterministic_engine", "neokens_inference"],
     goal: "Recorded revenue, costs, risks and missing evidence",
   },
+  {
+    id: "digital_product",
+    title: "Design a low-ticket product",
+    agent: "product_director",
+    capabilities: ["deterministic_engine", "neokens_inference"],
+    goal: "Personalized deliverable prototype, demand validation, economics and release checks",
+  },
 ] as const;
 
 const proposalSchema = z.object({

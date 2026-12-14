@@ -14,6 +14,7 @@ import {
 } from "@/services/external-adapters.server";
 import { analyzeRevenueGap } from "@/domain/revenue-agent";
 import { executivePriority } from "@/domain/trinity-executive";
+import { readOwnerGrowthContext } from "@/services/trinity-growth.server";
 import { z } from "zod";
 
 const rankedMemorySchema = z.object({
@@ -263,7 +264,9 @@ export async function sendMuseMessage(input: {
   if (memoryError) throw new Error("TRINITY ranked memory unavailable. Apply migration 0054.");
   const { brain, decisions } = rankedMemorySchema.parse(rawMemory);
 
+  const ownerGrowthContext = await readOwnerGrowthContext(ctx.db, ctx.workspaceId, ctx.userId);
   const businessContext = [
+    ownerGrowthContext,
     "Current database snapshot (recorded data, not independently reconciled billing): " +
       JSON.stringify(snapshot),
     `Verified Financial Snapshot (${(revGap.targetCents / 100).toFixed(2)} Target): Collected = $${(monthRevCents / 100).toFixed(2)} (${revGap.attainmentPct}%), Remaining Gap = $${(revGap.gapCents / 100).toFixed(2)}, Replies waiting = ${repliedCount ?? 0}`,
