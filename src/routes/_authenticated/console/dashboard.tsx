@@ -46,7 +46,7 @@ function ConsoleDashboardPage() {
   const revAgent = analyzeRevenueGap({
     collectedMonthCents: data?.revenueThisMonthCents ?? 0,
     activeMrrCents: data?.mrrCents ?? 0,
-    repliesWaiting: 0,
+    repliesWaiting: data?.repliesWaiting ?? 0,
     wowUpgradeEligibleCount: 0,
     targetCents: data?.targetCents ?? MONTHLY_REVENUE_TARGET_CENTS,
     catalogue: data?.catalogue ?? [],

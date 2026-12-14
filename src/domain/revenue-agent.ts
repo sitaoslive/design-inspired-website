@@ -10,11 +10,11 @@ export interface RevenueOffer {
   estimatedInternalCostCents: number | null;
 }
 export function revenueOfferMargin(offer: RevenueOffer): number | null {
-  return offer.estimatedInternalCostCents === null || offer.priceUsdCents <= 0
-    ? null
-    : Math.round(
-        ((offer.priceUsdCents - offer.estimatedInternalCostCents) * 100) / offer.priceUsdCents,
-      );
+  const price = offer.priceUsdCents;
+  const cost = offer.estimatedInternalCostCents;
+  if (!Number.isSafeInteger(price) || price <= 0 || cost === null || !Number.isSafeInteger(cost) || cost < 0)
+    return null;
+  return Math.floor(((price - cost) * 100) / price);
 }
 
 export interface RevenueGapSnapshot {
@@ -43,13 +43,14 @@ export function analyzeRevenueGap(input: {
   const targetCents = input.targetCents ?? MONTHLY_REVENUE_TARGET_CENTS;
   if (!Number.isSafeInteger(targetCents) || targetCents <= 0)
     throw new Error("Invalid revenue target");
-  const collectedCents = Math.max(0, input.collectedMonthCents);
+  if (!Number.isSafeInteger(input.collectedMonthCents)) throw new Error("Invalid collected revenue");
+  const collectedCents = input.collectedMonthCents;
   const gapCents = Math.max(0, targetCents - collectedCents);
   const attainmentPct =
-    targetCents > 0 ? Math.min(100, Math.round((collectedCents / targetCents) * 100)) : 0;
+    targetCents > 0 ? Math.max(0, Math.min(100, Math.round((collectedCents / targetCents) * 100))) : 0;
 
   const recommendedMix = (input.catalogue ?? UNIVERSAL_SERVICE_CATALOGUE)
-    .filter((s) => s.priceUsdCents > 0)
+    .filter((s) => Number.isSafeInteger(s.priceUsdCents) && s.priceUsdCents > 0)
     .map((svc) => ({
       code: svc.code,
       name: svc.name,
@@ -65,7 +66,7 @@ export function analyzeRevenueGap(input: {
   }
   if (input.wowUpgradeEligibleCount > 0) {
     recoveryActions.push(
-      `Present $497 Campaign Pack upgrade credit to ${input.wowUpgradeEligibleCount} eligible WOW Reel client(s).`,
+      `Review the current approved upgrade terms and offer a relevant upgrade to ${input.wowUpgradeEligibleCount} eligible WOW Reel client(s).`,
     );
   }
   if (gapCents > 0) {
@@ -98,6 +99,9 @@ export function planRevenueRecovery(input: {
 }) {
   if (!Number.isSafeInteger(input.gapCents) || input.gapCents < 0)
     throw new Error("Invalid revenue gap");
+  const minimumMargin = input.minimumMarginPct ?? 65;
+  if (!Number.isFinite(minimumMargin) || minimumMargin < 0 || minimumMargin > 100)
+    throw new Error("Invalid minimum margin");
   let remaining = input.gapCents;
   const allocations: Array<{
     code: string;
@@ -110,7 +114,7 @@ export function planRevenueRecovery(input: {
       (s): s is RevenueOffer & { estimatedInternalCostCents: number } =>
         s.priceUsdCents > 0 &&
         s.estimatedInternalCostCents !== null &&
-        (revenueOfferMargin(s) ?? -Infinity) >= (input.minimumMarginPct ?? 65),
+        (revenueOfferMargin(s) ?? -Infinity) >= minimumMargin,
     )
     .toSorted(
       (a, b) =>
@@ -119,7 +123,7 @@ export function planRevenueRecovery(input: {
     );
   for (const offer of offers) {
     const capacity = input.availableUnits[offer.code] ?? 0;
-    if (!Number.isSafeInteger(capacity) || capacity < 0)
+    if (!Number.isSafeInteger(capacity) || capacity < 0 || capacity > 10000)
       throw new Error("Invalid delivery capacity");
     const units = Math.min(capacity, Math.ceil(remaining / offer.priceUsdCents));
     if (!units) continue;

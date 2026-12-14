@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planRevenueRecovery, analyzeRevenueGap } from "@/domain/revenue-agent";
+import { planRevenueRecovery, analyzeRevenueGap, revenueOfferMargin } from "@/domain/revenue-agent";
 describe("Revenue recovery", () => {
   it("does not invent capacity", () => {
     expect(planRevenueRecovery({ gapCents: 4000000, availableUnits: {} }).uncoveredGapCents).toBe(
@@ -51,5 +51,27 @@ describe("Owner-configured commercial data", () => {
     expect(plan.potentialRevenueCents).toBe(200000);
     expect(plan.uncoveredGapCents).toBe(200000);
     expect(plan.allocations.map((a) => a.code)).toEqual(["custom"]);
+  });
+});
+
+describe("Revenue and margin integrity", () => {
+  it("does not round an under-margin offer up into eligibility", () => {
+    const offer = { code: "below", name: "Below threshold", priceUsdCents: 10000, estimatedInternalCostCents: 3501 };
+    expect(revenueOfferMargin(offer)).toBe(64);
+    expect(planRevenueRecovery({ gapCents: 10000, availableUnits: { below: 1 }, catalogue: [offer] }).allocations).toEqual([]);
+    expect(revenueOfferMargin({ ...offer, estimatedInternalCostCents: -1 })).toBeNull();
+  });
+  it("accounts for negative net revenue and prioritizes recorded waiting replies", () => {
+    const result = analyzeRevenueGap({
+      collectedMonthCents: -1000,
+      activeMrrCents: 0,
+      repliesWaiting: 2,
+      wowUpgradeEligibleCount: 0,
+      targetCents: 10000,
+      catalogue: [],
+    });
+    expect(result.gapCents).toBe(11000);
+    expect(result.attainmentPct).toBe(0);
+    expect(result.recoveryActions[0]).toContain("2 waiting prospect");
   });
 });

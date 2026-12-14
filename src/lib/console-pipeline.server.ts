@@ -413,6 +413,7 @@ export async function getDashboardData(): Promise<{
   unpricedSubscriptions: number;
   demosSentTotal: number;
   repliesTotal: number;
+  repliesWaiting: number;
   dealsWonTotal: number;
   dailyMetrics: DailyMetricRow[];
   revenueByOffer: Array<{
@@ -440,6 +441,7 @@ export async function getDashboardData(): Promise<{
     { data: subs, error: subscriptionsError },
     { data: timeLogs, error: timeLogsError },
     { data: inquiries, error: inquiriesError },
+    { count: repliesWaiting, error: repliesError },
   ] = await Promise.all([
     ctx.db
       .from("v_daily_metrics")
@@ -467,9 +469,10 @@ export async function getDashboardData(): Promise<{
           .order("created_at", { ascending: false })
           .limit(20)
       : Promise.resolve({ data: [], error: null }),
+    ctx.db.from("prospects").select("id", { count: "exact", head: true }).eq("workspace_id", ctx.workspaceId).eq("status", "replied"),
   ]);
 
-  if (error || paymentsError || subscriptionsError || timeLogsError || inquiriesError)
+  if (error || paymentsError || subscriptionsError || timeLogsError || inquiriesError || repliesError || repliesWaiting === null)
     throw new Error("Workspace dashboard data is unavailable");
 
   let revenueThisMonthCents = 0;
@@ -527,6 +530,7 @@ export async function getDashboardData(): Promise<{
     unpricedSubscriptions,
     demosSentTotal,
     repliesTotal,
+    repliesWaiting,
     dealsWonTotal,
     dailyMetrics,
     revenueByOffer: Array.from(offerAgg.entries()).map(([offer_code, stats]) => ({

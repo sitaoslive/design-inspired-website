@@ -25,6 +25,7 @@ export async function readGrowthOffers(db: SupabaseClient) {
     .select(
       "code,name,active,segment,price_usd_cents,estimated_internal_cost_cents,billing,stripe_price_id,service_description,included_deliverables,production_workflow",
     )
+    .order("active", { ascending: false })
     .order("name")
     .limit(100);
   if (error) throw new Error("Commercial catalogue unavailable");

@@ -104,6 +104,7 @@ export function assessOfferReadiness(offer: {
     offer.costCents === null ||
     !Number.isSafeInteger(offer.costCents) ||
     offer.costCents < 0 ||
+    !Number.isSafeInteger(offer.priceCents) ||
     offer.priceCents <= 0 ||
     offer.costCents >= offer.priceCents
   )
