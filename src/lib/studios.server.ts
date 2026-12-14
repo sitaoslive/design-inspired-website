@@ -1,9 +1,6 @@
 import {getCreativeMemory} from "./creative-memory.server";
 import {readCustomerEntitlement} from "./customer-entitlement.server";
 import {getConfirmedBrandKnowledge} from "./brand-knowledge.server";
-import {readProviderRequestId,normalizeProviderObservation} from "@/domain/provider-observation";
-import {checkRateLimitEdge} from "@/lib/rate-limit.server";
-import {cinemaSceneSchema} from "@/domain/cinema-plan";
 import { mapCustomerBrand } from "./customer-brands.server";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
