@@ -39,7 +39,7 @@ create or replace function public.set_nexus_node_lease()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 begin
   if new.status = 'running' and old.status is distinct from 'running' then
     new.attempt_count := coalesce(old.attempt_count, 0) + 1;
@@ -58,7 +58,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists nexus_node_lease_trigger on public.nexus_task_nodes;
 create trigger nexus_node_lease_trigger

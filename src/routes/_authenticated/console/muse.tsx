@@ -3,6 +3,7 @@ import { NexusExecutionPanel } from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { decideTrinityRecommendationFn, refreshTrinityDecisionsFn } from "@/lib/trinity-decisions.functions";
 import { Check, MessageSquarePlus, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { decideNexusGraphFn, getMuseStateFn, sendMuseMessageFn } from "@/lib/muse.functions";
@@ -73,6 +74,16 @@ function MuseAssistantPage() {
     sendMut.mutate();
   }
 
+  const [outcomeNotes, setOutcomeNotes] = useState<Record<string, string>>({});
+  const refreshMut = useMutation({
+    mutationFn: async () => refreshTrinityDecisionsFn({ headers: await getConsoleAuthHeaders() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
+  });
+  const executiveMut = useMutation({
+    mutationFn: async (data: { id: string; action: "approve" | "reject" | "complete"; note: string }) =>
+      decideTrinityRecommendationFn({ data, headers: await getConsoleAuthHeaders() }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
+  });
   const state = stateQuery.data;
 
   return (
@@ -123,6 +134,14 @@ function MuseAssistantPage() {
             Evidence-led · Owner controlled
           </span>
         </div>
+        <div className="mb-4 flex items-center gap-3">
+          <button type="button" disabled={refreshMut.isPending} onClick={() => refreshMut.mutate()}
+            className="rounded-full border border-primary/40 px-4 py-2 text-xs font-bold text-primary">
+            {refreshMut.isPending ? "Reviewing…" : "Run executive review"}
+          </button>
+          <span className="text-xs text-muted-foreground">Approval records your decision; it does not send or purchase anything.</span>
+        </div>
+        {(refreshMut.isError || executiveMut.isError) && <p role="alert" className="mb-3 text-xs text-destructive">{refreshMut.error?.message ?? executiveMut.error?.message}</p>}
         {(state?.proactiveDecisions ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No new recommendations. TRINITY will surface priorities when verified business signals change.
@@ -146,6 +165,14 @@ function MuseAssistantPage() {
                   <span>Recorded business evidence</span>
                   <span className="uppercase">{decision.status}</span>
                 </div>
+                {decision.status === "proposed" && <div className="mt-3 flex gap-2">
+                  <button type="button" disabled={executiveMut.isPending} onClick={() => executiveMut.mutate({id: decision.id, action: "approve", note: ""})} className="rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Approve</button>
+                  <button type="button" disabled={executiveMut.isPending} onClick={() => executiveMut.mutate({id: decision.id, action: "reject", note: ""})} className="rounded-full border border-border px-3 py-1.5 text-xs">Dismiss</button>
+                </div>}
+                {decision.status === "approved" && <div className="mt-3 space-y-2">
+                  <textarea aria-label="Outcome evidence" placeholder="Record the verified outcome" maxLength={1000} value={outcomeNotes[decision.id] ?? ""} onChange={(event) => setOutcomeNotes((previous) => ({...previous, [decision.id]: event.target.value}))} className="w-full rounded-lg border border-border bg-card p-2 text-xs" />
+                  <button type="button" disabled={executiveMut.isPending || (outcomeNotes[decision.id] ?? "").trim().length < 3} onClick={() => executiveMut.mutate({id: decision.id, action: "complete", note: outcomeNotes[decision.id] ?? ""})} className="rounded-full border border-primary/40 px-3 py-1.5 text-xs text-primary">Record completion</button>
+                </div>}
               </article>
             ))}
           </div>

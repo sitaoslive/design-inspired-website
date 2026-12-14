@@ -65,6 +65,7 @@ export async function getMuseWorkspaceState(conversationId?: string) {
   if (error && isMissingTableError(error)) {
     return {
       setupRequired: true,
+      proactiveDecisions: [],
       conversations: [],
       activeConversationId: null as string | null,
       messages: [],
@@ -234,56 +235,11 @@ export async function sendMuseMessage(input: {
     wowUpgradeEligibleCount: 0,
   });
 
-  // Evidence-backed daily recommendations; external actions still require owner approval.
-  const decisionDay = snapshot.localDay;
-  const proactiveDecisions = [
-    ...(revGap.gapCents > 0 ? [{
-      workspace_id: ctx.workspaceId,
-      owner_user_id: ctx.userId,
-      decision_key: `revenue-gap:${decisionDay}`,
-      category: "revenue",
-      title: "Close the verified monthly revenue gap",
-      rationale: `Recorded collections are ${(revGap.collectedCents / 100).toFixed(2)} against a ${(revGap.targetCents / 100).toFixed(2)} target.`,
-      recommended_action: "Review active offer margins, delivery capacity and qualified pipeline; choose one owner-approved campaign.",
-      evidence: { collectedCents: revGap.collectedCents, targetCents: revGap.targetCents, gapCents: revGap.gapCents, localDay: decisionDay },
-      impact_cents: null,
-      confidence: 0.98,
-      risk_level: "medium",
-      requires_approval: true,
-    }] : []),
-    ...(snapshot.overdue > 0 ? [{
-      workspace_id: ctx.workspaceId,
-      owner_user_id: ctx.userId,
-      decision_key: `overdue-operations:${decisionDay}`,
-      category: "operations",
-      title: "Resolve overdue operational items",
-      rationale: `${snapshot.overdue} overdue item(s) are recorded in the business snapshot.`,
-      recommended_action: "Review overdue items, assign an owner and confirm the next deadline before changing client commitments.",
-      evidence: { overdue: snapshot.overdue, localDay: decisionDay },
-      confidence: 0.95,
-      risk_level: "medium",
-      requires_approval: true,
-    }] : []),
-    ...(snapshot.pendingApprovals > 0 ? [{
-      workspace_id: ctx.workspaceId,
-      owner_user_id: ctx.userId,
-      decision_key: `approval-backlog:${decisionDay}`,
-      category: "risk",
-      title: "Clear the approval backlog",
-      rationale: `${snapshot.pendingApprovals} action(s) are waiting for owner approval.`,
-      recommended_action: "Inspect each pending action and approve or reject individually. TRINITY will not approve on your behalf.",
-      evidence: { pendingApprovals: snapshot.pendingApprovals, localDay: decisionDay },
-      confidence: 0.99,
-      risk_level: "low",
-      requires_approval: true,
-    }] : []),
-  ];
-  if (proactiveDecisions.length > 0) {
-    const { error: decisionError } = await ctx.db
-      .from("muse_decisions")
-      .upsert(proactiveDecisions, { onConflict: "workspace_id,decision_key", ignoreDuplicates: true });
-    if (decisionError) throw new Error("TRINITY could not persist proactive recommendations. Apply migration 20260101000045.");
-  }
+  const { error: decisionError } = await ctx.db.rpc("refresh_trinity_decisions", {
+    p_workspace: ctx.workspaceId,
+    p_actor: ctx.userId,
+  });
+  if (decisionError) throw new Error("TRINITY executive review unavailable. Apply migration 0046.");
 
   const businessContext = [
     "Current database snapshot (recorded data, not independently reconciled billing): " +
