@@ -1,7 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requirePlatformOwner } from "./admin-settings.server";
 import { getHqBinding } from "@/services/trinity-growth.server";
-import { readInstagramSnapshot, refreshInstagramInsights } from "@/services/instagram-insights.server";
+import {
+  readInstagramSnapshot,
+  refreshInstagramInsights,
+} from "@/services/instagram-insights.server";
 
 async function requireHq() {
   const ctx = await requirePlatformOwner();

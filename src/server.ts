@@ -101,7 +101,12 @@ export default {
         const outcomes = Object.fromEntries(
           ["nexus", "contentSprint", "social", "instagramInsights"].map((name, index) => {
             const result = tasks[index];
-            return [name, result?.status === "fulfilled" ? { ok: true, result: result.value } : { ok: false, error: "worker_requires_attention" }];
+            return [
+              name,
+              result?.status === "fulfilled"
+                ? { ok: true, result: result.value }
+                : { ok: false, error: "worker_requires_attention" },
+            ];
           }),
         );
         return withSecurityHeaders(

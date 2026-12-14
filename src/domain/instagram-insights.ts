@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-const count = z.union([z.number(), z.string().regex(/^\d+$/)])
-  .transform(Number).pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER));
+const count = z
+  .union([z.number(), z.string().regex(/^\d+$/)])
+  .transform(Number)
+  .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER));
 const optionalCount = count.nullish().transform((value) => value ?? null);
 
 export const instagramProfileSchema = z.object({

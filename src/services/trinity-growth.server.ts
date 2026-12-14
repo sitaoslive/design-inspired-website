@@ -89,7 +89,11 @@ export async function readOwnerGrowthContext(
     readGrowthOffers(db),
     readPilotMetrics(db, workspaceId, userId),
     readCampaignMetrics(db, workspaceId, userId),
-    readInstagramSnapshot(db, workspaceId).catch(() => ({ configured: false, snapshot: null, accountChanged: false })),
+    readInstagramSnapshot(db, workspaceId).catch(() => ({
+      configured: false,
+      snapshot: null,
+      accountChanged: false,
+    })),
   ]);
   const active = offers.filter((offer) => offer.active).slice(0, 20);
   return [
