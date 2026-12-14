@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   buildNexusTaskPlan,
+  getCapability,
   type PlannedTaskStep,
 } from "@/domain/capability-registry";
 import { executeIntelligentTask } from "./trinity-intelligence.server";
@@ -59,7 +60,7 @@ export async function releaseBudgetReservation(
 export interface NodeExecutionReport {
   stepOrder: number;
   capabilityId: string;
-  status: "succeeded" | "blocked" | "failed";
+  status: "succeeded" | "blocked" | "failed" | "waiting_provider";
   summary: string;
   actualCostCents: number;
 }
@@ -84,12 +85,20 @@ export async function executeNexusCapabilityNodes(params: {
   let lastProvider = "nexus";
 
   for (const step of params.steps) {
-    let nodeStatus: "succeeded" | "blocked" | "failed" = "succeeded";
+    if (params.graphId) {
+      const {data:claimed,error}=await params.db.from("nexus_task_nodes").update({status:"running"}).eq("graph_id",params.graphId).eq("workspace_id",params.workspaceId).eq("step_order",step.stepOrder).in("status",["queued","awaiting_approval"]).select("id").maybeSingle();
+      if(error||!claimed) throw new Error("Task step unavailable or already claimed");
+    }
+    let nodeStatus: "succeeded" | "blocked" | "failed" | "waiting_provider" = "succeeded";
     let summary = "";
     let stepCost = 0;
 
     try {
-      if (step.capabilityId === "gmail_inbox") {
+      if (!getCapability(step.capabilityId)) {
+        nodeStatus = "blocked";
+        summary = "Unknown capability. No action executed.";
+      } else if (step.capabilityId === "gmail_inbox") {
+        if (!process.env["TRINITY_PLATFORM_OWNER_USER_ID"] || params.userId !== process.env["TRINITY_PLATFORM_OWNER_USER_ID"]) throw new Error("Mailbox access requires the designated platform owner");
         const res = await listGmailThreads("in:inbox", 5);
         summary =
           res.threads.length === 0
@@ -104,20 +113,22 @@ export async function executeNexusCapabilityNodes(params: {
           city: "Global",
           limit: 10,
         });
-        summary = res.apifyRunTriggered
-          ? `Executed Apify research (${res.source}): ${res.message}`
-          : `Reused existing research (${res.source}): ${res.message}`;
+        nodeStatus = res.apifyRunTriggered ? "waiting_provider" : "blocked";
+        summary = res.apifyRunTriggered ? `Research submitted; results not yet ingested: ${res.message}` : `Research not executed: ${res.message}`;
+        stepCost = res.apifyRunTriggered ? step.estimatedCostCents : 0;
       } else if (step.capabilityId === "ltx_video") {
         const res = await runLtxStudioRender({
           prompt: params.objective,
           aspect_ratio: "16:9",
         });
+        nodeStatus = "waiting_provider";
         summary = `Submitted LTX render job: ${JSON.stringify(res).slice(0, 180)}`;
         stepCost = step.estimatedCostCents;
       } else if (step.capabilityId === "fal_image") {
         const res = await runFalModel("fal-ai/flux/schnell", {
           prompt: params.objective,
         });
+        nodeStatus = "waiting_provider";
         summary = `Submitted fal.ai image job: ${JSON.stringify(res).slice(0, 180)}`;
         stepCost = step.estimatedCostCents;
       } else if (step.capabilityId === "framer_web") {
@@ -125,13 +136,15 @@ export async function executeNexusCapabilityNodes(params: {
           objective: params.objective,
           workspace_id: params.workspaceId,
         });
-        summary = "Dispatched structured CMS sync to Framer webhook.";
+        nodeStatus = "waiting_provider";
+        stepCost = step.estimatedCostCents;
+        summary = "Framer handoff submitted; publication not verified.";
       } else if (step.capabilityId === "ghl_crm") {
         nodeStatus = "blocked";
-        summary = "Prospect outreach queued for explicit per-message approval in Studio Console Queue.";
+        summary = "No outreach sent or queued. Use the individual message approval flow in Studio Console Queue.";
       } else if (step.capabilityId === "deterministic_engine") {
-        summary = `Validated deterministic parameters for: ${step.description}`;
-      } else {
+        summary = "Used the supplied business context. No independent database query or external action executed.";
+      } else if (step.capabilityId === "neokens_inference") {
         const ai = await executeIntelligentTask({
           db: params.db,
           workspaceId: params.workspaceId,
@@ -147,6 +160,9 @@ export async function executeNexusCapabilityNodes(params: {
         stepCost = ai.estimatedCostCents ?? 0;
         lastModelId = ai.modelId;
         lastProvider = ai.provider;
+      } else {
+        nodeStatus = "blocked";
+        summary = "No executable handler for this capability. No action performed.";
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "capability_execution_error";
@@ -165,7 +181,7 @@ export async function executeNexusCapabilityNodes(params: {
     });
 
     if (params.graphId) {
-      await params.db
+      const {data:saved,error:saveError}=await params.db
         .from("nexus_task_nodes")
         .update({
           status: nodeStatus === "succeeded" ? "completed" : nodeStatus,
@@ -173,8 +189,12 @@ export async function executeNexusCapabilityNodes(params: {
           actual_cost_cents: stepCost,
         })
         .eq("graph_id", params.graphId)
-        .eq("step_order", step.stepOrder);
+        .eq("workspace_id",params.workspaceId)
+        .eq("step_order", step.stepOrder).eq("status","running").select("id").maybeSingle();
+      if(saveError||!saved)throw new Error("Task result requires reconciliation");
     }
+    // Sequential dependencies cannot execute until the previous step is verified.
+    if(nodeStatus!=="succeeded")break;
   }
 
   return { reports, totalCostCents, modelId: lastModelId, provider: lastProvider };
@@ -341,7 +361,7 @@ export async function runNexusOrchestration(params: {
 
       const hasBlocked = exec.reports.some((r) => r.status === "blocked");
       const hasFailed = exec.reports.some((r) => r.status === "failed");
-      const finalStatus = hasFailed || hasBlocked ? "failed" : "completed";
+      const finalStatus = hasFailed || hasBlocked ? "failed" : exec.reports.some(r=>r.status==="waiting_provider") ? "waiting_provider" : "completed";
       const summaryText = exec.reports
         .map((r) => `Step ${r.stepOrder} [${r.capabilityId} · ${r.status}]: ${r.summary}`)
         .join("\n\n");
@@ -358,7 +378,7 @@ export async function runNexusOrchestration(params: {
           .eq("id", graphId);
       }
 
-      if (reservation.reservationId) {
+      if (reservation.reservationId && finalStatus !== "waiting_provider") {
         await params.db
           .from("budget_reservations")
           .update({ status: "reconciled", actual_cents: exec.totalCostCents })
@@ -378,7 +398,7 @@ export async function runNexusOrchestration(params: {
         cacheHit: false,
       };
     } catch (err) {
-      await releaseBudgetReservation(params.db, reservation.reservationId);
+      // Preserve reservation on uncertain execution; releasing could permit double spending.
       if (graphId) {
         await params.db
           .from("nexus_task_graphs")
