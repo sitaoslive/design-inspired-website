@@ -75,7 +75,10 @@ export const Route = createFileRoute("/api/v1/webhooks/stripe")({
         const obj = event.data.object;
 
         try {
-          if (event.type === "checkout.session.completed") {
+          if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+            if (obj["payment_status"] !== "paid" || obj["currency"] !== "usd") {
+              return Response.json({ ok: true, ignored: "unpaid_or_unsupported_currency", request_id: requestId });
+            }
             const meta =
               typeof obj["metadata"] === "object" && obj["metadata"] !== null && !Array.isArray(obj["metadata"])
                 ? Object.fromEntries(Object.entries(obj["metadata"]))
@@ -103,10 +106,11 @@ export const Route = createFileRoute("/api/v1/webhooks/stripe")({
 
             if (workspaceId && offerCode && email) {
               const { data: deal } = dealId
-                ? await db.from("deals").select("prospect_id, stage").eq("id", dealId).maybeSingle()
+                ? await db.from("deals").select("prospect_id, stage").eq("id", dealId).eq("workspace_id", workspaceId).maybeSingle()
                 : { data: null };
 
-              const { data: client } = await db
+              if (dealId && !deal) throw new Error("Checkout deal does not belong to workspace");
+              const { data: client, error: clientError } = await db
                 .from("clients")
                 .upsert(
                   {
@@ -122,6 +126,7 @@ export const Route = createFileRoute("/api/v1/webhooks/stripe")({
                 .select("id")
                 .single();
 
+              if (clientError || !client) throw new Error("Could not persist payment customer");
               if (client) {
                 const clientId = String(client.id);
                 await db.from("payments").insert({
@@ -202,6 +207,7 @@ export const Route = createFileRoute("/api/v1/webhooks/stripe")({
               }
             }
           } else if (event.type === "invoice.paid") {
+            if (obj["currency"] !== "usd") return Response.json({ ok: true, ignored: "unsupported_currency", request_id: requestId });
             const subId = typeof obj["subscription"] === "string" ? obj["subscription"] : null;
             const invoiceId = typeof obj["id"] === "string" ? obj["id"] : null;
             const amountPaid = typeof obj["amount_paid"] === "number" ? obj["amount_paid"] : 0;
