@@ -1,3 +1,4 @@
+import {BrandKnowledgePanel} from "@/components/studio/BrandKnowledgePanel";
 import {BrandMaterialsPanel} from "@/components/studio/BrandMaterialsPanel";
 import { CustomerBrandLibrary } from "@/components/studio/CustomerBrandLibrary";
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
@@ -382,6 +383,7 @@ function Account() {
       </div>
 
       <BrandMaterialsPanel/>
+      {savedDna&&<BrandKnowledgePanel/>}
       <div id="business-discovery" className="scroll-mt-28">{savedDna ? <BrandDiscoveryPanel key={savedDna.brand_name} dna={savedDna} /> : <p className="mt-6 text-sm text-muted-foreground">Save your brand profile first to unlock personalised discovery.</p>}</div>
       <CustomerBrandLibrary brands={brandsQuery.data??[]} projects={projects} error={brandsQuery.error?.message} loading={brandsQuery.isPending}/>
       {/* Customer Project Plans & Studio Progress */}

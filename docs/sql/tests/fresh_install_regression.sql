@@ -278,3 +278,23 @@ begin
  if public.customer_credit_balance(u)<>before_count-7 then raise exception 'updated price not enforced'; end if;
 end $$;
 select 'Authoritative catalogue price regression checks passed' as result;
+
+do $$
+declare u uuid:='00000000-0000-4000-8000-000000000022'; a uuid:='00000000-0000-4000-8000-000000000021'; b uuid; v integer;
+begin
+ insert into public.customer_brands(user_id,brand_name) values(u,'Knowledge fixture') returning id into b;
+ v:=public.save_brand_knowledge(u,b,0,'[{"layer":"business","text":"Confirmed goal","source":"Client brief","status":"confirmed"}]');
+ if v<>1 then raise exception 'knowledge revision missing'; end if;
+ begin
+  perform public.save_brand_knowledge(u,b,0,'[]');
+  raise exception 'expected stale revision';
+ exception when others then if sqlerrm<>'knowledge_changed' then raise; end if; end;
+ begin
+  perform public.save_brand_knowledge(a,b,1,'[]');
+  raise exception 'expected brand isolation';
+ exception when others then if sqlerrm<>'brand_unavailable' then raise; end if; end;
+ v:=public.save_brand_knowledge(u,b,1,'[{"layer":"business","text":"Updated goal","source":"Client interview","status":"confirmed"}]');
+ if v<>2 or (select count(*) from public.brand_knowledge_versions where user_id=u and brand_id=b)<>2 then raise exception 'knowledge history missing'; end if;
+ if has_table_privilege('authenticated','public.brand_knowledge_versions','select') then raise exception 'knowledge exposed'; end if;
+end $$;
+select 'Brand knowledge version regression checks passed' as result;

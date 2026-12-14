@@ -57,6 +57,7 @@ export async function createProductionBible(params: {
   brief: string;
   brandId?:string|undefined;
   referenceIds?:string[]|undefined;
+  knowledgeRevision?:number|null|undefined;
 }): Promise<{ id: string; scenes: SceneSpec[] }> {
   const chained:SceneSpec[]=buildCinemaDraft(params.brief,Object.entries(params.visualIdentity).map(([key,value])=>key+": "+value).join("\n"));
 
@@ -66,6 +67,7 @@ export async function createProductionBible(params: {
       user_id: params.userId,
       brand_id:params.brandId??null,
       reference_ids:params.referenceIds??[],
+      dna_knowledge_revision:params.knowledgeRevision??null,
       title: params.title,
       aspect_ratio: params.aspectRatio,
       visual_identity: params.visualIdentity,
