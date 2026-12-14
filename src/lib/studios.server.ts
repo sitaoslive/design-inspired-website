@@ -24,10 +24,12 @@ import {
   getFalRequestStatus,
   getLtxGenerationStatus,
   runFalModel,
+  runLtxStudioRender,
 } from "@/services/external-adapters.server";
 import { sendTelegramAlert } from "@/services/telegram.server";
 import {getStudioPrice,getStudioPrices} from "./studio-prices.server";
 import { requireCustomerUserId } from "./customer-auth.server";
+import { requireCinemaAccess } from "./cinema.server";
 
 export { uploadBrandMaterial, listBrandMaterials } from "./brand-materials.server";
 export { listCinemaPlans, saveCinemaScene, listCinemaRenders, submitCinemaRender, checkCinemaRender } from "./cinema.server";
