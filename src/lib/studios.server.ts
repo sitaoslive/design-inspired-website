@@ -181,12 +181,21 @@ export async function runCustomerStudioJob(input: {
     );
   }
 
+  let projectContext = "";
+  if (input.projectId) {
+    const { data: project, error } = await db.from("customer_projects").select("brand_name,title,goals").eq("id", input.projectId).eq("user_id", userId).maybeSingle();
+    if (error || !project) throw new Error("Project unavailable");
+    projectContext = "\nProject context: " + JSON.stringify(project);
+  }
+  const qualityMode = extras.entitlement.allowManualQualitySelection ? (input.qualityMode ?? "PRO") : "PRO";
   const dnaContext = extras.brandDna
     ? `Brand DNA:\n- Brand: ${extras.brandDna.brand_name}\n- Audience: ${extras.brandDna.audience}\n- Tone: ${extras.brandDna.tone}\n- Colors: ${extras.brandDna.colors}\n- Visual style: ${extras.brandDna.visual_style}`
     : "Brand DNA: Not configured yet.";
 
-  const reusableAssets = extras.assets
-    .slice(0, 3)
+  const assetQuery = db.from("studio_assets").select("studio,asset_type,title,content_text").eq("user_id", userId);
+  const { data: projectAssets, error: contextError } = await (input.projectId ? assetQuery.eq("project_id", input.projectId) : assetQuery.is("project_id", null)).order("created_at", { ascending: false }).limit(3);
+  if (contextError) throw new Error("Unable to verify project context");
+  const reusableAssets = (projectAssets ?? [])
     .map((a) => `- [${a.studio} · ${a.asset_type}] ${a.title}: ${(a.content_text ?? "").slice(0, 260)}`)
     .join("\n");
   const reuseContext = reusableAssets ? `\n\nPrior Approved/Generated Assets to Reuse:\n${reusableAssets}` : "";
@@ -217,10 +226,10 @@ export async function runCustomerStudioJob(input: {
       userId,
       ...(input.projectId ? { projectId: input.projectId } : {}),
       taskCategory: input.studio === "Cinema Studio" ? "scriptwriting" : "creative_direction",
-      routingMode: mapCustomerModeToRouting(input.qualityMode ?? "PRO"),
-      instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${dnaContext}${reuseContext}`,
+      routingMode: mapCustomerModeToRouting(qualityMode),
+      instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${dnaContext}${projectContext}${reuseContext}`,
       prompt: input.prompt,
-      cacheKey: `studio:${userId}:${input.studio}:${input.qualityMode ?? "PRO"}:${input.prompt.trim().toLowerCase()}`,
+      cacheKey: JSON.stringify(["studio-v2", userId, input.projectId ?? null, input.studio, qualityMode, dnaContext, projectContext, reuseContext, input.prompt]),
     });
 
     const quality = evaluateDeterministicAssetQuality({
