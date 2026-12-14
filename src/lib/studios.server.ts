@@ -1,3 +1,4 @@
+import { mapCustomerBrand } from "./customer-brands.server";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { getRequest } from "@tanstack/react-start/server";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
@@ -171,6 +172,7 @@ export async function runCustomerStudioJob(input: {
   prompt: string;
   qualityMode?: CustomerQualityMode;
   projectId?: string;
+  brandId?: string;
 }): Promise<{
   jobId: string;
   assetId: string;
@@ -198,21 +200,31 @@ export async function runCustomerStudioJob(input: {
   }
 
   let projectContext = "";
-  let sameBrand = true;
+  let brandId=input.brandId??null;
+  let dna=extras.brandDna;
   if (input.projectId) {
-    const { data: project, error } = await db.from("customer_projects").select("brand_name,title,goals").eq("id", input.projectId).eq("user_id", userId).maybeSingle();
+    const { data: project, error } = await db.from("customer_projects").select("brand_id,brand_name,title,goals").eq("id", input.projectId).eq("user_id", userId).maybeSingle();
     if (error || !project) throw new Error("Project unavailable");
     projectContext = "\nProject context: " + JSON.stringify(project);
-    sameBrand = project.brand_name.trim().toLowerCase() === extras.brandDna?.brand_name.trim().toLowerCase();
+    const projectBrandId=typeof project.brand_id==="string"?project.brand_id:null;
+    if(input.brandId&&input.brandId!==projectBrandId)throw new Error("Selected brand does not match project");
+    brandId=projectBrandId;
+    if(!brandId&&String(project.brand_name).trim().toLowerCase()!==dna?.brand_name.trim().toLowerCase())dna=null;
+  }
+  if(brandId){
+    const {data:brand,error}=await db.from("customer_brands").select("*").eq("id",brandId).eq("user_id",userId).single();
+    if(error||!brand)throw new Error("Brand unavailable");
+    dna=mapCustomerBrand(brand);
   }
   const qualityMode = extras.entitlement.allowManualQualitySelection ? (input.qualityMode ?? "PRO") : "PRO";
-  const dnaContext = sameBrand && extras.brandDna
-    ? `Brand DNA:\n- Brand: ${extras.brandDna.brand_name}\n- Audience: ${extras.brandDna.audience}\n- Tone: ${extras.brandDna.tone}\n- Colors: ${extras.brandDna.colors}\n- Visual style: ${extras.brandDna.visual_style}`
+  const dnaContext = dna
+    ? `Brand DNA:\n- Brand: ${dna.brand_name}\n- Audience: ${dna.audience}\n- Tone: ${dna.tone}\n- Colors: ${dna.colors}\n- Visual style: ${dna.visual_style}`
     : "Brand DNA: Not configured yet.";
 
-  const discovery = sameBrand ? extras.brandDna?.discovery : undefined;
+  const discovery = dna?.discovery;
   const discoveryContext = discovery ? "\nCustomer-provided business discovery: " + JSON.stringify(buildDiscovery(discovery.industry, discovery.answers).confirmed) : "";
-  const assetQuery = db.from("studio_assets").select("studio,asset_type,title,content_text").eq("user_id", userId);
+  const ownedAssets = db.from("studio_assets").select("studio,asset_type,title,content_text").eq("user_id", userId);
+  const assetQuery=brandId?ownedAssets.eq("brand_id",brandId):ownedAssets.is("brand_id",null);
   const { data: projectAssets, error: contextError } = await (input.projectId ? assetQuery.eq("project_id", input.projectId) : assetQuery.is("project_id", null)).order("created_at", { ascending: false }).limit(3);
   if (contextError) throw new Error("Unable to verify project context");
   const reusableAssets = (projectAssets ?? [])
@@ -225,6 +237,7 @@ export async function runCustomerStudioJob(input: {
     .insert({
       user_id: userId,
       project_id: input.projectId || null,
+      brand_id:brandId,
       studio: input.studio,
       prompt: input.prompt,
       model: "openai/gpt-6.1-sol",
@@ -249,7 +262,7 @@ export async function runCustomerStudioJob(input: {
       routingMode: mapCustomerModeToRouting(qualityMode),
       instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${dnaContext}${discoveryContext}${projectContext}${reuseContext}`,
       prompt: input.prompt,
-      cacheKey: JSON.stringify(["studio-v2", userId, input.projectId ?? null, input.studio, qualityMode, dnaContext, discoveryContext, projectContext, reuseContext, input.prompt]),
+      cacheKey: JSON.stringify(["studio-v3", userId, brandId,input.projectId ?? null, input.studio, qualityMode, dnaContext, discoveryContext, projectContext, reuseContext, input.prompt]),
     });
 
     const quality = evaluateDeterministicAssetQuality({
