@@ -50,7 +50,7 @@ export function analyzeRevenueGap(input: {
   }
   if (gapCents > 0) {
     recoveryActions.push(
-      `Focus pipeline on Campaign Packs ($2,497) and Retainers ($3,500/mo) — highest margin & fastest path to close $${(gapCents / 100).toFixed(0)} gap without increasing outreach spam.`,
+      `Review catalogue offers against available delivery capacity and verified conversion rates to address the ${(gapCents / 100).toFixed(0)} gap. Do not treat estimated margins as realized profit.`,
     );
   } else {
     recoveryActions.push("Monthly $40,000 target achieved — prioritize retention and high-margin retainers.");
@@ -65,4 +65,27 @@ export function analyzeRevenueGap(input: {
     recommendedMix,
     recoveryActions,
   };
+}
+
+/** Capacity-constrained scenario, not a revenue forecast or authorization to sell. */
+export function planRevenueRecovery(input: {
+  gapCents: number;
+  availableUnits: Readonly<Record<string, number>>;
+  minimumMarginPct?: number;
+}) {
+  if (!Number.isSafeInteger(input.gapCents) || input.gapCents < 0) throw new Error("Invalid revenue gap");
+  let remaining = input.gapCents;
+  const allocations: Array<{ code: string; units: number; potentialRevenueCents: number; estimatedCostCents: number }> = [];
+  const offers = [...UNIVERSAL_SERVICE_CATALOGUE].filter(s => s.priceUsdCents > 0 && calculateServiceMarginPct(s) >= (input.minimumMarginPct ?? 65))
+    .sort((a,b) => calculateServiceMarginPct(b)-calculateServiceMarginPct(a) || b.priceUsdCents-a.priceUsdCents);
+  for (const offer of offers) {
+    const capacity = input.availableUnits[offer.code] ?? 0;
+    if (!Number.isSafeInteger(capacity) || capacity < 0) throw new Error("Invalid delivery capacity");
+    const units = Math.min(capacity, Math.ceil(remaining / offer.priceUsdCents));
+    if (!units) continue;
+    const potentialRevenueCents = units * offer.priceUsdCents;
+    allocations.push({ code: offer.code, units, potentialRevenueCents, estimatedCostCents: units * offer.estimatedInternalCostCents });
+    remaining = Math.max(0, remaining - potentialRevenueCents);
+  }
+  return { allocations, uncoveredGapCents: remaining, potentialRevenueCents: allocations.reduce((sum,a)=>sum+a.potentialRevenueCents,0), requiresApproval: true as const };
 }
