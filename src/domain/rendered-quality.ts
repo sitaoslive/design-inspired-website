@@ -5,17 +5,19 @@ const criterion = z.object({
   score: z.number().int().min(0).max(5),
   observation: z.string().min(3).max(350),
 });
-export const renderedQualitySchema = z.object({
-  composition: criterion,
-  realism: criterion,
-  subjectConsistency: criterion,
-  lighting: criterion,
-  typography: criterion,
-  briefAlignment: criterion,
-  criticalDefects: z.array(z.string().min(3).max(350)).max(10),
-  uncertainty: z.array(z.string().min(3).max(350)).max(10),
-  correction: z.string().max(1200),
-}).strict();
+export const renderedQualitySchema = z
+  .object({
+    composition: criterion,
+    realism: criterion,
+    subjectConsistency: criterion,
+    lighting: criterion,
+    typography: criterion,
+    briefAlignment: criterion,
+    criticalDefects: z.array(z.string().min(3).max(350)).max(10),
+    uncertainty: z.array(z.string().min(3).max(350)).max(10),
+    correction: z.string().max(1200),
+  })
+  .strict();
 
 export function assessRenderedQuality(raw: unknown) {
   const report = renderedQualitySchema.parse(raw);
@@ -25,7 +27,8 @@ export function assessRenderedQuality(raw: unknown) {
       report.subjectConsistency.score * 25 +
       report.lighting.score * 10 +
       report.typography.score * 10 +
-      report.briefAlignment.score * 20) / 5,
+      report.briefAlignment.score * 20) /
+      5,
   );
   const needsReview =
     report.criticalDefects.length > 0 ||
@@ -33,7 +36,11 @@ export function assessRenderedQuality(raw: unknown) {
     report.subjectConsistency.score < 4 ||
     report.briefAlignment.score < 4 ||
     score < 85;
-  return { report, score, disposition: needsReview ? "needs_review" as const : "candidate_for_approval" as const };
+  return {
+    report,
+    score,
+    disposition: needsReview ? ("needs_review" as const) : ("candidate_for_approval" as const),
+  };
 }
 
 export const VISION_INSTRUCTIONS =
