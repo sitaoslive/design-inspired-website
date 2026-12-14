@@ -69,10 +69,10 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
 
-  const [{ data: dna, error: dnaErr }, { data: ledger, error: ledgerErr }, { data: planSel, error: planErr }, { data: assets }, { data: mediaJobs, error: mediaJobsError }] =
+  const [{ data: dna, error: dnaErr }, { data: ledgerBalance, error: ledgerErr }, { data: planSel, error: planErr }, { data: assets }, { data: mediaJobs, error: mediaJobsError }] =
     await Promise.all([
       db.from("brand_dna").select("*").eq("user_id", userId).maybeSingle(),
-      db.from("credit_ledger").select("delta").eq("user_id", userId),
+      db.rpc("customer_credit_balance",{p_user:userId}),
       db.from("customer_access_grants").select("plan_slug").eq("user_id", userId).gt("expires_at",new Date().toISOString()).maybeSingle(),
       db
         .from("studio_assets")
@@ -91,13 +91,8 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   }
 
   if (ledgerErr || planErr || dnaErr) throw new Error("Unable to verify customer credits, brand or access grant");
-  const ledgerRows = ledger ?? [];
-  let creditsBalance = 0;
-  if (ledgerRows.length > 0) {
-    for (const r of ledgerRows) {
-      creditsBalance += Number(r.delta ?? 0);
-    }
-  }
+  const creditsBalance = Number(ledgerBalance);
+  if (!Number.isSafeInteger(creditsBalance)) throw new Error("Could not verify credit balance");
 
   const brandDna: BrandDnaRow | null = dna
     ? {
