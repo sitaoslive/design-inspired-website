@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requirePlatformOwner } from "./admin-settings.server";
 import { getHqBinding } from "@/services/trinity-growth.server";
 import { dailyContentSchema } from "@/domain/content-autopilot";
+import { approvedMediaUrl, socialChannelSchema } from "@/domain/social-post";
 import { prepareDailyContent } from "@/services/content-autopilot.server";
 import { checkRateLimitEdge } from "./rate-limit.server";
 
@@ -58,4 +59,29 @@ export const requestDailyRenderFn = createServerFn({ method: "POST" })
     });
     if (r.error) throw new Error("Render request not created. Check approval budget.");
     return z.object({ graphId: z.string().uuid(), status: z.string() }).parse(r.data);
+  });
+
+export const prepareContentPublicationFn = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({
+    id: z.string().uuid(),
+    channel: socialChannelSchema,
+    assetUrl: z.string().url().max(2000),
+    privacy: z.enum(["private", "unlisted", "public"]),
+    madeForKids: z.boolean(),
+    syntheticMedia: z.boolean(),
+    scheduledFor: z.string().datetime(),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const ctx = await hq();
+    const account = data.channel === "instagram" ? process.env["TRINITY_INSTAGRAM_ACCOUNT_ID"] : process.env["TRINITY_YOUTUBE_CHANNEL_ID"];
+    if (!account) throw new Error("Configure the destination account first.");
+    const asset = approvedMediaUrl(data.assetUrl, process.env["TRINITY_SOCIAL_MEDIA_ORIGIN"] ?? "");
+    if (!asset) throw new Error("Upload the inspected MP4 to the approved media origin first.");
+    const result = await ctx.db.rpc("prepare_trinity_content_publication", {
+      p_workspace: ctx.workspaceId, p_actor: ctx.userId, p_plan: data.id, p_channel: data.channel,
+      p_account: account, p_asset: asset, p_privacy: data.channel === "instagram" ? "public" : data.privacy,
+      p_kids: data.madeForKids, p_synthetic: data.syntheticMedia, p_schedule: data.scheduledFor,
+    });
+    if (result.error) throw new Error("Publication draft not saved. Verify the completed render, media, schedule and migration 0072.");
+    return z.object({ id: z.string().uuid(), status: z.string(), created: z.boolean() }).parse(result.data);
   });

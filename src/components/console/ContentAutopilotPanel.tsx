@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
+import { ContentPublicationHandoff } from "./ContentPublicationHandoff";
 import {
   listDailyContentFn,
   prepareDailyContentFn,
@@ -131,12 +132,15 @@ export function ContentAutopilotPanel() {
                 </form>
               )}
               {item.graph_id && (
+                <>
                 <p>
                   Render request recorded.{" "}
                   <Link to="/console/trinity" className="text-primary underline">
                     Review NEXUS
                   </Link>
                 </p>
+                <ContentPublicationHandoff planId={item.id} />
+                </>
               )}
             </div>
           )}

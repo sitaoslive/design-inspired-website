@@ -421,3 +421,24 @@ begin
  if not exists(select 1 from public.budget_reservations where graph_id=g and status='reserved') then raise exception 'research cost released before verification'; end if;
 end $$;
 select 'NEXUS Apify recovery regression passed' as result;
+
+\ir ../migrations/20260101000072_trinity_content_publication_handoff.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; p uuid; g uuid; r jsonb; draft uuid;
+begin
+ select id,graph_id into p,g from public.trinity_content_plans where workspace_id=w and graph_id is not null order by created_at desc limit 1;
+ update public.trinity_content_plans set plan=plan||'{"hook":"Fixture hook","instagramCaption":"Fixture caption","youtubeTitle":"Fixture title","youtubeDescription":"Fixture description"}'::jsonb where id=p;
+ begin
+ perform public.prepare_trinity_content_publication(w,a,p,'instagram','fixture-account','https://example.com/approved/test.mp4','public',false,true,now());
+ raise exception 'publication bypassed render verification';
+ exception when others then if sqlerrm<>'render_requires_reconciliation' then raise; end if; end;
+ update public.nexus_task_graphs set status='completed' where id=g;
+ update public.nexus_task_nodes set status='completed',provider_reconciled_at=now(),provider_observation='{"state":"result_available","resultUrl":"https://example.com/render.mp4"}' where graph_id=g and capability_id='ltx_video';
+ r:=public.prepare_trinity_content_publication(w,a,p,'instagram','fixture-account','https://example.com/approved/test.mp4','public',false,true,now());
+ draft:=(r->>'id')::uuid;
+ if r->>'created'<>'true' or r->>'status'<>'draft' then raise exception 'draft not created'; end if;
+ r:=public.prepare_trinity_content_publication(w,a,p,'instagram','fixture-account','https://example.com/approved/test.mp4','public',false,true,now());
+ if r->>'created'<>'false' or (r->>'id')::uuid is distinct from draft then raise exception 'duplicate content publication'; end if;
+ if not exists(select 1 from public.trinity_social_posts where id=draft and status='draft' and approved_at is null and caption='Fixture caption') then raise exception 'publication bypassed review or lost caption'; end if;
+end $$;
+select 'TRINITY content publication handoff regression passed' as result;
