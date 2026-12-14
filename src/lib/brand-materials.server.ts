@@ -1,5 +1,6 @@
 import { requireCustomerUserId } from "./customer-auth.server";
 import { getConsoleAdminClient } from "@/services/supabase-console.server";
+import { decodeBase64, hasBytePrefix, readAscii } from "./base64.server";
 import { visualProfileSchema, semanticReferenceSchema, type VisualProfile, type SemanticReference } from "@/domain/visual-reference";
 
 const ALLOWED_BRAND_MIME = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);
@@ -15,13 +16,14 @@ export async function uploadBrandMaterial(input: {
   if (!ALLOWED_BRAND_MIME.has(input.mimeType)) {
     throw new Error("Unsupported file type. Upload PNG, JPG, WEBP, or PDF.");
   }
-  if(input.base64Data.length>6990508||!/^[A-Za-z0-9+/]+={0,2}$/.test(input.base64Data)||input.base64Data.length%4!==0)throw new Error("Invalid file data or file exceeds 5 MB");
-  const bytes = Buffer.from(input.base64Data, "base64");
-  if (bytes.byteLength === 0 || bytes.byteLength > 5 * 1024 * 1024) {
-    throw new Error("File size must be between 1 byte and 5 MB.");
-  }
-
-  const matches = input.mimeType==="image/png"?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):input.mimeType==="image/jpeg"?bytes.subarray(0,3).equals(Buffer.from([255,216,255])):input.mimeType==="image/webp"?bytes.subarray(0,4).toString()==="RIFF"&&bytes.subarray(8,12).toString()==="WEBP":bytes.subarray(0,5).toString()==="%PDF-";
+  const bytes = decodeBase64(input.base64Data, 5 * 1024 * 1024);
+  const matches = input.mimeType === "image/png"
+    ? hasBytePrefix(bytes, [137, 80, 78, 71, 13, 10, 26, 10])
+    : input.mimeType === "image/jpeg"
+      ? hasBytePrefix(bytes, [255, 216, 255])
+      : input.mimeType === "image/webp"
+        ? readAscii(bytes, 0, 4) === "RIFF" && readAscii(bytes, 8, 12) === "WEBP"
+        : readAscii(bytes, 0, 5) === "%PDF-";
   if(!matches)throw new Error("File contents do not match the selected file type");
   const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
   const db = getConsoleAdminClient();
