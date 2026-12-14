@@ -1,5 +1,7 @@
 \set ON_ERROR_STOP on
 -- Disposable PostgreSQL fixture, following the credit and multibrand tests.
+-- Supabase service_role has BYPASSRLS. Reproduce that property in this isolated fixture.
+alter role service_role bypassrls;
 alter table public.workspaces add column timezone text not null default 'America/Bogota';
 alter table public.workspaces add column monthly_revenue_target_cents int not null default 4000000;
 create table public.payments(workspace_id uuid,amount_usd_cents int,refunded_usd_cents int,paid_at timestamptz);
