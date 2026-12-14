@@ -52,9 +52,7 @@ export function ContentSprintPanel() {
             checkout.mutate({
               requestId: id,
               brief: parsed.data,
-              attribution: cleanAttribution(
-                Object.fromEntries(new URLSearchParams(window.location.search)),
-              ),
+              attribution: captureCampaignLabels(),
             });
           }}
         >

@@ -211,8 +211,8 @@ do $$
 declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; p uuid; job jsonb; tok uuid;
 begin
  if has_function_privilege('authenticated','public.claim_trinity_social(uuid)','execute') then raise exception 'social execution exposed'; end if;
- insert into public.trinity_social_posts(workspace_id,owner_id,channel,title,caption,asset_url,campaign,privacy,made_for_kids,synthetic_media,scheduled_for)
- values(w,a,'instagram','Fixture','Fixture approved caption','https://media.example.com/approved/v1.mp4','fixture','public',false,true,now()) returning id into p;
+ insert into public.trinity_social_posts(workspace_id,owner_id,channel,account_id,title,caption,asset_url,campaign,privacy,made_for_kids,synthetic_media,scheduled_for)
+ values(w,a,'instagram','123456','Fixture','Fixture approved caption','https://media.example.com/approved/v1.mp4','fixture','public',false,true,now()) returning id into p;
  if public.claim_trinity_social(a) is not null then raise exception 'unapproved publication claimed'; end if;
  update public.trinity_social_posts set status='approved',approved_at=now() where id=p;
  job:=public.claim_trinity_social(a); tok:=(job->>'token')::uuid;

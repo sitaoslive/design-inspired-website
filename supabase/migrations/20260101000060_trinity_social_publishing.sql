@@ -4,6 +4,7 @@ create table if not exists public.trinity_social_posts (
  workspace_id uuid not null references public.workspaces(id) on delete restrict,
  owner_id uuid not null references auth.users(id) on delete restrict,
  channel text not null check(channel in ('instagram','youtube')),
+ account_id text not null check(length(account_id) between 1 and 200),
  title text not null check(length(title) between 1 and 100),
  caption text not null check(length(caption) between 1 and 2200),
  asset_url text not null check(length(asset_url) between 1 and 2000),

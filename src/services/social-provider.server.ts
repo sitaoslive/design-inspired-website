@@ -59,8 +59,9 @@ export async function probeSocialConnection(channel: SocialDraft["channel"]) {
   }
 }
 
-export async function createInstagramContainer(post: SocialDraft) {
+export async function createInstagramContainer(post: SocialDraft, accountId: string) {
   const cfg = await instagramAccount();
+  if (cfg.account !== accountId) throw new Error("Approved account changed");
   const url = approvedMediaUrl(post.assetUrl, process.env["TRINITY_SOCIAL_MEDIA_ORIGIN"] ?? "");
   if (!url) throw new Error("Media origin not approved");
   const result = await jsonRequest(cfg.base + cfg.account + "/media", cfg.token, new URLSearchParams({
@@ -69,8 +70,9 @@ export async function createInstagramContainer(post: SocialDraft) {
   return z.object({ id }).parse(result).id;
 }
 
-export async function advanceInstagramContainer(container: string) {
+export async function advanceInstagramContainer(container: string, accountId: string) {
   const cfg = await instagramAccount();
+  if (cfg.account !== accountId) throw new Error("Approved account changed");
   const containerId = id.parse(container);
   const status = z.object({ status_code: z.string() }).parse(await jsonRequest(cfg.base + containerId + "?fields=status_code", cfg.token)).status_code;
   if (status === "IN_PROGRESS") return { state: "waiting" as const };
@@ -106,8 +108,9 @@ async function loadApprovedVideo(raw: string) {
   return bytes;
 }
 
-export async function uploadYoutubeVideo(post: SocialDraft) {
+export async function uploadYoutubeVideo(post: SocialDraft, accountId: string) {
   const cfg = await youtubeAccount();
+  if (cfg.channel !== accountId) throw new Error("Approved account changed");
   const video = await loadApprovedVideo(post.assetUrl);
   const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(20000),
@@ -139,16 +142,18 @@ function count(value: string | undefined) {
   return value !== undefined && Number.isSafeInteger(Number(value)) ? Number(value) : null;
 }
 
-export async function readSocialMetrics(channel: SocialDraft["channel"], providerId: string) {
+export async function readSocialMetrics(channel: SocialDraft["channel"], providerId: string, accountId: string) {
   const post = id.parse(providerId);
   if (channel === "instagram") {
     const cfg = await instagramAccount();
+    if (cfg.account !== accountId) throw new Error("Approved account changed");
     const data = z.object({ id, like_count: z.number().int().nonnegative().optional(), comments_count: z.number().int().nonnegative().optional() })
       .parse(await jsonRequest(cfg.base + post + "?fields=id,like_count,comments_count", cfg.token));
     if (data.id !== post) throw new Error("Instagram media mismatch");
     return { likes: data.like_count ?? null, comments: data.comments_count ?? null, views: null };
   }
   const cfg = await youtubeAccount();
+  if (cfg.channel !== accountId) throw new Error("Approved account changed");
   const data = z.object({ items: z.array(z.object({
     id, snippet: z.object({ channelId: z.string() }),
     statistics: z.object({ viewCount: z.string().regex(/^\d+$/).optional(), likeCount: z.string().regex(/^\d+$/).optional(), commentCount: z.string().regex(/^\d+$/).optional() }),

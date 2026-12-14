@@ -12,7 +12,7 @@ export async function runSocialWorkerTick() {
   if (claim.error) throw new Error("Social queue unavailable");
   if (!claim.data) return { enabled: true, processed: 0 };
   const row = z.object({
-    id: z.string().uuid(), token: z.string().uuid(), channel: z.string(), title: z.string(), caption: z.string(),
+    id: z.string().uuid(), token: z.string().uuid(), channel: z.string(), account_id: z.string().min(1), title: z.string(), caption: z.string(),
     asset_url: z.string(), campaign: z.string(), privacy: z.string(), made_for_kids: z.boolean(),
     synthetic_media: z.boolean(), scheduled_for: z.string(), provider_container_id: z.string().nullable(),
   }).parse(claim.data);
@@ -28,15 +28,15 @@ export async function runSocialWorkerTick() {
     });
     if (post.channel === "instagram") {
       if (!container) {
-        container = await createInstagramContainer(post);
+        container = await createInstagramContainer(post, row.account_id);
         status = "waiting";
       } else {
-        const outcome = await advanceInstagramContainer(container);
+        const outcome = await advanceInstagramContainer(container, row.account_id);
         status = outcome.state;
         if (outcome.state === "posted") provider = outcome.providerId;
       }
     } else {
-      provider = await uploadYoutubeVideo(post);
+      provider = await uploadYoutubeVideo(post, row.account_id);
       status = "posted";
     }
   } catch {

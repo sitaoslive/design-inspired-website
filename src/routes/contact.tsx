@@ -61,9 +61,7 @@ function Contact() {
           topic,
           message,
           requestId: id,
-          attribution: cleanAttribution(
-            Object.fromEntries(new URLSearchParams(window.location.search)),
-          ),
+          attribution: captureCampaignLabels(),
         },
       }),
     onSuccess: () => {
