@@ -1,3 +1,53 @@
+-- Fresh-install bundle only. Existing environments must apply only missing migrations after backup and staging verification.
+-- Includes customer plans and console migrations through 0011.
+create table if not exists public.plans (
+  slug text primary key,
+  name text not null,
+  monthly_price_cents integer,
+  tagline text not null default '',
+  features text[] not null default '{}',
+  featured boolean not null default false,
+  sort_order integer not null default 0
+);
+alter table public.plans enable row level security;
+drop policy if exists "Plans are public" on public.plans;
+create policy "Plans are public" on public.plans for select to anon, authenticated using (true);
+grant select on public.plans to anon, authenticated;
+
+insert into public.plans (slug, name, monthly_price_cents, tagline, features, featured, sort_order) values
+('spark','Spark',4900,'Creators and small brands getting started', array['Image & Social Studios','Trinity DNA brand profile','Monthly creative credits','Email support'], false, 1),
+('director','Director',9900,'Growing brands producing every week', array['Everything in Spark','Cinema & Website Studios','Campaign Studio','Priority rendering'], true, 2),
+('studio','Studio',19900,'Marketing teams and multi-brand companies', array['Everything in Director','Sound Lab & 3D Studio','Team seats & roles','Industry Intelligence'], false, 3) on conflict (slug) do nothing;
+
+create table if not exists public.plan_selections (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  plan_slug text not null references public.plans(slug),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists plan_selections_plan_slug_idx on public.plan_selections (plan_slug);
+alter table public.plan_selections enable row level security;
+drop policy if exists "Own selection read" on public.plan_selections;
+create policy "Own selection read" on public.plan_selections for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists "Own selection insert" on public.plan_selections;
+create policy "Own selection insert" on public.plan_selections for insert to authenticated with check (user_id = (select auth.uid()));
+drop policy if exists "Own selection update" on public.plan_selections;
+create policy "Own selection update" on public.plan_selections for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+grant select, insert, update on public.plan_selections to authenticated;
+
+create or replace function public.handle_new_user_plan() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare p text := new.raw_user_meta_data->>'plan';
+begin
+  if p is not null and exists (select 1 from public.plans where slug = p) then
+    insert into public.plan_selections (user_id, plan_slug) values (new.id, p) on conflict (user_id) do nothing;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.handle_new_user_plan() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created_plan on auth.users;
+create trigger on_auth_user_created_plan after insert on auth.users for each row execute function public.handle_new_user_plan();
+
 -- Trinity Studio Console + Intelligence Core Schema
 -- Apply via Lovable / Supabase SQL Editor so src/integrations/supabase/types.ts stays in sync.
 
@@ -1049,3 +1099,163 @@ alter table public.budget_reservations enable row level security;
 drop policy if exists budget_res_member_read on public.budget_reservations;
 create policy budget_res_member_read on public.budget_reservations
   for select to authenticated using (public.is_member(workspace_id));
+
+
+-- Source: 0007_atomic_studio_credits.sql
+begin;
+alter table public.credit_ledger add column if not exists studio_job_id uuid references public.studio_jobs(id);
+create unique index if not exists credit_ledger_studio_job_once on public.credit_ledger(studio_job_id) where studio_job_id is not null;
+create or replace function public.reserve_studio_credits(p_user uuid, p_job uuid, p_cost integer)
+returns boolean language plpgsql security invoker set search_path = public, pg_temp as $$
+begin
+  if p_cost is null or p_cost <= 0 then raise exception 'Invalid credit cost'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_user::text, 0));
+  if not exists (select 1 from public.studio_jobs where id=p_job and user_id=p_user and estimated_credits=p_cost and status='running') then return false; end if;
+  if exists (select 1 from public.credit_ledger where studio_job_id=p_job) then return false; end if;
+  if (select coalesce(sum(delta),0) from public.credit_ledger where user_id=p_user) < p_cost then return false; end if;
+  insert into public.credit_ledger(user_id,delta,reason,studio,studio_job_id)
+    select p_user,-p_cost,'studio_generation:' || studio,studio,p_job from public.studio_jobs where id=p_job;
+  return true;
+end;
+$$;
+revoke all on function public.reserve_studio_credits(uuid,uuid,integer) from public, anon, authenticated;
+grant execute on function public.reserve_studio_credits(uuid,uuid,integer) to service_role;
+commit;
+
+
+-- Source: 0008_atomic_nexus_budget.sql
+begin;
+create or replace function public.reserve_nexus_budget(p_workspace uuid,p_graph uuid,p_cents integer)
+returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
+declare cfg public.neokens_gateway_config%rowtype; reserved bigint; spent bigint; rid uuid; period_start timestamptz; lim integer;
+begin
+ if p_cents is null or p_cents < 0 then return jsonb_build_object('reserved',false,'reason','invalid_cost'); end if;
+ perform pg_advisory_xact_lock(hashtextextended('nexus:'||p_workspace::text,0));
+ select * into cfg from public.neokens_gateway_config where workspace_id=p_workspace for update;
+ if not found or cfg.daily_limit_cents=0 or cfg.weekly_limit_cents=0 or cfg.monthly_limit_cents=0 then return jsonb_build_object('reserved',false,'reason','budget_disabled_or_unconfigured'); end if;
+ if p_graph is not null and not exists(select 1 from public.nexus_task_graphs where id=p_graph and workspace_id=p_workspace) then return jsonb_build_object('reserved',false,'reason','invalid_graph'); end if;
+ select coalesce(sum(reserved_cents),0) into reserved from public.budget_reservations where workspace_id=p_workspace and status='reserved';
+ for period_start,lim in select * from (values (date_trunc('day',now(),'UTC'),cfg.daily_limit_cents),(date_trunc('week',now(),'UTC'),cfg.weekly_limit_cents),(date_trunc('month',now(),'UTC'),cfg.monthly_limit_cents)) as periods(start_at,cap)
+ loop
+ select coalesce(sum(coalesce(actual_cost_usd_cents,estimated_cost_usd_cents,0)),0) into spent from public.ai_execution_logs where workspace_id=p_workspace and created_at>=period_start;
+ if spent+reserved+p_cents>lim then return jsonb_build_object('reserved',false,'reason','budget_limit_exceeded'); end if;
+ end loop;
+ if p_cents=0 then return jsonb_build_object('reserved',true); end if;
+ insert into public.budget_reservations(workspace_id,graph_id,reserved_cents,status) values(p_workspace,p_graph,p_cents,'reserved') returning id into rid;
+ return jsonb_build_object('reserved',true,'reservationId',rid);
+end;
+$$;
+revoke all on function public.reserve_nexus_budget(uuid,uuid,integer) from public,anon,authenticated;
+grant execute on function public.reserve_nexus_budget(uuid,uuid,integer) to service_role;
+commit;
+
+
+-- Source: production_media_job_ownership.sql
+-- Apply before deploying the corresponding studio server change.
+create table if not exists public.studio_media_jobs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  studio_job_id uuid not null,
+  provider text not null check (provider in ('ltx_studio','fal_ai')),
+  provider_job_id text not null,
+  model_id text not null,
+  created_at timestamptz not null default now(),
+  unique(provider, provider_job_id)
+);
+alter table public.studio_media_jobs enable row level security;
+revoke all on public.studio_media_jobs from anon, authenticated;
+grant select, insert, update, delete on public.studio_media_jobs to service_role;
+create index if not exists studio_media_jobs_owner_idx on public.studio_media_jobs(user_id);
+
+
+-- Source: 0009_studio_credit_refunds.sql
+begin;
+alter table public.credit_ledger add column if not exists refund_for_job_id uuid references public.studio_jobs(id);
+create unique index if not exists credit_ledger_refund_once on public.credit_ledger(refund_for_job_id) where refund_for_job_id is not null;
+create or replace function public.refund_studio_credits(p_user uuid,p_job uuid)
+returns boolean language plpgsql security invoker set search_path=public,pg_temp as $$
+begin
+ perform pg_advisory_xact_lock(hashtextextended(p_user::text,0));
+ if not exists(select 1 from public.studio_jobs where id=p_job and user_id=p_user and status='failed') then return false; end if;
+ if exists(select 1 from public.studio_assets where job_id=p_job) then return false; end if;
+ if exists(select 1 from public.credit_ledger where refund_for_job_id=p_job) then return true; end if;
+ insert into public.credit_ledger(user_id,delta,reason,studio,refund_for_job_id)
+ select user_id,-delta,'studio_generation_refund',studio,p_job from public.credit_ledger
+ where studio_job_id=p_job and user_id=p_user and delta<0;
+ return found;
+end;
+$$;
+revoke all on function public.refund_studio_credits(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.refund_studio_credits(uuid,uuid) to service_role;
+-- Job status is authoritative for refunds; only server code may mutate jobs.
+revoke insert,update,delete on public.studio_jobs from authenticated,anon;
+commit;
+
+
+-- Source: 0010_brand_discovery.sql
+alter table public.brand_dna add column if not exists discovery jsonb not null default '{}'::jsonb;
+
+
+-- Source: 0011_internal_authority.sql
+begin;
+-- A plan preference is not a purchased entitlement. Manual access is explicitly
+-- granted by the designated platform owner; billing integration is a separate source.
+create table if not exists public.customer_access_grants (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ plan_slug text not null references public.plans(slug),
+ granted_by uuid not null references auth.users(id),
+ reason text not null check(length(reason) between 1 and 500),
+ expires_at timestamptz not null,
+ updated_at timestamptz not null default now()
+);
+alter table public.customer_access_grants enable row level security;
+revoke all on public.customer_access_grants from public,anon,authenticated;
+grant select,insert,update,delete on public.customer_access_grants to service_role;
+
+-- Keep execution outcomes server-authoritative.
+alter table public.nexus_task_nodes add column if not exists actual_cost_cents integer check(actual_cost_cents>=0);
+alter table public.nexus_task_nodes drop constraint if exists nexus_task_nodes_status_check;
+alter table public.nexus_task_nodes add constraint nexus_task_nodes_status_check check(status in ('queued','awaiting_approval','running','completed','failed','cancelled','blocked','waiting_provider'));
+revoke insert,update,delete on public.nexus_task_graphs,public.nexus_task_nodes,public.budget_reservations from public,anon,authenticated;
+revoke insert,update,delete on public.offers,public.plans,public.credit_ledger,public.payments from public,anon,authenticated;
+revoke all on function public.check_rate_limit_bucket(text,integer,integer) from public,anon,authenticated;
+grant execute on function public.check_rate_limit_bucket(text,integer,integer) to service_role;
+
+-- Portal actions are serialized per project and recheck the live token.
+create or replace function public.approve_portal_asset(p_hash text,p_asset uuid)
+returns boolean language plpgsql security invoker set search_path=public,pg_temp as $$
+declare p public.projects%rowtype;
+begin
+ select * into p from public.projects where portal_token_hash=p_hash and portal_token_expires_at>now() for update;
+ if not found or p.status not in ('in_review','delivered') then return false; end if;
+ update public.deliverables d set status='approved' where d.id=p_asset and d.project_id=p.id and d.workspace_id=p.workspace_id
+ and d.status in ('in_review','approved')
+ and not exists(select 1 from public.deliverables n where n.project_id=d.project_id and n.title=d.title and n.version>d.version);
+ if not found then return false; end if;
+ if p.status='in_review' and not exists(select 1 from public.deliverables d where d.project_id=p.id and d.workspace_id=p.workspace_id and d.status<>'approved'
+ and not exists(select 1 from public.deliverables n where n.project_id=d.project_id and n.title=d.title and n.version>d.version)) then
+ update public.projects set status='delivered' where id=p.id;
+ end if;
+ return true;
+end $$;
+revoke all on function public.approve_portal_asset(text,uuid) from public,anon,authenticated;
+grant execute on function public.approve_portal_asset(text,uuid) to service_role;
+
+create or replace function public.request_portal_revision(p_hash text,p_asset uuid,p_notes text)
+returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
+declare p public.projects%rowtype; r public.revision_requests%rowtype;
+begin
+ select * into p from public.projects where portal_token_hash=p_hash and portal_token_expires_at>now() for update;
+ if not found or p.status not in ('in_review','revision','delivered') then raise exception 'project_unavailable'; end if;
+ if p_asset is not null then
+ update public.deliverables d set status='changes_requested' where d.id=p_asset and d.project_id=p.id and d.workspace_id=p.workspace_id
+ and d.status in ('in_review','approved')
+ and not exists(select 1 from public.deliverables n where n.project_id=d.project_id and n.title=d.title and n.version>d.version);
+ if not found then raise exception 'deliverable_unavailable'; end if;
+ end if;
+ insert into public.revision_requests(workspace_id,project_id,deliverable_id,notes) values(p.workspace_id,p.id,p_asset,p_notes) returning * into r;
+ return jsonb_build_object('round',r.round,'billable',r.billable);
+end $$;
+revoke all on function public.request_portal_revision(text,uuid,text) from public,anon,authenticated;
+grant execute on function public.request_portal_revision(text,uuid,text) to service_role;
+commit;
