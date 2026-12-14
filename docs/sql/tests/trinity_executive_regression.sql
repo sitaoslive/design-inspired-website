@@ -177,7 +177,7 @@ begin
  if has_function_privilege('authenticated','public.prepare_trinity_sprint(uuid,uuid,uuid,jsonb,jsonb,boolean)','execute') or has_function_privilege('authenticated','public.apply_trinity_sprint_event(text,text,timestamptz,jsonb)','execute') or has_table_privilege('authenticated','public.trinity_sprint_orders','select') then raise exception 'sprint access exposed'; end if;
  update auth.users set email='sprint-fixture@example.com' where id=buyer;
  insert into public.offers(code,name,segment,price_usd_cents,billing,active,estimated_internal_cost_cents,stripe_price_id,included_deliverables,production_workflow)
- values('content_sprint_7','Fixture Sprint','any',2700,'one_time',true,100,'price_sprintfixture','["Plan"]','[{"title":"Produce","role":"production","minutes":20,"instructions":"Prepare plan","deliverable":"Plan"}]');
+ values('content_sprint_7','Fixture Sprint','any',2700,'one_time',true,100,'price_sprintfixture',array['Plan'],'[{"title":"Produce","role":"production","minutes":20,"instructions":"Prepare plan","deliverable":"Plan"}]');
  r:=public.prepare_trinity_sprint(a,buyer,req,'{"business":"Fixture"}','{"utm_source":"fixture"}',false);
  order_id:=(r->>'id')::uuid;
  if order_id is distinct from (public.prepare_trinity_sprint(a,buyer,req,'{"business":"Fixture"}','{"utm_source":"fixture"}',false)->>'id')::uuid then raise exception 'duplicate order'; end if;

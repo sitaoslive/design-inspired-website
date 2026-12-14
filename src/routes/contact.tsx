@@ -53,9 +53,19 @@ function Contact() {
   const [requestId, setRequestId] = useState<string | null>(null);
 
   const submitMut = useMutation({
-    mutationFn: (id: string) => submitSupportInquiryFn({
-      data: { name, email, topic, message, requestId: id, attribution: cleanAttribution(Object.fromEntries(new URLSearchParams(window.location.search))) },
-    }),
+    mutationFn: (id: string) =>
+      submitSupportInquiryFn({
+        data: {
+          name,
+          email,
+          topic,
+          message,
+          requestId: id,
+          attribution: cleanAttribution(
+            Object.fromEntries(new URLSearchParams(window.location.search)),
+          ),
+        },
+      }),
     onSuccess: () => {
       setSent(true);
       setName("");

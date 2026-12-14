@@ -133,7 +133,13 @@ export async function executeNeokensChat(params: {
   timeoutMs?: number | undefined;
   maxOutputTokens?: number | undefined;
 }): Promise<NeokensExecutionResult> {
-  if (params.maxOutputTokens !== undefined && (!Number.isSafeInteger(params.maxOutputTokens) || params.maxOutputTokens < 1 || params.maxOutputTokens > 4096)) throw new Error("Invalid output token cap");
+  if (
+    params.maxOutputTokens !== undefined &&
+    (!Number.isSafeInteger(params.maxOutputTokens) ||
+      params.maxOutputTokens < 1 ||
+      params.maxOutputTokens > 4096)
+  )
+    throw new Error("Invalid output token cap");
   const cfg = getNeokensConfig(params.overrideKey);
   if (!cfg.configured || !cfg.apiKey) {
     throw new Error("neokens_configuration_required");

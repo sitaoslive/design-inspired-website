@@ -21,11 +21,26 @@ const result = {
 describe("Content Sprint delivery contract", () => {
   it("requires exactly seven ordered days with real deliverable fields", () => {
     expect(sprintResultSchema.safeParse(result).success).toBe(true);
-    expect(sprintResultSchema.safeParse({ ...result, days: result.days.slice(0, 6) }).success).toBe(false);
-    expect(sprintResultSchema.safeParse({ ...result, days: result.days.map(() => day(1)) }).success).toBe(false);
+    expect(sprintResultSchema.safeParse({ ...result, days: result.days.slice(0, 6) }).success).toBe(
+      false,
+    );
+    expect(
+      sprintResultSchema.safeParse({ ...result, days: result.days.map(() => day(1)) }).success,
+    ).toBe(false);
     expect(sprintAsText(sprintResultSchema.parse(result))).toContain("DAY 7");
   });
   it("rejects unbounded or invented brief fields", () => {
-    expect(sprintBriefSchema.safeParse({ business: "Brand", audience: "Local buyers", offer: "Coffee products", goal: "more_sales", channel: "instagram", language: "en", facts: "", price: 1 }).success).toBe(false);
+    expect(
+      sprintBriefSchema.safeParse({
+        business: "Brand",
+        audience: "Local buyers",
+        offer: "Coffee products",
+        goal: "more_sales",
+        channel: "instagram",
+        language: "en",
+        facts: "",
+        price: 1,
+      }).success,
+    ).toBe(false);
   });
 });
