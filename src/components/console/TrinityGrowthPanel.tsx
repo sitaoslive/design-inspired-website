@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { TrinityInboundPanel } from "./TrinityInboundPanel";
+import { TrinitySocialPanel } from "./TrinitySocialPanel";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
@@ -124,6 +125,7 @@ export function TrinityGrowthPanel() {
       {data?.binding === "bound" && (
         <>
           <TrinityInboundPanel />
+          <TrinitySocialPanel />
           <div className="rounded-xl border border-primary/40 bg-background p-4">
             <p className="eyebrow">— Next best action / recorded business data</p>
             <p className="mt-2 font-medium">{data.nextAction}</p>

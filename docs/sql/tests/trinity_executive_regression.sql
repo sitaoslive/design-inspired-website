@@ -205,3 +205,23 @@ begin
  if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='refunded' and refund_cents=2700) then raise exception 'refund not recorded'; end if;
 end $$;
 select 'TRINITY Content Sprint checkout and fulfillment regression passed' as result;
+
+\ir ../migrations/20260101000060_trinity_social_publishing.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; p uuid; job jsonb; tok uuid;
+begin
+ if has_function_privilege('authenticated','public.claim_trinity_social(uuid)','execute') then raise exception 'social execution exposed'; end if;
+ insert into public.trinity_social_posts(workspace_id,owner_id,channel,title,caption,asset_url,campaign,privacy,made_for_kids,synthetic_media,scheduled_for)
+ values(w,a,'instagram','Fixture','Fixture approved caption','https://media.example.com/approved/v1.mp4','fixture','public',false,true,now()) returning id into p;
+ if public.claim_trinity_social(a) is not null then raise exception 'unapproved publication claimed'; end if;
+ update public.trinity_social_posts set status='approved',approved_at=now() where id=p;
+ job:=public.claim_trinity_social(a); tok:=(job->>'token')::uuid;
+ if (job->>'id')::uuid is distinct from p or public.claim_trinity_social(a) is not null then raise exception 'duplicate social claim'; end if;
+ if not public.finish_trinity_social(p,tok,'waiting','fixture-container',null,null) then raise exception 'container not persisted'; end if;
+ update public.trinity_social_posts set next_poll_at=now() where id=p;
+ job:=public.claim_trinity_social(a); tok:=(job->>'token')::uuid;
+ if job->>'provider_container_id'<>'fixture-container' then raise exception 'container recovery missing'; end if;
+ if not public.finish_trinity_social(p,tok,'posted','fixture-container','fixture-published',null) then raise exception 'publication not recorded'; end if;
+ if public.finish_trinity_social(p,tok,'posted','fixture-container','fixture-published',null) then raise exception 'duplicate publish settlement'; end if;
+end $$;
+select 'TRINITY social publication state regression passed' as result;
