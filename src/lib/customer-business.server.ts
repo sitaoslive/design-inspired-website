@@ -84,7 +84,6 @@ export async function getCustomerBusinessWorkspace(): Promise<CustomerBusinessWo
     connectedKeys.has(approval.connectorKey)
   );
   if (newlyReadyApprovals.length > 0) {
-    const approvalIds = newlyReadyApprovals.map((approval) => approval.id);
     const taskIds = newlyReadyApprovals.map((approval) => approval.taskId);
     const taskUpdate = await db.from("customer_business_tasks").update({
       status: "awaiting_approval",

@@ -164,7 +164,7 @@ function RootComponent() {
       <div>
         <Outlet />
       </div>
-      {!isBusinessWorkspace && <SiteFooter />
+      {!isBusinessWorkspace && <SiteFooter />}
     </QueryClientProvider>
   );
 }

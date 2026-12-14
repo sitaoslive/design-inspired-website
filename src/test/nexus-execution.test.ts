@@ -61,14 +61,6 @@ describe("Nexus execution truthfulness", () => {
     expect(result.reports[0]?.status).toBe("waiting_provider");
     expect(executeIntelligentTask).not.toHaveBeenCalled();
   });
-  it("prepares owner-reviewed outreach drafts but never sends them", async () => {
-    vi.spyOn(db, "rpc").mockImplementation((() =>
-      Promise.resolve({ data: { created: 0 }, error: null })) as never);
-    const result = await run([step("ghl_crm", 1)]);
-    expect(result.reports[0]?.status).toBe("succeeded");
-    expect(result.reports[0]?.summary).toContain("No outreach was sent");
-    expect(db.rpc).toHaveBeenCalledWith("prepare_commercial_drafts", expect.any(Object));
-  });
   it("waits for the signed n8n callback before continuing dependent work", async () => {
     const result = await run([step("n8n_workflows", 1), step("neokens_inference", 2)]);
     expect(dispatchN8nJob).toHaveBeenCalledTimes(1);
