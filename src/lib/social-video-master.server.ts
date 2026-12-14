@@ -103,32 +103,28 @@ async function utility(ctx: Context, model: string, input: Record<string, unknow
     if (result.error || !result.data) throw new Error("Assembly result needs reconciliation");
     return { status: "complete" as const, raw };
   }
-  const inserted = await db
-    .from("studio_jobs")
-    .insert({
-      id,
-      user_id: userId,
-      studio: "Social Picture Master",
-      prompt: JSON.stringify(input),
-      model,
-      provider: "fal_ai",
-      estimated_credits: 0,
-      status: "running",
-    });
+  const inserted = await db.from("studio_jobs").insert({
+    id,
+    user_id: userId,
+    studio: "Social Picture Master",
+    prompt: JSON.stringify(input),
+    model,
+    provider: "fal_ai",
+    estimated_credits: 0,
+    status: "running",
+  });
   if (inserted.error) throw new Error("Assembly utility already claimed or unavailable");
   try {
     const reservation = await reserveSocialMediaSpend(db, cents);
     const external = readProviderRequestId(await runFalModel(model, input));
     if (!external) throw new Error("Assembly request not confirmed");
-    const stored = await db
-      .from("studio_media_jobs")
-      .insert({
-        user_id: userId,
-        studio_job_id: id,
-        provider: "fal_ai",
-        provider_job_id: external,
-        model_id: model,
-      });
+    const stored = await db.from("studio_media_jobs").insert({
+      user_id: userId,
+      studio_job_id: id,
+      provider: "fal_ai",
+      provider_job_id: external,
+      model_id: model,
+    });
     if (stored.error) throw new Error("Assembly provider link unavailable");
     await accountSocialMediaSpend(db, reservation, { jobId: id, userId, model });
     return { status: "pending" as const };
