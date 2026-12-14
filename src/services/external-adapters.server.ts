@@ -296,7 +296,8 @@ export async function createGmailDraft(params: {
   const json: unknown = await res.json();
   const id =
     typeof json === "object" && json !== null && "id" in json && typeof json.id === "string"
-      ? json.id
-      : "draft_created";
+      ? json.id.trim()
+      : "";
+  if (!id) throw new Error("gmail_draft_response_invalid");
   return { id };
 }
