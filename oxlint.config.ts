@@ -125,8 +125,8 @@ const OFF_FOR_SHADCN_UI = [
 ];
 
 /**
- * Rules turned off per file, for three starter files and the two sign-in helpers Lovable can
- * add. Remove a rule once its file meets it.
+ * Rules turned off per file, for three starter files and two sign-in helpers.
+ * Remove a rule once its file meets it.
  */
 const OFF_FOR_FILES = {
   "src/lib/error-capture.ts": [

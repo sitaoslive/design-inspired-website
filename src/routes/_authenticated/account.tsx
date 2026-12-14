@@ -1,4 +1,5 @@
 import {CustomerBillingPanel} from "@/components/studio/CustomerBillingPanel";
+import { AccountSecurityPanel } from "@/components/studio/AccountSecurityPanel";
 import {BrandKnowledgePanel} from "@/components/studio/BrandKnowledgePanel";
 import {BrandMaterialsPanel} from "@/components/studio/BrandMaterialsPanel";
 import { CustomerBrandLibrary } from "@/components/studio/CustomerBrandLibrary";
@@ -259,6 +260,7 @@ function Account() {
         {extrasQuery.isPending || projectsQuery.isPending ? <p role="status">Loading your workspace…</p> : extrasQuery.isError || projectsQuery.isError ? <p role="alert" className="text-destructive text-sm">Could not load your workspace. <button type="button" onClick={()=>{void extrasQuery.refetch();void projectsQuery.refetch();}} className="underline">Retry</button></p> : <><p className="text-sm text-muted-foreground">{nextAction.detail}</p><a href={nextAction.href} className="inline-flex rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground">{nextAction.label}</a><div className="grid gap-2 sm:grid-cols-4">{[{label:"Brand profile",href:"#brand-profile",done:!!savedDna},{label:"Business discovery",href:"#business-discovery",done:discoveryReady},{label:"Projects",href:"#creative-projects",done:projects.length>0},{label:"Create",href:"#create",done:!!extrasQuery.data?.assets.length}].map(step=><a key={step.href} href={step.href} className="rounded-xl border border-border px-3 py-2 text-xs flex items-center gap-2">{step.done?<CheckCircle2 className="size-4 text-primary"/>:<Circle className="size-4"/>}{step.label}</a>)}</div></>}
       </section>
       <CustomerBillingPanel/>
+      <AccountSecurityPanel />
       <details className="mt-6 rounded-xl border border-border p-4"><summary className="cursor-pointer text-sm font-semibold">Plan preferences and pricing</summary>
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         {plans.data?.map((p) => {

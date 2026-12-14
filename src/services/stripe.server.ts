@@ -6,6 +6,11 @@ function toHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function toRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  return Object.fromEntries(Object.entries(value));
+}
+
 function timingSafeEqualStr(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -78,11 +83,19 @@ export async function createStripeCheckoutSession(
 
   const priceResponse=await fetch("https://api.stripe.com/v1/prices/"+encodeURIComponent(input.stripePriceId),{headers:{Authorization:`Bearer ${secretKey}`},signal:AbortSignal.timeout(15000)});
   if(!priceResponse.ok)throw new Error("Stripe price verification failed");
-  const rawPrice:unknown=await priceResponse.json();
-  if(!rawPrice||typeof rawPrice!=="object"||Array.isArray(rawPrice))throw new Error("Invalid Stripe price payload");
-  const priceRec=Object.fromEntries(Object.entries(rawPrice));
-  const recurring=priceRec["recurring"]&&typeof priceRec["recurring"]==="object"&&!Array.isArray(priceRec["recurring"])?Object.fromEntries(Object.entries(priceRec["recurring"])):null;
-  if(priceRec["active"]!==true||priceRec["currency"]!=="usd"||priceRec["unit_amount"]!==input.expectedPriceCents||(input.billing==="monthly"?(priceRec["type"]!=="recurring"||recurring?.["interval"]!=="month"||recurring?.["interval_count"]!==1):priceRec["type"]!=="one_time"))throw new Error("Stripe price does not match the saved service amount and billing terms.");
+  const price = toRecord(await priceResponse.json());
+  const recurring = price ? toRecord(price["recurring"]) : null;
+  if (
+    !price ||
+    price["active"] !== true ||
+    price["currency"] !== "usd" ||
+    price["unit_amount"] !== input.expectedPriceCents ||
+    (input.billing === "monthly"
+      ? price["type"] !== "recurring" || recurring?.["interval"] !== "month" || recurring?.["interval_count"] !== 1
+      : price["type"] !== "one_time")
+  ) {
+    throw new Error("Stripe price does not match the saved service amount and billing terms.");
+  }
   const params = new URLSearchParams();
   params.set("mode", input.billing === "monthly" ? "subscription" : "payment");
   params.set("line_items[0][price]", input.stripePriceId);
@@ -217,9 +230,7 @@ export async function retrieveStripeCheckout(sessionId:string):Promise<Record<st
  if(!/^cs_[a-zA-Z0-9_]+$/.test(sessionId))throw new Error("Invalid checkout ID");
  const res=await fetch("https://api.stripe.com/v1/checkout/sessions/"+encodeURIComponent(sessionId),{headers:{Authorization:"Bearer "+key},signal:AbortSignal.timeout(15000)});
  if(!res.ok)throw new Error("Could not retrieve stored checkout");
- const raw:unknown=await res.json();
- if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new Error("Invalid checkout payload");
- const data=Object.fromEntries(Object.entries(raw));
- if(data["id"]!==sessionId)throw new Error("Checkout identity mismatch");
+ const data=toRecord(await res.json());
+ if(!data||data["id"]!==sessionId)throw new Error("Checkout identity mismatch");
  return data;
 }

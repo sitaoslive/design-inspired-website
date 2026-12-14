@@ -34,7 +34,6 @@ export async function sendEmailViaGhl(input:GhlSendInput):Promise<GhlSendResult>
  const response=await fetch(endpoint,{method:"POST",headers:{Authorization:"Bearer "+process.env["GHL_API_KEY"],Version:"2021-04-15","Content-Type":"application/json","Idempotency-Key":input.idempotencyKey},body:JSON.stringify({type:"Email",locationId:process.env["GHL_LOCATION_ID"],emailTo:input.to,subject:input.subject,message:input.bodyText}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw new Error("ghl_http_"+response.status);
  const data:unknown=await response.json();
- const messageId=data&&typeof data==="object"&&"messageId" in data?data.messageId:null;
- if(typeof messageId!=="string"||!messageId.trim())throw new Error("ghl_provider_id_missing");
- return {ghlMessageId:messageId};
+ if(typeof data!=="object"||data===null||!("messageId" in data)||typeof data.messageId!=="string"||!data.messageId.trim())throw new Error("ghl_provider_id_missing");
+ return {ghlMessageId:data.messageId};
 }

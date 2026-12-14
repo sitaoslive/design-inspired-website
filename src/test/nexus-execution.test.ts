@@ -11,9 +11,10 @@ vi.mock("@/services/external-adapters.server",async(importOriginal)=>({
  runLtxStudioRender:vi.fn(async()=>({id:"test-render"})),
 }));
 
+const db=createClient("https://example.supabase.co","test-key");
 const step=(capabilityId:string,stepOrder:number):PlannedTaskStep=>({capabilityId,stepOrder,assignedAgent:"trinity_ceo",tier:2,requiresApproval:true,estimatedCostCents:10,description:"Test operation"});
 const run=(steps:PlannedTaskStep[])=>executeNexusCapabilityNodes({
- db:createClient("http://localhost:54321","test-anon-key"),workspaceId:"test-workspace",userId:"test-user",graphId:null,objective:"Test workflow",businessContext:"Test fixture only",steps,
+ db,workspaceId:"test-workspace",userId:"test-user",graphId:null,objective:"Test workflow",businessContext:"Test fixture only",steps,
 });
 describe("Nexus execution truthfulness",()=>{
  beforeEach(()=>vi.clearAllMocks());

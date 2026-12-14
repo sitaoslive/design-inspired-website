@@ -1,7 +1,7 @@
 import {getCreativeMemory} from "./creative-memory.server";
 import {readCustomerEntitlement} from "./customer-entitlement.server";
 import {getConfirmedBrandKnowledge} from "./brand-knowledge.server";
-import { requireCustomerUserId, mapCustomerBrand } from "./customer-brands.server";
+import { mapCustomerBrand } from "./customer-brands.server";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
@@ -25,7 +25,11 @@ import {
 } from "@/services/external-adapters.server";
 import { sendTelegramAlert } from "@/services/telegram.server";
 import {getStudioPrice,getStudioPrices} from "./studio-prices.server";
-import { requireCinemaAccess } from "./studios-cinema.server";
+import { requireCustomerUserId } from "./customer-auth.server";
+import { requireCinemaAccess } from "./cinema.server";
+
+export { uploadBrandMaterial, listBrandMaterials } from "./brand-materials.server";
+export { listCinemaPlans, saveCinemaScene, listCinemaRenders, submitCinemaRender, checkCinemaRender } from "./cinema.server";
 
 export interface BrandDnaRow {
   brand_name: string;
@@ -49,6 +53,7 @@ export interface StudioAssetRow {
   creativeFeedback:string;
   reviewRevision:number;
 }
+
 
 export async function getCustomerWorkspaceExtras(): Promise<{
   brandDna: BrandDnaRow | null;
@@ -119,14 +124,9 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   }));
 
   if (mediaJobsError && !isMissingTableError(mediaJobsError)) throw new Error("Unable to retrieve media jobs");
-  const savedMediaJobs = (mediaJobs ?? []).flatMap<ExternalMediaJobRef>((row) => {
-    if (row.provider === "ltx_studio") {
-      return [{ provider: "ltx_studio", jobId: String(row.provider_job_id), modelId: String(row.model_id), status: "saved" }];
-    }
-    if (row.provider === "fal_ai") {
-      return [{ provider: "fal_ai", jobId: String(row.provider_job_id), modelId: String(row.model_id), status: "saved" }];
-    }
-    return [];
+  const savedMediaJobs: ExternalMediaJobRef[] = (mediaJobs ?? []).flatMap((row) => {
+    if (row.provider !== "ltx_studio" && row.provider !== "fal_ai") return [];
+    return [{ provider: row.provider, jobId: String(row.provider_job_id), modelId: String(row.model_id), status: "saved" }];
   });
   return { brandDna, creditsBalance, assets: mappedAssets, entitlement, mediaJobs: savedMediaJobs,studioPrices };
 }
@@ -250,7 +250,7 @@ export async function runCustomerStudioJob(input: {
       studio: input.studio,
       prompt: input.prompt,
       model: "openai/gpt-6.1-sol",
-      provider: "neokens",
+      provider: "ai_gateway",
       estimated_credits: creditsCost,
       status: "running",
     })
@@ -567,12 +567,3 @@ export async function pollStudioMediaJob(input: {
   return { status, mediaUrl: null };
 }
 
-export {
-  uploadBrandMaterial,
-  listBrandMaterials,
-  listCinemaPlans,
-  saveCinemaScene,
-  listCinemaRenders,
-  submitCinemaRender,
-  checkCinemaRender,
-} from "./studios-cinema.server";

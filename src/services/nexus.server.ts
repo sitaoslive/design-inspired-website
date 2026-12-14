@@ -320,11 +320,7 @@ export async function runNexusOrchestration(params: {
       steps: plan.steps,
     });
 
-    const { status: finalStatus, summary: summaryText } = await finishNexusGraph(
-      params.db,
-      params.workspaceId,
-      graphId,
-    );
+    const {status:finalStatus,summary:summaryText}=await finishNexusGraph(params.db,params.workspaceId,graphId);
 
     return {
       graphId,

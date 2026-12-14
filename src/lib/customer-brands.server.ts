@@ -3,10 +3,6 @@ import {getConsoleAdminClient} from "@/services/supabase-console.server";
 import {buildDiscovery} from "@/domain/adaptive-onboarding";
 import type {BrandDnaRow} from "./studios.server";
 export interface CustomerBrand extends BrandDnaRow {id:string;industry:string}
-export async function requireCustomerUserId(): Promise<string> {
-  const { userId } = await requireBrandCustomer();
-  return userId;
-}
 export async function requireBrandCustomer(){
  const db=getConsoleAdminClient();
  const token=getRequest()?.headers.get("authorization");
@@ -15,32 +11,17 @@ export async function requireBrandCustomer(){
  if(error||!data.user)throw new Error("Invalid session");
  return {db,userId:data.user.id};
 }
-function strField(row: Record<string, unknown>, key: string, fallback = ""): string {
-  const value = row[key];
-  return typeof value === "string" ? value : fallback;
+function readString(value: unknown, fallback = ""): string {
+ return typeof value === "string" ? value : fallback;
 }
-export function mapCustomerBrand(row: Record<string, unknown>): CustomerBrand {
-  const industry = strField(row, "industry", "other");
-  const raw = row["discovery"];
-  const answers =
-    raw && typeof raw === "object" && !Array.isArray(raw)
-      ? Object.fromEntries(
-          Object.entries(raw).filter(
-            (entry): entry is [string, string] => typeof entry[1] === "string",
-          ),
-        )
-      : {};
-  return {
-    id: strField(row, "id"),
-    brand_name: strField(row, "brand_name"),
-    audience: strField(row, "audience"),
-    tone: strField(row, "tone"),
-    colors: strField(row, "colors"),
-    visual_style: strField(row, "visual_style"),
-    references_notes: strField(row, "references_notes"),
-    industry,
-    discovery: { industry, answers },
-  };
+export function mapCustomerBrand(row:Record<string,unknown>):CustomerBrand{
+ const id=readString(row["id"]);
+ const brandName=readString(row["brand_name"]);
+ if(!id||!brandName)throw new Error("Invalid saved brand profile");
+ const industry=readString(row["industry"],"other")||"other";
+ const raw=row["discovery"];
+ const answers=raw&&typeof raw==="object"&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter((entry):entry is [string,string]=>typeof entry[1]==="string")):{};
+ return {id,brand_name:brandName,audience:readString(row["audience"]),tone:readString(row["tone"]),colors:readString(row["colors"]),visual_style:readString(row["visual_style"]),references_notes:readString(row["references_notes"]),industry,discovery:{industry,answers}};
 }
 export async function listCustomerBrands(){
  const {db,userId}=await requireBrandCustomer();

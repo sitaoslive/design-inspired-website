@@ -1,4 +1,5 @@
 import {requireWorkspaceMember} from "@/services/supabase-console.server";
+import {decodeBase64,hasBytePrefix,readAscii} from "./base64.server";
 async function ownerProject(projectId:string){
  const ctx=await requireWorkspaceMember();
  if(ctx.role!=="owner")throw new Error("Owner access required");
@@ -20,12 +21,11 @@ export async function listProjectDeliverables(projectId:string){
 export async function stageProjectDeliverable(input:{projectId:string;title:string;mime:string;base64:string}){
  const {ctx,project}=await ownerProject(input.projectId);
  if(!["in_production","revision"].includes(String(project.status)))throw new Error("Accept the client brief before adding production files.");
- if(!/^[A-Za-z0-9+/]+={0,2}$/.test(input.base64)||input.base64.length%4!==0)throw new Error("Invalid file data");
- const bytes=Buffer.from(input.base64,"base64");
- if(!bytes.length||bytes.length>5242880)throw new Error("File must be no larger than 5 MB");
- const matches=input.mime==="image/png"?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):input.mime==="image/jpeg"?bytes.subarray(0,3).equals(Buffer.from([255,216,255])):input.mime==="image/webp"?bytes.subarray(0,4).toString()==="RIFF"&&bytes.subarray(8,12).toString()==="WEBP":input.mime==="application/pdf"?bytes.subarray(0,5).toString()==="%PDF-":input.mime==="video/mp4"&&bytes.subarray(4,8).toString()==="ftyp";
+ const bytes=decodeBase64(input.base64,5*1024*1024);
+ const matches=input.mime==="image/png"?hasBytePrefix(bytes,[137,80,78,71,13,10,26,10]):input.mime==="image/jpeg"?hasBytePrefix(bytes,[255,216,255]):input.mime==="image/webp"?readAscii(bytes,0,4)==="RIFF"&&readAscii(bytes,8,12)==="WEBP":input.mime==="application/pdf"?readAscii(bytes,0,5)==="%PDF-":input.mime==="video/mp4"&&readAscii(bytes,4,8)==="ftyp";
  if(!matches)throw new Error("File contents do not match the selected format");
- const ext=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","application/pdf":"pdf","video/mp4":"mp4"} as Record<string,string>)[input.mime];
+ const MIME_EXT:Record<string,string>={"image/png":"png","image/jpeg":"jpg","image/webp":"webp","application/pdf":"pdf","video/mp4":"mp4"};
+ const ext=MIME_EXT[input.mime]??"bin";
  const path=ctx.workspaceId+"/"+input.projectId+"/"+crypto.randomUUID()+"."+ext;
  const {error:uploadError}=await ctx.db.storage.from("deliverables").upload(path,bytes,{contentType:input.mime,upsert:false});
  if(uploadError)throw new Error("Could not upload private deliverable");

@@ -10,10 +10,9 @@ export function AcquisitionPanel(){
  const refresh=async()=>{await Promise.all([qc.invalidateQueries({queryKey:["acquisition"]}),qc.invalidateQueries({queryKey:["console-prospects"]}),qc.invalidateQueries({queryKey:["console-queue"]}),qc.invalidateQueries({queryKey:["console-brain-goals"]})]);};
  const importMut=useMutation({mutationFn:async(data:Batch)=>importAcquisitionFn({headers:await getConsoleAuthHeaders(),data}),onSuccess:async()=>{setBatch(null);setRaw("");await refresh();}});
  const queue=useMutation({mutationFn:async()=>queueAcquisitionFn({headers:await getConsoleAuthHeaders()}),onSuccess:refresh});
- const DEMO_MIMES:("image/png"|"image/jpeg"|"image/webp"|"video/mp4")[]=["image/png","image/jpeg","image/webp","video/mp4"];
  const upload=useMutation({mutationFn:async()=>{
  if(!file||!demoId||file.size>5242880||!file.size)throw new Error("Choose a demo and file up to 5 MB");
- const mime=DEMO_MIMES.find(v=>v===file.type);if(!mime)throw new Error("Unsupported file");
+ const mime=file.type;if(mime!=="image/png"&&mime!=="image/jpeg"&&mime!=="image/webp"&&mime!=="video/mp4")throw new Error("Unsupported file");
  let binary="";for(const b of new Uint8Array(await file.arrayBuffer()))binary+=String.fromCharCode(b);
  return uploadAcquisitionDemoFn({headers:await getConsoleAuthHeaders(),data:{demoId,mime,base64:btoa(binary),score}});
  },onSuccess:async()=>{setFile(null);setDemoId("");await refresh();}});
