@@ -86,6 +86,10 @@ function withSecurityHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === "/api/v1/internal/customer-reviews") {
+        const { runCustomerDailyCron } = await import("./lib/customer-daily-cron.server");
+        return withSecurityHeaders(await runCustomerDailyCron(request));
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);

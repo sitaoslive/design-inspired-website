@@ -1,3 +1,5 @@
+import { BusinessWelcome } from "./BusinessWelcome";
+import { BusinessDailyIntelligence } from "./BusinessDailyIntelligence";
 import { useState, type ReactNode } from "react";
 import { getBusinessAssistantAccessFn } from "@/lib/business-assistant-access.functions";
 import { BusinessAssistantAccessCard } from "./BusinessAssistantAccessCard";
@@ -197,7 +199,15 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
   if (!data) return null;
 
   const profile = data.profile;
-  const visibleTab: BusinessTab = profile ? activeTab : "business";
+  if (!profile) {
+    return (
+      <main className="min-h-screen bg-background px-4 py-12">
+        {notice && <p role="status" className="mx-auto mb-4 max-w-5xl text-sm">{notice}</p>}
+        <BusinessWelcome saving={profileMutation.isPending} onSave={(input) => profileMutation.mutate(input)} />
+      </main>
+    );
+  }
+  const visibleTab: BusinessTab = activeTab;
   return (
     <main className="min-h-screen bg-background">
       <div className="mx-auto max-w-[1480px] px-4 pb-20 pt-8 md:px-8 md:pt-10">
@@ -256,7 +266,12 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
             </button>
           </div>
         )}
-        {visibleTab === "home" && <BusinessAssistantAccessCard access={assistantAccess.data} />}
+        {visibleTab === "home" && (
+          <div className="mb-6 space-y-4">
+            <BusinessDailyIntelligence profile={profile} onNavigate={setActiveTab} />
+            <BusinessAssistantAccessCard access={assistantAccess.data} />
+          </div>
+        )}
         {visibleTab === "home" && (
           <BusinessHomePanel
             profile={profile}
@@ -271,7 +286,10 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
             onSend={() => {
               if (canSend && message.trim() && !sendMutation.isPending) sendMutation.mutate(message.trim());
             }}
-            onQuickPrompt={setMessage}
+            onQuickPrompt={(prompt) => {
+              if (canSend && !sendMutation.isPending) sendMutation.mutate(prompt);
+              else setMessage(prompt);
+            }}
             onNavigate={setActiveTab}
             onTaskStatusChange={(taskId, status) => taskMutation.mutate({ taskId, status })}
           />

@@ -1,3 +1,4 @@
+import { MuseExperienceDemo } from "@/components/site/MuseExperienceDemo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -114,6 +115,8 @@ function TrinityAI() {
           </div>
         </div>
       </section>
+
+      <MuseExperienceDemo />
 
       <section className="border-y border-white/10 bg-secondary px-5 py-20 md:py-28">
         <div className="mx-auto grid max-w-7xl gap-12 md:grid-cols-[.85fr_1.15fr]">

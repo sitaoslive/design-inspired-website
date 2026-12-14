@@ -85,8 +85,7 @@ export function BusinessHomePanel(props: BusinessHomePanelProps) {
             )}
           </h1>
           <p className="mt-4 max-w-2xl text-sm text-muted-foreground md:text-base">
-            Tell Trinity what needs to happen. MUSE coordinates the work, keeps your priorities
-            organised and brings important decisions back to you.
+            Your daily review comes first. Tell me what you need only when something new comes up.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-2 text-xs font-semibold text-primary">
@@ -220,6 +219,7 @@ export function BusinessHomePanel(props: BusinessHomePanelProps) {
                 <button
                   key={prompt}
                   type="button"
+                  disabled={!props.canSend || props.sending}
                   onClick={() => props.onQuickPrompt(prompt)}
                   className="rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
                 >
@@ -290,7 +290,7 @@ export function BusinessHomePanel(props: BusinessHomePanelProps) {
             </div>
             {activeTasks.length === 0 ? (
               <p className="mt-5 rounded-2xl bg-background p-4 text-sm text-muted-foreground">
-                Your task list is clear. Ask MUSE to plan the next priority.
+                Your recorded task list is clear. Review your daily intelligence for the next priority.
               </p>
             ) : (
               <div className="mt-4 space-y-3">
