@@ -65,8 +65,11 @@ begin
     limit greatest(1, least(p_limit, 100))
   ), updated as (
     update public.nexus_task_nodes n
-    set status = case when n.attempt_count < n.max_attempts then 'queued' else 'failed' end,
-        next_retry_at = case when n.attempt_count < n.max_attempts
+    set status = case
+          when n.provider_request_id is not null then 'waiting_provider'
+          when n.attempt_count < n.max_attempts then 'queued'
+          else 'failed' end,
+        next_retry_at = case when n.provider_request_id is null and n.attempt_count < n.max_attempts
           then p_now + make_interval(secs => least(900, (power(2, least(n.attempt_count, 9))::integer * 5)))
           else null end,
         lease_expires_at = null,
