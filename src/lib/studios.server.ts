@@ -1,4 +1,5 @@
 import {getCreativeMemory} from "./creative-memory.server";
+import { readProviderRequestId } from "@/domain/provider-observation";
 import {readCustomerEntitlement} from "./customer-entitlement.server";
 import {getConfirmedBrandKnowledge} from "./brand-knowledge.server";
 import { mapCustomerBrand } from "./customer-brands.server";
@@ -259,6 +260,7 @@ export async function runCustomerStudioJob(input: {
 
   if (jobErr || !job) throw new Error(jobErr?.message ?? "Could not start studio job");
   const jobId = String(job.id);
+  let externalJob: ExternalMediaJobRef | undefined;
 
   try {
     const { data: reserved, error: reserveError } = await db.rpc("reserve_studio_credits", { p_user: userId, p_job: jobId, p_cost: creditsCost });
@@ -314,17 +316,17 @@ export async function runCustomerStudioJob(input: {
 
     if (assetError || !asset) throw new Error("Could not persist studio deliverable");
 
-    let externalJob: ExternalMediaJobRef | undefined;
     if (input.studio === "Cinema Studio" && process.env["LTX_STUDIO_API_KEY"]) {
       try {
         const ltxRes: unknown = await runLtxStudioRender({
           prompt: res.text.slice(0, 600),
           aspect_ratio: "16:9",
         });
-        if (typeof ltxRes === "object" && ltxRes !== null && "id" in ltxRes && typeof ltxRes.id === "string") {
+        const requestId = readProviderRequestId(ltxRes);
+        if (requestId) {
           externalJob = {
             provider: "ltx_studio",
-            jobId: ltxRes.id,
+            jobId: requestId,
             modelId: "ltx-video",
             status: "queued",
           };
@@ -337,15 +339,11 @@ export async function runCustomerStudioJob(input: {
         const falRes: unknown = await runFalModel("fal-ai/flux/schnell", {
           prompt: res.text.slice(0, 500),
         });
-        if (
-          typeof falRes === "object" &&
-          falRes !== null &&
-          "request_id" in falRes &&
-          typeof falRes.request_id === "string"
-        ) {
+        const requestId = readProviderRequestId(falRes);
+        if (requestId) {
           externalJob = {
             provider: "fal_ai",
-            jobId: falRes.request_id,
+            jobId: requestId,
             modelId: "fal-ai/flux/schnell",
             status: "queued",
           };
@@ -375,16 +373,23 @@ export async function runCustomerStudioJob(input: {
       ...(externalJob ? { externalJob } : {}),
     };
   } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : "generation_failed";
     await db
       .from("studio_jobs")
       .update({
         status: "failed",
-        error: err instanceof Error ? err.message : "generation_failed",
+        error: externalJob
+          ? `External media job submitted (${externalJob.provider}:${externalJob.jobId}) but tracking persistence failed. Manual reconciliation required.`
+          : errorMessage,
         updated_at: new Date().toISOString(),
       })
       .eq("id", jobId);
-    const { error: refundError } = await db.rpc("refund_studio_credits", { p_user: userId, p_job: jobId });
-    if (refundError) console.error("Studio credit refund requires reconciliation", jobId);
+    if (!externalJob) {
+      const { error: refundError } = await db.rpc("refund_studio_credits", { p_user: userId, p_job: jobId });
+      if (refundError) console.error("Studio credit refund requires reconciliation", jobId);
+    } else {
+      console.error("External media submission needs manual reconciliation", jobId, externalJob.provider, externalJob.jobId);
+    }
     throw err;
   }
 }
