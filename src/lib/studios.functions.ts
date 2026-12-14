@@ -12,6 +12,7 @@ import {
   saveBrandDiscovery,
   submitSupportInquiry,
   uploadBrandMaterial,
+  listBrandMaterials,
 } from "./studios.server";
 
 export const getCustomerWorkspaceExtrasFn = createServerFn({ method: "GET" }).handler(async () =>
@@ -128,7 +129,8 @@ export const uploadBrandMaterialFn = createServerFn({ method: "POST" })
       .object({
         fileName: z.string().min(1).max(120),
         mimeType: z.string().min(1).max(80),
-        base64Data: z.string().min(1).max(7_500_000),
+        base64Data: z.string().min(1).max(6_990_508),
+        brandId:z.string().uuid().optional(),
       })
       .parse(d),
   )
@@ -140,3 +142,5 @@ export const saveBrandDiscoveryFn = createServerFn({ method: "POST" })
     answers: z.record(z.string().max(80), z.string().max(2000)).refine(a => Object.keys(a).length <= 30),
   }).parse(d))
   .handler(async ({ data }) => saveBrandDiscovery(data));
+
+export const listBrandMaterialsFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({brandId:z.string().uuid().optional()}).parse(d)).handler(({data})=>listBrandMaterials(data.brandId));
