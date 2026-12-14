@@ -89,8 +89,58 @@ export function SocialVideoAssemblyPanel({
           />
         </label>
       ))}
-      <div className="grid gap-2 sm:grid-cols-3 text-sm"><label>Accent <input type="color" value={typography.accent} onChange={e => { setTypography(t => ({ ...t, accent: e.target.value })); setConfirmed(false); }} /></label><label>Font <select value={typography.font} onChange={e => { setTypography(t => ({ ...t, font: e.target.value as TypographyStyle["font"] })); setConfirmed(false); }}><option>Archivo</option><option>Inter</option><option>Arial</option></select></label><label>Text motion <select value={typography.motion} onChange={e => { setTypography(t => ({ ...t, motion: e.target.value as TypographyStyle["motion"] })); setConfirmed(false); }}><option value="rise">Editorial rise</option><option value="reveal">Mask reveal</option><option value="static">Static</option></select></label></div>
-      <label className="flex gap-2 text-xs"><input type="checkbox" checked={preserveSourceAudio} onChange={e => { setPreserveSourceAudio(e.target.checked); setConfirmed(false); }} />Preserve existing clip audio if no separate mix is chosen.</label>
+      <div className="grid gap-2 sm:grid-cols-3 text-sm">
+        <label>
+          Accent{" "}
+          <input
+            type="color"
+            value={typography.accent}
+            onChange={(e) => {
+              setTypography((t) => ({ ...t, accent: e.target.value }));
+              setConfirmed(false);
+            }}
+          />
+        </label>
+        <label>
+          Font{" "}
+          <select
+            value={typography.font}
+            onChange={(e) => {
+              setTypography((t) => ({ ...t, font: e.target.value === "Archivo" ? "Archivo" : e.target.value === "Inter" ? "Inter" : "Arial" }));
+              setConfirmed(false);
+            }}
+          >
+            <option>Archivo</option>
+            <option>Inter</option>
+            <option>Arial</option>
+          </select>
+        </label>
+        <label>
+          Text motion{" "}
+          <select
+            value={typography.motion}
+            onChange={(e) => {
+              setTypography((t) => ({ ...t, motion: e.target.value === "rise" ? "rise" : e.target.value === "reveal" ? "reveal" : "static" }));
+              setConfirmed(false);
+            }}
+          >
+            <option value="rise">Editorial rise</option>
+            <option value="reveal">Mask reveal</option>
+            <option value="static">Static</option>
+          </select>
+        </label>
+      </div>
+      <label className="flex gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={preserveSourceAudio}
+          onChange={(e) => {
+            setPreserveSourceAudio(e.target.checked);
+            setConfirmed(false);
+          }}
+        />
+        Preserve existing clip audio if no separate mix is chosen.
+      </label>
       <label className="block text-sm">
         Optional final music / voiceover mix
         <input

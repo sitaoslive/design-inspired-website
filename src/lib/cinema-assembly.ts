@@ -64,7 +64,13 @@ export async function assembleCinemaClips(
   aspectRatio: string,
   parentSignal: AbortSignal,
   onProgress: (progress: string) => void,
-  social?: { durations: number[]; overlays: string[]; soundtrack?: File | undefined; typography?: TypographyStyle; preserveSourceAudio?: boolean },
+  social?: {
+    durations: number[];
+    overlays: string[];
+    soundtrack?: File | undefined;
+    typography?: TypographyStyle;
+    preserveSourceAudio?: boolean;
+  },
 ): Promise<Blob> {
   validateAssemblyFiles(files);
   if (
@@ -110,7 +116,12 @@ export async function assembleCinemaClips(
       ctx.drawImage(video, r.x, r.y, r.width, r.height);
     }
     if (social && activeOverlay && activeDuration > 0) {
-      drawAnimatedTypography(ctx, [{ startMs: 0, endMs: activeDuration * 1000, text: activeOverlay }], video.currentTime / video.playbackRate * 1000, social.typography ?? defaultTypography);
+      drawAnimatedTypography(
+        ctx,
+        [{ startMs: 0, endMs: activeDuration * 1000, text: activeOverlay }],
+        (video.currentTime / video.playbackRate) * 1000,
+        social.typography ?? defaultTypography,
+      );
     }
     frame = requestAnimationFrame(draw);
   };
