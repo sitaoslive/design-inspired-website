@@ -1,5 +1,10 @@
 import { drawAnimatedTypography } from "./animated-typography";
-import { defaultTypography, validateTextCues, type TextCue, type TypographyStyle } from "@/domain/animated-typography";
+import {
+  defaultTypography,
+  validateTextCues,
+  type TextCue,
+  type TypographyStyle,
+} from "@/domain/animated-typography";
 import {
   assemblySize,
   fitClip,
@@ -123,12 +128,12 @@ export async function assembleCinemaClips(
     }
     if (social && activeDuration > 0 && (activeOverlay || social.masterCues)) {
       try {
-      drawAnimatedTypography(
-        ctx,
-        social.masterCues ?? [{ startMs: 0, endMs: activeDuration * 1000, text: activeOverlay }],
-        (video.currentTime / video.playbackRate) * 1000,
-        social.typography ?? defaultTypography,
-      );
+        drawAnimatedTypography(
+          ctx,
+          social.masterCues ?? [{ startMs: 0, endMs: activeDuration * 1000, text: activeOverlay }],
+          (video.currentTime / video.playbackRate) * 1000,
+          social.typography ?? defaultTypography,
+        );
       } catch (cause) {
         drawFailure = cause instanceof Error ? cause : new Error("Typography rendering failed");
         controller.abort();
@@ -157,7 +162,8 @@ export async function assembleCinemaClips(
   const onParentAbort = () => controller.abort();
   parentSignal.addEventListener("abort", onParentAbort, { once: true });
   try {
-    if (social) await document.fonts.load("800 70px " + (social.typography ?? defaultTypography).font);
+    if (social)
+      await document.fonts.load("800 70px " + (social.typography ?? defaultTypography).font);
     await audio.resume();
     if (audio.state !== "running") throw new Error("Audio permission unavailable.");
     for (const f of files) urls.push(URL.createObjectURL(f));
@@ -167,7 +173,8 @@ export async function assembleCinemaClips(
       await load(url);
       const target = social?.durations[i] ?? video.duration;
       const rate = video.duration / target;
-      if (social?.masterCues && Math.abs(video.duration - target) > 0.2) throw new Error("Master duration differs from the approved timeline");
+      if (social?.masterCues && Math.abs(video.duration - target) > 0.2)
+        throw new Error("Master duration differs from the approved timeline");
       if (
         social &&
         (rate < 0.5 ||

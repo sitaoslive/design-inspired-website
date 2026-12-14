@@ -66,7 +66,12 @@ export function HqBrandPanel() {
       )}
       {query.data && (
         <>
-          {!query.data.primaryReady && <p role="alert" className="text-sm text-destructive">First save your Primary Brand DNA in Account. The confirmed knowledge profile uses that existing brand record.</p>}
+          {!query.data.primaryReady && (
+            <p role="alert" className="text-sm text-destructive">
+              First save your Primary Brand DNA in Account. The confirmed knowledge profile uses
+              that existing brand record.
+            </p>
+          )}
           <p className="text-xs">
             Saved revision {query.data.revision} ·{" "}
             {query.data.facts.filter((f) => f.status === "confirmed").length} confirmed layers

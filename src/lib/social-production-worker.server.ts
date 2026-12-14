@@ -391,10 +391,21 @@ export async function readSocialProductionBatch(id: string) {
     .maybeSingle();
   if (error || !data) throw new Error("Production batch unavailable");
   const state = stateSchema.parse(JSON.parse(String(data.output_text)));
-  const corrected = await Promise.all(Object.entries(state.replacements).map(async ([key, jobId]) => {
-    const result = await ctx.db.from("studio_jobs").select("output_url").eq("id", jobId).eq("user_id", ctx.userId).eq("status", "succeeded").maybeSingle();
-    return { key, url: result.error || !result.data?.output_url ? null : String(result.data.output_url) };
-  }));
+  const corrected = await Promise.all(
+    Object.entries(state.replacements).map(async ([key, jobId]) => {
+      const result = await ctx.db
+        .from("studio_jobs")
+        .select("output_url")
+        .eq("id", jobId)
+        .eq("user_id", ctx.userId)
+        .eq("status", "succeeded")
+        .maybeSingle();
+      return {
+        key,
+        url: result.error || !result.data?.output_url ? null : String(result.data.output_url),
+      };
+    }),
+  );
   return {
     corrected,
     status: String(data.status),

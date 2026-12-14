@@ -9,7 +9,7 @@ export function SocialVideoAssemblyPanel({
 }) {
   const [files, setFiles] = useState<Record<number, File>>({});
   const [master, setMaster] = useState<File>();
-  const hasSources = Boolean(master) || scenes.every(s => files[s.number]);
+  const hasSources = Boolean(master) || scenes.every((s) => files[s.number]);
   const [audio, setAudio] = useState<File>();
   const [typography, setTypography] = useState<TypographyStyle>(defaultTypography);
   const [preserveSourceAudio, setPreserveSourceAudio] = useState(false);
@@ -44,9 +44,19 @@ export function SocialVideoAssemblyPanel({
         abort.signal,
         setProgress,
         {
-          durations: master ? [scenes.reduce((sum, s) => sum + s.endMs - s.startMs, 0) / 1000] : scenes.map(s => (s.endMs - s.startMs) / 1000),
-          overlays: master ? [""] : scenes.map(s => s.overlay),
-          ...(master ? { masterCues: scenes.map(s => ({ startMs: s.startMs, endMs: s.endMs, text: s.overlay })) } : {}),
+          durations: master
+            ? [scenes.reduce((sum, s) => sum + s.endMs - s.startMs, 0) / 1000]
+            : scenes.map((s) => (s.endMs - s.startMs) / 1000),
+          overlays: master ? [""] : scenes.map((s) => s.overlay),
+          ...(master
+            ? {
+                masterCues: scenes.map((s) => ({
+                  startMs: s.startMs,
+                  endMs: s.endMs,
+                  text: s.overlay,
+                })),
+              }
+            : {}),
           soundtrack: audio,
           typography,
           preserveSourceAudio: (Boolean(master) || preserveSourceAudio) && !audio,
@@ -70,30 +80,49 @@ export function SocialVideoAssemblyPanel({
         throughout the export.
       </p>
       {!supported && <p className="text-xs">A compatible desktop browser is required.</p>}
-      <label className="block text-sm">Already assembled picture or audiovisual master (optional)<input className="block w-full text-xs" type="file" accept="video/*" disabled={busy} onChange={e => { setMaster(e.target.files?.[0]); setConfirmed(false); setResult(undefined); }} /></label>
-      {master && <p className="text-xs">The approved scene cues will be applied across this master. Its original soundtrack is retained unless you select a replacement mix.</p>}
-      {!master && scenes.map((s) => (
-        <label key={s.number} className="block text-sm">
-          Scene {s.number} · {((s.endMs - s.startMs) / 1000).toFixed(1)}s
-          <input
-            className="block w-full text-xs"
-            type="file"
-            accept="video/*"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              setFiles((prev) => {
-                const next = { ...prev };
-                if (f) next[s.number] = f;
-                else delete next[s.number];
-                return next;
-              });
-              setConfirmed(false);
-              setResult(undefined);
-            }}
-          />
-        </label>
-      ))}
+      <label className="block text-sm">
+        Already assembled picture or audiovisual master (optional)
+        <input
+          className="block w-full text-xs"
+          type="file"
+          accept="video/*"
+          disabled={busy}
+          onChange={(e) => {
+            setMaster(e.target.files?.[0]);
+            setConfirmed(false);
+            setResult(undefined);
+          }}
+        />
+      </label>
+      {master && (
+        <p className="text-xs">
+          The approved scene cues will be applied across this master. Its original soundtrack is
+          retained unless you select a replacement mix.
+        </p>
+      )}
+      {!master &&
+        scenes.map((s) => (
+          <label key={s.number} className="block text-sm">
+            Scene {s.number} · {((s.endMs - s.startMs) / 1000).toFixed(1)}s
+            <input
+              className="block w-full text-xs"
+              type="file"
+              accept="video/*"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                setFiles((prev) => {
+                  const next = { ...prev };
+                  if (f) next[s.number] = f;
+                  else delete next[s.number];
+                  return next;
+                });
+                setConfirmed(false);
+                setResult(undefined);
+              }}
+            />
+          </label>
+        ))}
       <div className="grid gap-2 sm:grid-cols-3 text-sm">
         <label>
           Accent{" "}
@@ -112,7 +141,15 @@ export function SocialVideoAssemblyPanel({
           <select
             value={typography.font}
             onChange={(e) => {
-              setTypography((t) => ({ ...t, font: e.target.value === "Archivo" ? "Archivo" : e.target.value === "Inter" ? "Inter" : "Arial" }));
+              setTypography((t) => ({
+                ...t,
+                font:
+                  e.target.value === "Archivo"
+                    ? "Archivo"
+                    : e.target.value === "Inter"
+                      ? "Inter"
+                      : "Arial",
+              }));
               setConfirmed(false);
             }}
           >
@@ -126,7 +163,15 @@ export function SocialVideoAssemblyPanel({
           <select
             value={typography.motion}
             onChange={(e) => {
-              setTypography((t) => ({ ...t, motion: e.target.value === "rise" ? "rise" : e.target.value === "reveal" ? "reveal" : "static" }));
+              setTypography((t) => ({
+                ...t,
+                motion:
+                  e.target.value === "rise"
+                    ? "rise"
+                    : e.target.value === "reveal"
+                      ? "reveal"
+                      : "static",
+              }));
               setConfirmed(false);
             }}
           >

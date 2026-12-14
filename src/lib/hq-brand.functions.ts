@@ -17,7 +17,11 @@ export const readHqBrandFn = createServerFn({ method: "GET" }).handler(async () 
     .limit(1)
     .maybeSingle();
   if (error) throw new Error("Brand knowledge unavailable");
-  const primary = await ctx.db.from("brand_dna").select("user_id").eq("user_id", ctx.userId).maybeSingle();
+  const primary = await ctx.db
+    .from("brand_dna")
+    .select("user_id")
+    .eq("user_id", ctx.userId)
+    .maybeSingle();
   if (primary.error) throw new Error("Primary Brand DNA unavailable");
   return {
     primaryReady: Boolean(primary.data),

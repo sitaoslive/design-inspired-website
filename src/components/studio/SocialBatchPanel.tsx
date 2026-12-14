@@ -152,7 +152,20 @@ export function SocialBatchPanel({
             Corrected images: {progress.data.correctedFrames} · remaining correction allowance:{" "}
             {progress.data.correctionsRemaining}
           </p>
-          {progress.data.corrected.map(r => r.url && <a key={r.key} href={r.url} target="_blank" rel="noreferrer" className="block text-primary underline">Review regenerated candidate · {r.key}</a>)}
+          {progress.data.corrected.map(
+            (r) =>
+              r.url && (
+                <a
+                  key={r.key}
+                  href={r.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block text-primary underline"
+                >
+                  Review regenerated candidate · {r.key}
+                </a>
+              ),
+          )}
           {progress.data.error && <p role="alert">{progress.data.error}</p>}
           {progress.data.pictureUrl && (
             <a
