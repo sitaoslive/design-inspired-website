@@ -1,3 +1,7 @@
+import { hookRubricScore, WEEKLY_SOCIAL_TEST } from "@/domain/agency-playbook";
+import { makeRenderManifest, inspectRaster, compareContent } from "@/domain/social-render";
+import { socialImageUnits, socialImageJobId } from "@/domain/social-image-render";
+import { socialPackageSchema } from "@/domain/social-production";
 import { describe, expect, it } from "vitest";
 import { requestedSocialFormats, socialProductionInstructions, validateSocialPackage } from "@/domain/social-production";
 import { buildNexusTaskPlan } from "@/domain/capability-registry";
@@ -47,5 +51,30 @@ describe("Social production contract", () => {
     const plan = buildNexusTaskPlan("Produce an Instagram Reel for my website");
     expect(plan.steps.some(s => s.assignedAgent === "social_director")).toBe(true);
     expect(plan.steps.some(s => s.capabilityId === "ltx_video")).toBe(false);
+  });
+});
+
+describe("Agency production pipeline", () => {
+  it("uses a stable shared keyframe and rejects low resolution", () => {
+    const asset = socialPackageSchema.parse({ assets: [video()] }).assets[0]!;
+    const manifest = makeRenderManifest(asset);
+    expect(manifest.publishAuthorized).toBe(false);
+    expect(socialImageUnits(asset).map(u => u.key)).toEqual(["scene-1-start", "scene-1-end", "scene-2-end", "scene-3-start", "scene-3-end"]);
+    expect(inspectRaster({ width: 1080, height: 1350, expectedWidth: 1080, expectedHeight: 1350 }).passed).toBe(true);
+    expect(inspectRaster({ width: 200, height: 200, expectedWidth: 1080, expectedHeight: 1350 }).passed).toBe(false);
+  });
+  it("makes image submission idempotent and revision-specific", async () => {
+    const input = { userId: "owner", assetId: "asset", revision: 1, assetIndex: 0, key: "slide-1", prompt: "One visual" };
+    expect(await socialImageJobId(input)).toBe(await socialImageJobId(input));
+    expect(await socialImageJobId(input)).not.toBe(await socialImageJobId({ ...input, revision: 2 }));
+  });
+  it("scores an editorial rubric without inference and limits comparisons to comparable observations", () => {
+    expect(hookRubricScore({ relevance: 5, specificity: 5, clarity: 5, visualPayoff: 5, originality: 5, commercialIntent: 5 })).toBe(100);
+    expect(WEEKLY_SOCIAL_TEST.filter(p => p.format === "instagram_carousel")).toHaveLength(2);
+    const first = { id: "a", format: "reel", objective: "leads", windowHours: 72, reach: 1000, sends: 20, saves: 10, qualifiedLeads: 5, netRevenueCents: null, spendCents: null };
+    expect(compareContent(first, { ...first, id: "b", reach: 100 }).comparable).toBe(false);
+    const comparison = compareContent(first, { ...first, id: "b", sends: 40 });
+    expect(comparison.comparable).toBe(true);
+    if (comparison.comparable) expect(comparison.b.sendsPer1000).toBe(40);
   });
 });
