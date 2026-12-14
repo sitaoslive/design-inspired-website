@@ -25,8 +25,16 @@ export async function generateStudioCreative(
   },
 ) {
   const {
-    db, userId, brandId, qualityMode, dnaContext, discoveryContext, projectContext,
-    reuseContext, visualContext, knowledgeContext,
+    db,
+    userId,
+    brandId,
+    qualityMode,
+    dnaContext,
+    discoveryContext,
+    projectContext,
+    reuseContext,
+    visualContext,
+    knowledgeContext,
   } = context;
   const social = input.studio === "Social Studio";
   const socialBrief = `${input.title}\n${input.prompt}`;

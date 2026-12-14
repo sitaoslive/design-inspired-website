@@ -6,10 +6,7 @@ import { getConfirmedBrandKnowledge } from "./brand-knowledge.server";
 import { mapCustomerBrand } from "./customer-brands.server";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
-import {
-  createProductionBible,
-  type VisualIdentitySpec,
-} from "@/services/continuity.server";
+import { createProductionBible, type VisualIdentitySpec } from "@/services/continuity.server";
 import { type CustomerQualityMode } from "@/domain/ai-router";
 import { assertStudioEntitlement, type CustomerEntitlement } from "@/domain/entitlements";
 import { runFalModel, runLtxStudioRender } from "@/services/external-adapters.server";

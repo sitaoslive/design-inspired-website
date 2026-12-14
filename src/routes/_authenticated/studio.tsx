@@ -567,7 +567,7 @@ function InteractiveStudioPage() {
                           id: asset.id,
                           revision: asset.reviewRevision,
                           imageCredits: extras?.studioPrices["Image Studio"] ?? 0,
-                              videoCredits: extras?.studioPrices["Cinema Studio"] ?? 0,
+                          videoCredits: extras?.studioPrices["Cinema Studio"] ?? 0,
                         },
                       }
                     : {})}
