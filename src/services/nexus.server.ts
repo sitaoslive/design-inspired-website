@@ -282,63 +282,11 @@ export async function runNexusOrchestration(params: {
       };
     }
 
-    // EXECUTE mode persists a durable task graph, reserves budget, and gates approvals.
-    const initialStatus = plan.requiresApproval ? "awaiting_approval" : "running";
-    const { data: graph, error: graphError } = await params.db
-      .from("nexus_task_graphs")
-      .insert({
-        workspace_id: params.workspaceId,
-        objective: params.objective,
-        mode: "EXECUTE",
-        status: initialStatus,
-        estimated_cost_cents: plan.totalEstimatedCostCents,
-        requires_approval: plan.requiresApproval,
-        plan_summary: { steps: plan.steps, context:params.businessContext },
-      })
-      .select("id")
-      .single();
-
-    if (graphError || !graph) throw new Error("Unable to persist NEXUS task graph");
-    const graphId = String(graph.id);
-
-    if (graphId) {
-      const { error: nodesError } = await params.db.from("nexus_task_nodes").insert(
-        plan.steps.map((s) => ({
-          graph_id: graphId,
-          workspace_id: params.workspaceId,
-          step_order: s.stepOrder,
-          capability_id: s.capabilityId,
-          assigned_agent: s.assignedAgent,
-          tier: s.tier,
-          status: s.requiresApproval ? "awaiting_approval" : "queued",
-          input_summary: s.description,
-          estimated_cost_cents: s.estimatedCostCents,
-        })),
-      );
-      if (nodesError) {
-        await params.db.from("nexus_task_graphs").update({status:"failed",result_summary:"Unable to persist task steps"}).eq("id",graphId);
-        throw new Error("Unable to persist NEXUS task steps");
-      }
-    }
-
-    const reservation = await reserveWorkspaceBudget(
-      params.db,
-      params.workspaceId,
-      graphId,
-      plan.totalEstimatedCostCents,
-    );
-
-    if (!reservation.reserved) {
-      if (graphId) {
-        await params.db
-          .from("nexus_task_graphs")
-          .update({ status: "cancelled", result_summary: `Blocked: ${reservation.reason ?? "budget_limit"}` })
-          .eq("id", graphId);
-      }
-      throw new Error(`Budget gate blocked execution (${reservation.reason ?? "limit_reached"}).`);
-    }
-
-    if (plan.requiresApproval) {
+    // A graph is visible only after all steps and its budget are committed.
+    const {data:prepared,error:prepareError}=await params.db.rpc("prepare_nexus_execution",{p_workspace:params.workspaceId,p_actor:params.userId,p_objective:params.objective,p_steps:plan.steps,p_context:params.businessContext});
+    if(prepareError||!prepared||typeof prepared.graphId!=="string"||!["running","awaiting_approval"].includes(String(prepared.status)))throw new Error("Execution could not be prepared. Check available budget and migration 0022.");
+    const graphId=prepared.graphId;
+    if (prepared.status==="awaiting_approval") {
       return {
         graphId,
         mode: "EXECUTE",

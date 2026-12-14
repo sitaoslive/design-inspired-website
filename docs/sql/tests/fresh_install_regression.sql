@@ -107,3 +107,23 @@ begin
  if has_function_privilege('authenticated','public.finish_nexus_graph(uuid,uuid)','execute') then raise exception 'unsafe finalization privilege'; end if;
 end $$;
 select 'Nexus transactional outcome regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; g uuid; r jsonb; before_count int;
+ plan jsonb:='[{"stepOrder":1,"capabilityId":"ltx_video","assignedAgent":"video_director","tier":3,"requiresApproval":false,"estimatedCostCents":10,"description":"Test render"}]';
+begin
+ insert into public.neokens_gateway_config(workspace_id,daily_limit_cents,weekly_limit_cents,monthly_limit_cents) values(w,10000,10000,10000);
+ r:=public.prepare_nexus_execution(w,a,'Prepared test',plan,'Fixture');
+ g:=(r->>'graphId')::uuid;
+ if r->>'status'<>'awaiting_approval' then raise exception 'mandatory approval bypassed'; end if;
+ if not exists(select 1 from public.nexus_task_nodes where graph_id=g and status='awaiting_approval') or not exists(select 1 from public.budget_reservations where graph_id=g and reserved_cents=10 and status='reserved') then raise exception 'incomplete preparation'; end if;
+ update public.neokens_gateway_config set daily_limit_cents=0 where workspace_id=w;
+ select count(*) into before_count from public.nexus_task_graphs where workspace_id=w;
+ begin
+  perform public.prepare_nexus_execution(w,a,'Blocked test',plan,'Fixture');
+  raise exception 'expected budget gate';
+ exception when others then if sqlerrm not like 'budget_gate_blocked:%' then raise; end if; end;
+ if (select count(*) from public.nexus_task_graphs where workspace_id=w)<>before_count then raise exception 'budget rejection left an incomplete graph'; end if;
+ if has_function_privilege('authenticated','public.prepare_nexus_execution(uuid,uuid,text,jsonb,text)','execute') then raise exception 'unsafe preparation privilege'; end if;
+end $$;
+select 'Nexus atomic preparation regression checks passed' as result;
