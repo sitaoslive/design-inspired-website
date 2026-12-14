@@ -1,3 +1,4 @@
+import { SocialBatchPanel } from "./SocialBatchPanel";
 import { SocialVideoAssemblyPanel } from "./SocialVideoAssemblyPanel";
 import { SocialMotionPanel } from "./SocialMotionPanel";
 import { SocialImageRenderPanel } from "./SocialImageRenderPanel";
@@ -142,6 +143,7 @@ export function SocialProductionPreview({
             >
               Export production manifest
             </button>
+            {approvedAsset && <SocialBatchPanel asset={asset} assetId={approvedAsset.id} revision={approvedAsset.revision} assetIndex={index} imageCredits={approvedAsset.imageCredits} videoCredits={approvedAsset.videoCredits} />}
             {approvedAsset && (
               <SocialImageRenderPanel
                 asset={asset}
