@@ -1,0 +1,107 @@
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { requireWorkspaceMember } from "@/services/supabase-console.server";
+import { getStudioPrice } from "./studio-prices.server";
+import { renderOwnedSocialImage, readOwnedSocialImageJob } from "./social-image-render.server";
+import { renderOwnedSocialMotion, readOwnedSocialMotionJob } from "./social-motion.server";
+import { inspectRenderedImageForUser } from "./rendered-quality.server";
+import { socialImageJobId, socialImageUnits } from "@/domain/social-image-render";
+import { socialMotionUnits } from "@/domain/social-motion";
+import { validateSocialPackage } from "@/domain/social-production";
+
+const STUDIO = "Social Production Batch";
+const stateSchema = z.object({
+  assetId: z.string().uuid(),
+  revision: z.number().int().positive(),
+  assetIndex: z.number().int().min(0).max(5),
+  imageCredits: z.number().int().positive(),
+  videoCredits: z.number().int().positive(),
+  cursor: z.number().int().nonnegative(),
+  phase: z.enum(["images", "inspect", "motion", "done"]),
+  pending: z.string().uuid().nullable(),
+  polls: z.number().int().min(0).max(30),
+});
+type State = z.infer<typeof stateSchema>;
+function configuration() {
+  return {
+    enabled: process.env["TRINITY_UNATTENDED_PRODUCTION_ENABLED"] === "true",
+    userId: process.env["TRINITY_PLATFORM_OWNER_USER_ID"] ?? "",
+    workspaceId: process.env["TRINITY_INSTAGRAM_OWNER_WORKSPACE_ID"] ?? "",
+  };
+}
+async function readAsset(db: SupabaseClient, userId: string, state: Pick<State, "assetId" | "revision" | "assetIndex">) {
+  const { data, error } = await db.from("studio_assets").select("content_text,review_status,review_revision").eq("id", state.assetId).eq("user_id", userId).eq("studio", "Social Studio").maybeSingle();
+  if (error || data?.review_status !== "approved" || Number(data.review_revision) !== state.revision) throw new Error("Current storyboard approval required");
+  const validated = validateSocialPackage(String(data.content_text ?? ""), "");
+  const selected = validated.passed ? validated.data?.assets[state.assetIndex] : undefined;
+  if (!selected) throw new Error("Invalid creative");
+  return selected;
+}
+
+export async function queueSocialProduction(input: { assetId: string; revision: number; assetIndex: number; maxCredits: number; confirmed: true }) {
+  const ctx = await requireWorkspaceMember();
+  const cfg = configuration();
+  if (!cfg.enabled || ctx.role !== "owner" || ctx.userId !== cfg.userId || ctx.workspaceId !== cfg.workspaceId) throw new Error("Owner unattended production is disabled");
+  const asset = await readAsset(ctx.db, ctx.userId, input);
+  const [imageCredits, videoCredits] = await Promise.all([getStudioPrice(ctx.db, "Image Studio"), getStudioPrice(ctx.db, "Cinema Studio")]);
+  const units = socialImageUnits(asset), motion = socialMotionUnits(asset);
+  if (motion.some(u => u.renderSeconds === null)) throw new Error("Split scenes longer than supported render duration");
+  const total = units.length * imageCredits + motion.length * videoCredits;
+  if (total > input.maxCredits) throw new Error("Batch exceeds approved credits: " + total);
+  const state = stateSchema.parse({ assetId: input.assetId, revision: input.revision, assetIndex: input.assetIndex, imageCredits, videoCredits, cursor: 0, phase: "images", pending: null, polls: 0 });
+  const id = await socialImageJobId({ userId: ctx.userId, assetId: state.assetId, revision: state.revision, assetIndex: state.assetIndex, key: "batch-v1", prompt: "unattended" });
+  const { error } = await ctx.db.from("studio_jobs").insert({ id, user_id: ctx.userId, studio: STUDIO, prompt: JSON.stringify(state), output_text: JSON.stringify(state), model: "production-batch", provider: "internal", estimated_credits: total, status: "queued" });
+  if (error && error.code !== "23505") throw new Error("Unable to queue production");
+  return { id, total, existing: error?.code === "23505" };
+}
+
+export async function runSocialProductionTick(db: SupabaseClient) {
+  const cfg = configuration();
+  if (!cfg.enabled || !cfg.userId || !cfg.workspaceId) return false;
+  const { data: member, error: membershipError } = await db.from("workspace_members").select("role").eq("workspace_id", cfg.workspaceId).eq("user_id", cfg.userId).maybeSingle();
+  if (membershipError || member?.role !== "owner") throw new Error("Production owner unavailable");
+  const { data: row, error } = await db.from("studio_jobs").select("id,output_text").eq("user_id", cfg.userId).eq("studio", STUDIO).eq("status", "queued").lte("updated_at", new Date().toISOString()).order("updated_at").limit(1).maybeSingle();
+  if (error || !row) return false;
+  const { data: claim, error: claimError } = await db.from("studio_jobs").update({ status: "running", updated_at: new Date().toISOString() }).eq("id", row.id).eq("user_id", cfg.userId).eq("status", "queued").eq("output_text", row.output_text).select("id").maybeSingle();
+  if (claimError || !claim) return false;
+  try {
+    const state = stateSchema.parse(JSON.parse(String(row.output_text)));
+    const asset = await readAsset(db, cfg.userId, state);
+    const imageUnits = socialImageUnits(asset), motion = socialMotionUnits(asset);
+    const base = { assetId: state.assetId, revision: state.revision, assetIndex: state.assetIndex };
+    let next: State = state;
+    if (state.phase === "images") {
+      const unit = imageUnits[state.cursor];
+      if (!unit) next = { ...state, phase: "inspect", cursor: 0, pending: null, polls: 0 };
+      else {
+        const result = state.pending ? await readOwnedSocialImageJob(state.pending, cfg.userId) : await renderOwnedSocialImage({ ...base, unitKey: unit.key, expectedCredits: state.imageCredits }, cfg.userId);
+        if (result.status === "result_available") next = { ...state, cursor: state.cursor + 1, pending: null, polls: 0 };
+        else if (["submitted", "IN_QUEUE", "IN_PROGRESS"].includes(result.status) && state.polls < 30) next = { ...state, pending: result.id, polls: state.polls + 1 };
+        else throw new Error("Image requires reconciliation");
+      }
+    } else if (state.phase === "inspect") {
+      const unit = imageUnits[state.cursor];
+      if (!unit) next = { ...state, phase: motion.length ? "motion" : "done", cursor: 0, pending: null, polls: 0 };
+      else {
+        const imageId = await socialImageJobId({ ...base, userId: cfg.userId, key: unit.key, prompt: unit.prompt });
+        const review = await inspectRenderedImageForUser(imageId, cfg.userId);
+        if (review.disposition !== "candidate_for_approval") throw new Error("Rendered visual needs creative review; batch paused");
+        next = { ...state, cursor: state.cursor + 1 };
+      }
+    } else if (state.phase === "motion") {
+      const unit = motion[state.cursor];
+      if (!unit) next = { ...state, phase: "done", pending: null, polls: 0 };
+      else {
+        const result = state.pending ? await readOwnedSocialMotionJob(state.pending, cfg.userId) : await renderOwnedSocialMotion({ ...base, sceneKey: unit.id, expectedCredits: state.videoCredits, confirmedFrames: true }, cfg.userId);
+        if (result.status === "result_available") next = { ...state, cursor: state.cursor + 1, pending: null, polls: 0 };
+        else if (["submitted", "IN_QUEUE", "IN_PROGRESS"].includes(result.status) && state.polls < 30) next = { ...state, pending: result.id, polls: state.polls + 1 };
+        else throw new Error("Motion requires reconciliation");
+      }
+    }
+    const saved = await db.from("studio_jobs").update({ output_text: JSON.stringify(next), status: next.phase === "done" ? "succeeded" : "queued", updated_at: new Date(Date.now() + 30000).toISOString() }).eq("id", row.id).eq("user_id", cfg.userId).eq("status", "running");
+    if (saved.error) throw new Error("Batch persistence unavailable");
+  } catch (e) {
+    await db.from("studio_jobs").update({ status: "failed", error: e instanceof Error ? e.message.slice(0, 300) : "Production requires reconciliation", updated_at: new Date().toISOString() }).eq("id", row.id).eq("user_id", cfg.userId).eq("status", "running");
+  }
+  return true;
+}
