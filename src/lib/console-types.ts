@@ -21,6 +21,7 @@ export interface OfferRow {
   name: string;
   segment: "ecommerce" | "local_premium" | "launch_startup" | "any";
   price_usd_cents: number;
+  estimated_internal_cost_cents?: number | null;
   billing: "one_time" | "monthly";
   delivery_business_days: number | null;
   revision_rounds: number;
