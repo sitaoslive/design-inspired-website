@@ -1,9 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { checkRateLimit } from "./rate-limit";
 
 /**
  * Distributed Postgres-backed rate limiter for stateless edge workers.
- * Falls back to in-memory sliding window if `check_rate_limit_bucket` RPC is not yet deployed.
+ * Fails closed when the distributed limiter is unavailable.
  */
 export async function checkRateLimitEdge(
   db: SupabaseClient,
@@ -17,10 +16,10 @@ export async function checkRateLimitEdge(
       p_window_sec: 60,
     });
     if (error || typeof data !== "boolean") {
-      return { allowed: checkRateLimit(key, limitPerMinute).allowed };
+      return { allowed: false };
     }
     return { allowed: data };
   } catch {
-    return { allowed: checkRateLimit(key, limitPerMinute).allowed };
+    return { allowed: false };
   }
 }
