@@ -90,11 +90,16 @@ export default {
         const { handleMetaWebhook } = await import("./services/meta-channel.server");
         return withSecurityHeaders(await handleMetaWebhook(request));
       }
-      if (new URL(request.url).pathname === "/api/v1/internal/nexus-worker") {
+      if (["/api/v1/internal/nexus-worker", "/api/v1/internal/deployment-readiness"].includes(new URL(request.url).pathname)) {
         if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
         const { authenticateCronRequest } = await import("./integrations/supabase/cron-auth");
         const unauthorized = await authenticateCronRequest(request);
         if (unauthorized) return withSecurityHeaders(unauthorized);
+        const { checkDeploymentReadiness } = await import("./services/deployment-readiness.server");
+        const readiness = await checkDeploymentReadiness();
+        if (!readiness.ready || new URL(request.url).pathname === "/api/v1/internal/deployment-readiness")
+          return withSecurityHeaders(Response.json(readiness, { status: readiness.ready ? 200 : 503, headers: { "Cache-Control": "no-store" } }));
+        const { workerTickCompleted } = await import("./domain/deployment-readiness");
         const started = new Date().toISOString();
         // A failure in one subsystem must not starve the other queues.
         const tasks = await Promise.allSettled([
@@ -118,7 +123,7 @@ export default {
             return [
               name,
               result?.status === "fulfilled"
-                ? { ok: true, result: result.value }
+                ? { ok: workerTickCompleted(result), result: result.value }
                 : { ok: false, error: "worker_requires_attention" },
             ];
           }),
@@ -130,7 +135,7 @@ export default {
             { ...outcomes, heartbeatRecorded },
             {
               status:
-                heartbeatRecorded && tasks.every((result) => result.status === "fulfilled")
+                heartbeatRecorded && tasks.every(workerTickCompleted)
                   ? 200
                   : 503,
               headers: { "Cache-Control": "no-store" },

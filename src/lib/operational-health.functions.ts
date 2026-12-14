@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requirePlatformOwner } from "./admin-settings.server";
 import { getHqBinding } from "@/services/trinity-growth.server";
+import { deploymentTarget } from "@/services/deployment-readiness.server";
 import { runtimeProjectRef, workerSettings } from "@/services/operational-health.server";
 
 const healthSchema = z.object({
@@ -33,7 +34,7 @@ export const getOperationalHealthFn = createServerFn({ method: "GET" }).handler(
   return {
     runtimeRef,
     expectedRef,
-    projectVerified: Boolean(runtimeRef && expectedRef && runtimeRef === expectedRef),
+    projectVerified: deploymentTarget().ok,
     workers: workerSettings().map((worker) => {
       const record = data.workers.find((x) => x.subsystem === worker.name);
       return {

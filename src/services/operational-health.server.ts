@@ -1,3 +1,4 @@
+import { projectReference, workerTickCompleted } from "@/domain/deployment-readiness";
 import { getConsoleAdminClient } from "./supabase-console.server";
 
 export const WORKER_NAMES = [
@@ -14,7 +15,7 @@ export async function recordWorkerHealth(started: string, tasks: PromiseSettledR
   const states = Object.fromEntries(
     WORKER_NAMES.map((name, index) => [
       name,
-      tasks[index]?.status === "fulfilled" ? "completed" : "attention",
+      workerTickCompleted(tasks[index]) ? "completed" : "attention",
     ]),
   );
   const saved = await getConsoleAdminClient().rpc("record_trinity_runtime_health", {
@@ -25,13 +26,7 @@ export async function recordWorkerHealth(started: string, tasks: PromiseSettledR
   return !saved.error && saved.data === true;
 }
 export function runtimeProjectRef() {
-  try {
-    const url = new URL(process.env["SUPABASE_URL"] ?? "");
-    const match = /^([a-z0-9]+)\.supabase\.co$/.exec(url.hostname);
-    return match?.[1] ?? null;
-  } catch {
-    return null;
-  }
+  return projectReference(process.env["SUPABASE_URL"]);
 }
 export function workerSettings() {
   return [

@@ -63,7 +63,7 @@ async function fetchWithTimeout(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await fetch(url, { ...init, redirect: "error", signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -77,10 +77,10 @@ export async function runApifyActor(
   if (!token) throw new Error("Missing APIFY_API_TOKEN");
 
   const res = await fetchWithTimeout(
-    `https://api.apify.com/v2/acts/${encodeURIComponent(actorId)}/runs?token=${encodeURIComponent(token)}`,
+    `https://api.apify.com/v2/acts/${encodeURIComponent(actorId.replace("/", "~"))}/runs`,
     {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify(input),
     },
   );
@@ -93,8 +93,8 @@ export async function getApifyRunStatus(runId: string): Promise<unknown> {
   if (!token) throw new Error("Missing APIFY_API_TOKEN");
 
   const res = await fetchWithTimeout(
-    `https://api.apify.com/v2/actor-runs/${encodeURIComponent(runId)}?token=${encodeURIComponent(token)}`,
-    { method: "GET" },
+    `https://api.apify.com/v2/actor-runs/${encodeURIComponent(runId)}`,
+    { method: "GET", headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok) throw new Error(`apify_status_http_${res.status}`);
   return res.json();
@@ -110,8 +110,8 @@ export async function getApifyDatasetItems(
   const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 500);
   const offset = Math.max(opts?.offset ?? 0, 0);
   const res = await fetchWithTimeout(
-    `https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?token=${encodeURIComponent(token)}&limit=${limit}&offset=${offset}`,
-    { method: "GET" },
+    `https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?limit=${limit}&offset=${offset}`,
+    { method: "GET", headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok) throw new Error(`apify_dataset_http_${res.status}`);
   const data: unknown = await res.json();

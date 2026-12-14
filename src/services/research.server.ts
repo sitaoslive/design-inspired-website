@@ -39,7 +39,8 @@ export async function findReusableResearch(params: {
 
   const count = existing?.length ?? 0;
   const cacheFingerprint = `research:${params.segment}:${params.query.trim().toLowerCase()}:${(params.city ?? "").toLowerCase()}`;
-  if (count >= params.limit) {
+  // A segment count alone cannot establish that this query or city was covered.
+  if (count >= params.limit && !params.query.trim() && !params.city?.trim()) {
     return {
       reused: true,
       source: "existing_db",
@@ -96,12 +97,12 @@ export async function runIncrementalResearch(params: {
     };
   }
 
-  if (!process.env["APIFY_API_TOKEN"]) {
+  if (process.env["TRINITY_ENABLE_PAID_RESEARCH"] !== "true" || !process.env["APIFY_API_TOKEN"]) {
     return {
       source: "existing_db",
       apifyRunTriggered: false,
       existingMatches: check.existingMatches,
-      message: "APIFY_API_TOKEN not configured; external scrape skipped safely.",
+      message: "Paid research disabled or Apify not configured; external scrape skipped safely.",
     };
   }
 
@@ -111,19 +112,12 @@ export async function runIncrementalResearch(params: {
     resultsPerPage: Math.min(20, params.limit),
   });
 
-  await params.db.from("ai_cache_metadata").upsert({
-    workspace_id: params.workspaceId,
-    fingerprint: check.cacheFingerprint,
-    namespace: "research",
-    model_id: "apify/google-search-scraper",
-    provider: "apify",
-    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-  });
+  // Submission alone is not cached as completed research.
 
   return {
     source: "apify",
     apifyRunTriggered: true,
     existingMatches: check.existingMatches,
-    message: "Apify research actor triggered for missing records.",
+    message: "Apify research submitted; dataset ingestion and billing confirmation are still required.",
   };
 }
