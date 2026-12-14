@@ -131,7 +131,9 @@ export async function executeNeokensChat(params: {
   userPrompt: string;
   overrideKey?: string | undefined;
   timeoutMs?: number | undefined;
+  maxOutputTokens?: number | undefined;
 }): Promise<NeokensExecutionResult> {
+  if (params.maxOutputTokens !== undefined && (!Number.isSafeInteger(params.maxOutputTokens) || params.maxOutputTokens < 1 || params.maxOutputTokens > 4096)) throw new Error("Invalid output token cap");
   const cfg = getNeokensConfig(params.overrideKey);
   if (!cfg.configured || !cfg.apiKey) {
     throw new Error("neokens_configuration_required");
@@ -154,7 +156,7 @@ export async function executeNeokensChat(params: {
           },
           body: JSON.stringify({
             model: params.model,
-            max_tokens: 2048,
+            max_tokens: params.maxOutputTokens ?? 2048,
             system: params.systemInstructions,
             messages: [{ role: "user", content: params.userPrompt }],
           }),
@@ -168,6 +170,7 @@ export async function executeNeokensChat(params: {
           },
           body: JSON.stringify({
             model: params.model,
+            ...(params.maxOutputTokens ? { max_tokens: params.maxOutputTokens } : {}),
             messages: [
               { role: "system", content: params.systemInstructions },
               { role: "user", content: params.userPrompt },

@@ -27,6 +27,7 @@ function checkoutConfig() {
   const maxCost = Number(process.env["TRINITY_SPRINT_MAX_COST_CENTS"]);
   if (
     process.env["TRINITY_ENABLE_CONTENT_SPRINT_CHECKOUT"] !== "true" ||
+    process.env["TRINITY_SPRINT_WORKER_ENABLED"] !== "true" ||
     !owner || !model || !getNeokensConfig().configured ||
     !Number.isSafeInteger(maxCost) || maxCost < 1 || maxCost > 500 ||
     !["test", "live"].includes(mode ?? "") ||
@@ -93,10 +94,12 @@ export async function startSprintCheckout(input: { requestId: string; brief: Spr
   // Verify a viable approved production route before accepting an order.
   const { data: binding, error: bindingError } = await db.from("trinity_hq_binding").select("workspace_id").eq("owner_user_id", config.owner).maybeSingle();
   if (bindingError || !binding) throw new Error("Content Sprint is not ready.");
+  const heartbeat = await db.from("trinity_sprint_worker_health").select("last_tick_at").eq("workspace_id", binding.workspace_id).maybeSingle();
+  if (heartbeat.error || !heartbeat.data || Date.now() - Date.parse(String(heartbeat.data.last_tick_at)) > 15 * 60000) throw new Error("Content Sprint delivery worker is not confirmed online.");
   const { data: model, error: modelError } = await db.from("ai_model_registry")
     .select("input_price_per_1m_cents,output_price_per_1m_cents")
     .eq("workspace_id", binding.workspace_id).eq("provider", "neokens").eq("model_id", config.model)
-    .eq("enabled", true).eq("available", true).not("designation", "in", "(none,restricted)").maybeSingle();
+    .eq("enabled", true).eq("available", true).not("designation", "in", "(none,restricted)").not("last_pricing_verified_at", "is", null).maybeSingle();
   if (modelError || !model || model.input_price_per_1m_cents == null || model.output_price_per_1m_cents == null)
     throw new Error("Content Sprint production route is not configured.");
   const maxEstimated = Math.max(1, Math.ceil((12000 * Number(model.input_price_per_1m_cents) + 4096 * Number(model.output_price_per_1m_cents)) / 1000000));

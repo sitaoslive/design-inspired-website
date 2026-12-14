@@ -166,3 +166,40 @@ begin
  if public.review_trinity_inquiry(w,a,i,'Duplicate') then raise exception 'duplicate review'; end if;
 end $$;
 select 'TRINITY inbound sales regression passed' as result;
+
+\ir ../migrations/20260101000058_content_sprint_checkout.sql
+\ir ../migrations/20260101000059_content_sprint_worker.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; buyer uuid:='00000000-0000-4000-8000-000000000022'; req uuid:=gen_random_uuid(); r jsonb; order_id uuid; job jsonb; tok uuid; obj jsonb; delivery jsonb;
+begin
+ if has_function_privilege('authenticated','public.prepare_trinity_sprint(uuid,uuid,uuid,jsonb,jsonb,boolean)','execute') or has_function_privilege('authenticated','public.apply_trinity_sprint_event(text,text,timestamptz,jsonb)','execute') or has_table_privilege('authenticated','public.trinity_sprint_orders','select') then raise exception 'sprint access exposed'; end if;
+ update auth.users set email='sprint-fixture@example.com' where id=buyer;
+ insert into public.offers(code,name,segment,price_usd_cents,billing,active,estimated_internal_cost_cents,stripe_price_id,included_deliverables,production_workflow)
+ values('content_sprint_7','Fixture Sprint','any',2700,'one_time',true,100,'price_sprintfixture','["Plan"]','[{"title":"Produce","role":"production","minutes":20,"instructions":"Prepare plan","deliverable":"Plan"}]');
+ r:=public.prepare_trinity_sprint(a,buyer,req,'{"business":"Fixture"}','{"utm_source":"fixture"}',false);
+ order_id:=(r->>'id')::uuid;
+ if order_id is distinct from (public.prepare_trinity_sprint(a,buyer,req,'{"business":"Fixture"}','{"utm_source":"fixture"}',false)->>'id')::uuid then raise exception 'duplicate order'; end if;
+ update public.trinity_sprint_orders set stripe_session_id='cs_test_sprintfixture' where id=order_id;
+ obj:=jsonb_build_object('id','cs_test_sprintfixture','livemode',false,'mode','payment','payment_status','paid','currency','usd','amount_total',2700,'client_reference_id',buyer,'payment_intent','pi_sprintfixture','metadata',jsonb_build_object('trinity_sprint_order',order_id));
+ begin
+ perform public.apply_trinity_stripe_event('evt_sprint_bad','checkout.session.completed',now(),obj||'{"amount_total":1}');
+ raise exception 'expected sprint_payment_mismatch';
+ exception when others then if sqlerrm<>'sprint_payment_mismatch' then raise; end if; end;
+ r:=public.apply_trinity_stripe_event('evt_sprint_paid','checkout.session.completed',now(),obj);
+ if r->>'status'<>'sprint_paid' then raise exception 'sprint payment failed'; end if;
+ if public.apply_trinity_stripe_event('evt_sprint_paid','checkout.session.completed',now(),obj)->>'status'<>'duplicate' then raise exception 'duplicate webhook'; end if;
+ if exists(select 1 from public.payments where stripe_payment_intent_id='pi_sprintfixture') then raise exception 'test payment entered live ledger'; end if;
+ update public.neokens_gateway_config set status='connected',daily_limit_cents=1000000,weekly_limit_cents=1000000,monthly_limit_cents=1000000 where workspace_id=w;
+ insert into public.ai_model_registry(workspace_id,provider,model_id,display_name,designation,input_price_per_1m_cents,output_price_per_1m_cents,last_pricing_verified_at) values(w,'neokens','sprint-fixture','Sprint Fixture','preferred',100,200,now());
+ job:=public.claim_trinity_sprint(a,'sprint-fixture',10);
+ if (job->>'id')::uuid is distinct from order_id then raise exception 'paid sprint not claimed'; end if;
+ tok:=(job->>'token')::uuid;
+ if public.claim_trinity_sprint(a,'sprint-fixture',10) is not null then raise exception 'duplicate generation claim'; end if;
+ delivery:=jsonb_build_object('days',jsonb_build_array(1,2,3,4,5,6,7));
+ if not public.finish_trinity_sprint(order_id,tok,delivery,100,200,15) then raise exception 'delivery not saved'; end if;
+ if public.finish_trinity_sprint(order_id,tok,delivery,100,200,15) then raise exception 'duplicate delivery'; end if;
+ if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='delivered' and result is not null) then raise exception 'delivery missing'; end if;
+ perform public.apply_trinity_stripe_event('evt_sprint_refund','charge.refunded',now(),'{"payment_intent":"pi_sprintfixture","livemode":false,"currency":"usd","amount_refunded":2700}');
+ if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='refunded' and refund_cents=2700) then raise exception 'refund not recorded'; end if;
+end $$;
+select 'TRINITY Content Sprint checkout and fulfillment regression passed' as result;
