@@ -1,3 +1,4 @@
+import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -38,6 +39,8 @@ function InteractiveStudioPage() {
     studios.find((s) => s.name === name)?.name ?? studios[1].name;
 
   const [selectedStudio, setSelectedStudio] = useState(initialStudio);
+  const [standaloneBrandId,setStandaloneBrandId]=useState("");
+  const brandsQuery=useQuery({queryKey:["customer-brands"],queryFn:async()=>listCustomerBrandsFn({headers:await getConsoleAuthHeaders()})});
   const [selectedProjectId, setSelectedProjectId] = useState(searchProjectId ?? "");
   const [qualityMode, setQualityMode] = useState<"FAST" | "PRO" | "CINEMA">(quality ?? "PRO");
   const [title, setTitle] = useState(prefillTitle ?? "");
@@ -71,7 +74,7 @@ function InteractiveStudioPage() {
           title: title.trim() || `${selectedStudio} Deliverable`,
           prompt,
           qualityMode,
-          ...(selectedProjectId ? { projectId: selectedProjectId } : {}),
+          ...(selectedProjectId ? { projectId: selectedProjectId } : standaloneBrandId?{brandId:standaloneBrandId}:{}),
         },
         headers,
       });
@@ -111,6 +114,9 @@ function InteractiveStudioPage() {
   }
 
   const extras = extrasQuery.data;
+  const project=projectsQuery.data?.projects.find(p=>p.id===selectedProjectId);
+  const selectedBrand=selectedProjectId?project?.brand_id:standaloneBrandId;
+  const dna=selectedBrand?brandsQuery.data?.find(b=>b.id===selectedBrand):selectedProjectId&&project?.brand_name.trim().toLowerCase()!==extras?.brandDna?.brand_name.trim().toLowerCase()?null:extras?.brandDna;
   const estCredits = getStudioCreditCost(selectedStudio);
   const studioMeta = studios.find((s) => s.name === selectedStudio);
   const studioRecipes = getRecipesForStudio(selectedStudio);
@@ -170,8 +176,8 @@ function InteractiveStudioPage() {
           <div className="rounded-xl border border-border bg-background px-4 py-3 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
             <span>
               <strong>Trinity Brand DNA:</strong>{" "}
-              {extras?.brandDna
-                ? `${extras.brandDna.brand_name} · Tone: ${extras.brandDna.tone || "Default"}`
+              {dna
+                ? `${dna.brand_name} · Tone: ${dna.tone || "Default"}`
                 : "Not configured yet — set your Brand DNA in Account for consistent outputs."}
             </span>
             {extras?.entitlement && (
@@ -202,6 +208,8 @@ function InteractiveStudioPage() {
             </div>
           )}
 
+          {!selectedProjectId&&!!brandsQuery.data?.length&&<label className="block text-xs">Brand profile<select value={standaloneBrandId} onChange={e=>setStandaloneBrandId(e.target.value)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2"><option value="">Primary Brand DNA</option>{brandsQuery.data.map(b=><option key={b.id} value={b.id}>{b.brand_name}</option>)}</select></label>}
+          {brandsQuery.isError&&<p role="alert" className="text-xs text-destructive">Brand library unavailable.</p>}
           {studioRecipes.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-mono text-[10px] uppercase text-muted-foreground mr-1">
