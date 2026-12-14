@@ -152,7 +152,12 @@ function RootComponent() {
     captureCampaignLabels();
   }, [path]);
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
+    let actor: string | null | undefined;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const next = session?.user.id ?? null;
+      const changed = actor !== next;
+      actor = next;
+      if (changed || event === "SIGNED_OUT") queryClient.clear();
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       void router.invalidate();
       if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();

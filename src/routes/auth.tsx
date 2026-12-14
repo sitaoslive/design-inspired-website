@@ -7,7 +7,7 @@ import { formatPrice, plansQuery, savePlanSelection } from "@/lib/plans";
 import { trackFunnelEventFn } from "@/lib/customer-projects.functions";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: z.object({ plan: z.string().optional() }),
+  validateSearch: z.object({ plan: z.string().optional(), view: z.enum(["business"]).optional() }),
   component: AuthPage,
   head: () => ({
     meta: [
@@ -22,7 +22,8 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
-  const { plan } = Route.useSearch();
+  const { plan, view } = Route.useSearch();
+  const accountPath = view === "business" ? "/account?view=business" : "/account";
   const navigate = useNavigate();
   const plans = useQuery(plansQuery);
   const chosen = plans.data?.find((item) => item.slug === plan);
@@ -56,7 +57,7 @@ function AuthPage() {
         setMsg("Your password has been updated.");
         setResetMode(false);
         setNewPassword("");
-        await navigate({ to: "/account" });
+        await navigate({ to: "/account", search: { view } });
         return;
       }
 
@@ -65,7 +66,7 @@ function AuthPage() {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/account`,
+            emailRedirectTo: `${window.location.origin}${accountPath}`,
             ...(chosen ? { data: { plan: chosen.slug } } : {}),
           },
         });
@@ -86,7 +87,7 @@ function AuthPage() {
         if (error) throw error;
         if (chosen) await savePlanSelection(chosen.slug);
       }
-      await navigate({ to: "/account" });
+      await navigate({ to: "/account", search: { view } });
     } catch (cause) {
       setMsg(cause instanceof Error ? cause.message : "Something went wrong");
     } finally {
@@ -117,7 +118,7 @@ function AuthPage() {
       const { error } = await supabase.auth.signInWithOtp({
         email,
         options: {
-          emailRedirectTo: `${window.location.origin}/account`,
+          emailRedirectTo: `${window.location.origin}${accountPath}`,
           shouldCreateUser: false,
         },
       });

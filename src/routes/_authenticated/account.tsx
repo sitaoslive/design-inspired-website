@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { ClientBusinessDashboard } from "@/components/studio/ClientBusinessDashboard";
 import { AccountProjectsSection } from "@/components/studio/AccountProjectsSection";
 import { ContentSprintPanel } from "@/components/studio/ContentSprintPanel";
 import { HostedAgentPanel } from "@/components/studio/HostedAgentPanel";
@@ -27,11 +29,17 @@ import { UniversalCreateCard } from "@/components/studio/UniversalCreateCard";
 import { buildCustomerNotifications } from "@/domain/service-catalogue";
 
 export const Route = createFileRoute("/_authenticated/account")({
-  component: Account,
+  validateSearch: z.object({ view: z.enum(["business"]).optional() }),
+  component: AccountEntry,
   head: () => ({
     meta: [{ title: "Your studio workspace — Trinity AI" }, { name: "robots", content: "noindex" }],
   }),
 });
+
+function AccountEntry() {
+  const { view } = Route.useSearch();
+  return view === "business" ? <ClientBusinessDashboard /> : <Account />;
+}
 
 function Account() {
   const qc = useQueryClient();

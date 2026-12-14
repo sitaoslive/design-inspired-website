@@ -32,6 +32,7 @@ const connectionNames: Record<string, string> = {
 export function TrinityGrowthPanel() {
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
+  const [section, setSection] = useState<"today" | "sales" | "marketing" | "clients" | "settings">("today");
   const key = ["trinity-hq-growth"];
   const query = useQuery({
     queryKey: key,
@@ -129,13 +130,26 @@ export function TrinityGrowthPanel() {
       )}
       {data?.binding === "bound" && (
         <>
-          <TrinityInboundPanel />
-          <OperationalHealthPanel />
-          <ChannelSalesPanel />
-          <HostedAgentFactoryPanel />
-          <ContentAutopilotPanel />
-          <InstagramInsightsPanel />
-          <TrinitySocialPanel />
+          <nav aria-label="Business operations" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {([
+              ["today", "Today"],
+              ["sales", "Sales & products"],
+              ["marketing", "Marketing"],
+              ["clients", "My clients"],
+              ["settings", "Control center"],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={section === id}
+                onClick={() => setSection(id)}
+                className={`rounded-lg border px-3 py-3 text-xs font-semibold ${section === id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>
+                {label}
+              </button>
+            ))}
+          </nav>
+          {section === "sales" && <><TrinityInboundPanel /><ChannelSalesPanel /></>}
+          {section === "clients" && <HostedAgentFactoryPanel />}
+          {section === "marketing" && <><ContentAutopilotPanel /><InstagramInsightsPanel /><TrinitySocialPanel /></>}
+          {section === "settings" && <OperationalHealthPanel />}
+          {section === "today" && <>
           <details className="rounded-xl border border-border p-4 space-y-3">
             <summary className="cursor-pointer font-semibold">What is bringing in revenue?</summary>
             <p className="text-xs text-muted-foreground">
@@ -173,8 +187,9 @@ export function TrinityGrowthPanel() {
               <Link to="/console/prospects">Find opportunities →</Link>
             </div>
           </div>
-          <div>
-            <h3 className="font-semibold">1. Connect the essentials</h3>
+          </>}
+          {section === "settings" && <div>
+            <h3 className="font-semibold">Connect the essentials</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Credentials stay in server secrets. A configured tool is not necessarily live.
             </p>
@@ -216,9 +231,10 @@ export function TrinityGrowthPanel() {
             >
               Open guided connections and pricing settings →
             </Link>
-          </div>
+          </div>}
+          {section === "sales" && <>
           <div>
-            <h3 className="font-semibold">2. Review our existing offers</h3>
+            <h3 className="font-semibold">Review our existing offers</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Only the saved catalogue determines current prices. Checkout and delivery must be
               verified separately.
@@ -253,7 +269,7 @@ export function TrinityGrowthPanel() {
             </div>
           </div>
           <div>
-            <h3 className="font-semibold">3. Launch a low-ticket pilot</h3>
+            <h3 className="font-semibold">Launch a low-ticket pilot</h3>
             <p className="mt-1 text-xs text-muted-foreground">
               Proposed prices to validate, not live offers. Prepare one draft, check quality and
               delivery economics, then configure and test checkout before launch.
@@ -311,6 +327,7 @@ export function TrinityGrowthPanel() {
               </p>
             )}
           </div>
+          </>}
           <p className="text-xs text-muted-foreground">
             Instagram and YouTube content strategy can be prepared here. Direct publishing, ad
             spending and automated digital-product fulfillment require their own verified
