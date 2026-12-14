@@ -351,3 +351,23 @@ begin
  if public.request_trinity_content_render(w,a,i,25)->>'graphId'<>g->>'graphId' then raise exception 'duplicate render graph'; end if;
 end $$;
 select 'TRINITY daily content and render approval regression passed' as result;
+
+\ir ../migrations/20260101000068_trinity_authorized_replies.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; r uuid; j jsonb;
+begin
+ if has_function_privilege('authenticated','public.claim_trinity_auto_reply(uuid,jsonb)','execute') then raise exception 'automatic reply authority exposed'; end if;
+ r:=public.create_trinity_reply_rule(w,a,'whatsapp','123','What is included?','A personalized content plan.',7);
+ perform public.capture_trinity_channel_message(a,'whatsapp','123','789','auto-fixture','What is included?',now(),false);
+ if public.claim_trinity_auto_reply(a,'{"whatsapp":"999"}') is not null then raise exception 'wrong account'; end if;
+ j:=public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}');
+ if j->>'approvedText' is distinct from 'A personalized content plan.' then raise exception 'approved reply missing'; end if;
+ if public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}') is not null then raise exception 'duplicate auto claim'; end if;
+ if not public.finish_trinity_channel_reply(w,(j->>'id')::uuid,(j->>'token')::uuid,'auto-fixture-reply') then raise exception 'auto settlement'; end if;
+ perform public.capture_trinity_channel_message(a,'whatsapp','123','789','auto-fixture-second','What is included?',now(),false);
+ if public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}') is not null then raise exception 'recipient daily cap bypassed'; end if;
+ update public.trinity_reply_rules set enabled=false where id=r;
+ perform public.capture_trinity_channel_message(a,'whatsapp','123','790','auto-fixture-disabled','What is included?',now(),false);
+ if public.claim_trinity_auto_reply(a,'{"whatsapp":"123"}') is not null then raise exception 'disabled rule used'; end if;
+end $$;
+select 'TRINITY authorized automatic reply regression passed' as result;

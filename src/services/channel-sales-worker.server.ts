@@ -3,6 +3,7 @@ import { getConsoleAdminClient } from "./supabase-console.server";
 import { readGrowthOffers } from "./trinity-growth.server";
 import { executeIntelligentTask } from "./trinity-intelligence.server";
 import { SALES_POLICY, salesProposalSchema } from "@/domain/channel-sales";
+import { runAuthorizedReplyTick } from "./auto-channel-reply.server";
 
 export async function prepareChannelDraft(id: string | null = null) {
   const owner = process.env["TRINITY_PLATFORM_OWNER_USER_ID"];
@@ -77,6 +78,7 @@ export async function prepareChannelDraft(id: string | null = null) {
 }
 
 export async function runChannelSalesTick() {
+  if (await runAuthorizedReplyTick()) return { processed: true, autoReplyAttempted: true };
   if (process.env["TRINITY_CHANNEL_DRAFT_WORKER_ENABLED"] !== "true") return { processed: false };
   return prepareChannelDraft();
 }

@@ -1,3 +1,4 @@
+import { AuthorizedReplyPanel } from "./AuthorizedReplyPanel";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
@@ -30,8 +31,9 @@ export function ChannelSalesPanel() {
       <h3 className="font-display text-xl">Customer conversations</h3>
       <p className="text-xs text-muted-foreground">
         WhatsApp, Messenger and Instagram text enquiries. TRINITY prepares a private reply; you
-        review the exact message before sending. No bulk outreach.
+        review novel replies or authorize exact common answers below. No bulk outreach.
       </p>
+      <AuthorizedReplyPanel />
       {query.data?.channels.map((item) => (
         <p key={item.channel} className="text-xs">
           {item.channel}:{" "}
