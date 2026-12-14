@@ -1,3 +1,4 @@
+import { SocialVideoAssemblyPanel } from "./SocialVideoAssemblyPanel";
 import { SocialMotionPanel } from "./SocialMotionPanel";
 import { SocialImageRenderPanel } from "./SocialImageRenderPanel";
 import { makeRenderManifest } from "@/domain/social-render";
@@ -151,6 +152,7 @@ export function SocialProductionPreview({
               />
             )}
             {approvedAsset && asset.format !== "instagram_carousel" && <SocialMotionPanel asset={asset} assetId={approvedAsset.id} revision={approvedAsset.revision} index={index} credits={approvedAsset.videoCredits} />}
+            {approvedAsset && asset.format !== "instagram_carousel" && <SocialVideoAssemblyPanel key={approvedAsset.id + ":" + approvedAsset.revision + ":" + index} scenes={asset.scenes} />}
             {asset.format === "instagram_carousel" && <SocialCarouselComposer asset={asset} />}
             <details className="text-sm">
               <summary className="cursor-pointer font-semibold">
