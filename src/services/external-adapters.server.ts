@@ -245,11 +245,19 @@ export async function listGmailThreads(
   return { threads };
 }
 
+function hasHeaderControlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
 export function assertSafeGmailDraftHeaders(to: string, subject: string): void {
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) {
     throw new Error("Invalid Gmail draft recipient");
   }
-  if (/[\r\n\u0000-\u001f\u007f]/.test(subject)) {
+  if (hasHeaderControlCharacters(subject)) {
     throw new Error("Gmail draft subject contains invalid header characters");
   }
 }
