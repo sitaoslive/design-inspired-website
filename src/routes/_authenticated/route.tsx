@@ -6,7 +6,9 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async ({ location }) => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) {
-      const business = location.pathname === "/account" && new URLSearchParams(location.searchStr).get("view") === "business";
+      const business =
+        location.pathname === "/account" &&
+        new URLSearchParams(location.searchStr).get("view") === "business";
       throw redirect({ to: "/auth", search: business ? { view: "business" } : {} });
     }
   },

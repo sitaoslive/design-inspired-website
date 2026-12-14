@@ -55,15 +55,37 @@ export function HostedAgentFactoryPanel() {
       </p>
       <div className="space-y-2 rounded-lg border border-border p-3">
         <p className="font-semibold text-sm">1. Invite your client to register</p>
-        <p className="text-xs text-muted-foreground">Share the business signup page from your verified deployment. The link grants no permissions; the client must confirm their own email.</p>
-        <button type="button" className="text-primary underline text-sm" onClick={() => {
-          const url = new URL("/auth?view=business", window.location.origin);
-          void navigator.clipboard.writeText(url.href).then(() => setLinkStatus("Registration link copied. Send it to your client.")).catch(() => setLinkStatus("Copy unavailable. Open your verified app origin followed by /auth?view=business."));
-        }}>Copy client registration link</button>
-        {linkStatus && <p role="status" className="text-xs">{linkStatus}</p>}
+        <p className="text-xs text-muted-foreground">
+          Share the business signup page from your verified deployment. The link grants no
+          permissions; the client must confirm their own email.
+        </p>
+        <button
+          type="button"
+          className="text-primary underline text-sm"
+          onClick={() => {
+            const url = new URL("/auth?view=business", window.location.origin);
+            void navigator.clipboard
+              .writeText(url.href)
+              .then(() => setLinkStatus("Registration link copied. Send it to your client."))
+              .catch(() =>
+                setLinkStatus(
+                  "Copy unavailable. Open your verified app origin followed by /auth?view=business.",
+                ),
+              );
+          }}
+        >
+          Copy client registration link
+        </button>
+        {linkStatus && (
+          <p role="status" className="text-xs">
+            {linkStatus}
+          </p>
+        )}
       </div>
       <details>
-        <summary className="cursor-pointer text-sm font-semibold">2. Add new client assistant</summary>
+        <summary className="cursor-pointer text-sm font-semibold">
+          2. Add new client assistant
+        </summary>
         <form
           className="mt-3 grid gap-3 sm:grid-cols-2"
           onSubmit={(e) => {
@@ -191,8 +213,8 @@ export function HostedAgentFactoryPanel() {
               className="space-y-2"
             >
               <label className="flex gap-2 text-xs">
-                <input type="checkbox" required />3. I verified the configuration, customer agreement
-                and hosting costs.
+                <input type="checkbox" required />
+                3. I verified the configuration, customer agreement and hosting costs.
               </label>
               <button
                 type="submit"

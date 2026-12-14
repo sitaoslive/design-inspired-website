@@ -32,7 +32,9 @@ const connectionNames: Record<string, string> = {
 export function TrinityGrowthPanel() {
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
-  const [section, setSection] = useState<"today" | "sales" | "marketing" | "clients" | "settings">("today");
+  const [section, setSection] = useState<"today" | "sales" | "marketing" | "clients" | "settings">(
+    "today",
+  );
   const key = ["trinity-hq-growth"];
   const query = useQuery({
     queryKey: key,
@@ -131,203 +133,232 @@ export function TrinityGrowthPanel() {
       {data?.binding === "bound" && (
         <>
           <nav aria-label="Business operations" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {([
-              ["today", "Today"],
-              ["sales", "Sales & products"],
-              ["marketing", "Marketing"],
-              ["clients", "My clients"],
-              ["settings", "Control center"],
-            ] as const).map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={section === id}
+            {(
+              [
+                ["today", "Today"],
+                ["sales", "Sales & products"],
+                ["marketing", "Marketing"],
+                ["clients", "My clients"],
+                ["settings", "Control center"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={section === id}
                 onClick={() => setSection(id)}
-                className={`rounded-lg border px-3 py-3 text-xs font-semibold ${section === id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}>
+                className={`rounded-lg border px-3 py-3 text-xs font-semibold ${section === id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary"}`}
+              >
                 {label}
               </button>
             ))}
           </nav>
-          {section === "sales" && <><TrinityInboundPanel /><ChannelSalesPanel /></>}
+          {section === "sales" && (
+            <>
+              <TrinityInboundPanel />
+              <ChannelSalesPanel />
+            </>
+          )}
           {section === "clients" && <HostedAgentFactoryPanel />}
-          {section === "marketing" && <><ContentAutopilotPanel /><InstagramInsightsPanel /><TrinitySocialPanel /></>}
+          {section === "marketing" && (
+            <>
+              <ContentAutopilotPanel />
+              <InstagramInsightsPanel />
+              <TrinitySocialPanel />
+            </>
+          )}
           {section === "settings" && <OperationalHealthPanel />}
-          {section === "today" && <>
-          <details className="rounded-xl border border-border p-4 space-y-3">
-            <summary className="cursor-pointer font-semibold">What is bringing in revenue?</summary>
-            <p className="text-xs text-muted-foreground">
-              Recorded campaign labels, checkout starts, paid orders and explicitly linked service
-              sales. Lifetime records, not conversion-rate or causal return estimates.
-            </p>
-            {data.campaigns.map((row) => (
-              <div
-                key={JSON.stringify([row.source, row.campaign])}
-                className="rounded-lg border border-border p-3 text-xs"
-              >
-                <p className="font-semibold">
-                  {row.source} · {row.campaign}
+          {section === "today" && (
+            <>
+              <details className="rounded-xl border border-border p-4 space-y-3">
+                <summary className="cursor-pointer font-semibold">
+                  What is bringing in revenue?
+                </summary>
+                <p className="text-xs text-muted-foreground">
+                  Recorded campaign labels, checkout starts, paid orders and explicitly linked
+                  service sales. Lifetime records, not conversion-rate or causal return estimates.
                 </p>
-                <p className="mt-1">
-                  {row.inquiries} enquiries · {row.checkoutStarts} checkout starts ·{" "}
-                  {row.paidOrders} paid digital orders
-                </p>
-                <p className="mt-1 text-primary">
-                  Net digital sales: {formatUsdFromCents(row.sprintNetCents)} · linked service
-                  sales: {formatUsdFromCents(row.serviceNetCents)}
-                </p>
+                {data.campaigns.map((row) => (
+                  <div
+                    key={JSON.stringify([row.source, row.campaign])}
+                    className="rounded-lg border border-border p-3 text-xs"
+                  >
+                    <p className="font-semibold">
+                      {row.source} · {row.campaign}
+                    </p>
+                    <p className="mt-1">
+                      {row.inquiries} enquiries · {row.checkoutStarts} checkout starts ·{" "}
+                      {row.paidOrders} paid digital orders
+                    </p>
+                    <p className="mt-1 text-primary">
+                      Net digital sales: {formatUsdFromCents(row.sprintNetCents)} · linked service
+                      sales: {formatUsdFromCents(row.serviceNetCents)}
+                    </p>
+                  </div>
+                ))}
+                {data.campaigns.length === 0 && (
+                  <p className="text-xs">No recorded campaign evidence yet.</p>
+                )}
+              </details>
+              <div className="rounded-xl border border-primary/40 bg-background p-4">
+                <p className="eyebrow">— Next best action / recorded business data</p>
+                <p className="mt-2 font-medium">{data.nextAction}</p>
+                <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold text-primary">
+                  <Link to="/console/pipeline">Sales & delivery →</Link>
+                  <Link to="/console/queue">Approvals →</Link>
+                  <Link to="/console/prospects">Find opportunities →</Link>
+                </div>
               </div>
-            ))}
-            {data.campaigns.length === 0 && (
-              <p className="text-xs">No recorded campaign evidence yet.</p>
-            )}
-          </details>
-          <div className="rounded-xl border border-primary/40 bg-background p-4">
-            <p className="eyebrow">— Next best action / recorded business data</p>
-            <p className="mt-2 font-medium">{data.nextAction}</p>
-            <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold text-primary">
-              <Link to="/console/pipeline">Sales & delivery →</Link>
-              <Link to="/console/queue">Approvals →</Link>
-              <Link to="/console/prospects">Find opportunities →</Link>
+            </>
+          )}
+          {section === "settings" && (
+            <div>
+              <h3 className="font-semibold">Connect the essentials</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Credentials stay in server secrets. A configured tool is not necessarily live.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                {data.connections.map((item) => (
+                  <div key={item.provider} className="rounded-xl border border-border p-3 text-xs">
+                    <p className="font-semibold">
+                      {connectionNames[item.provider] ?? item.provider}
+                    </p>
+                    <p className="mt-1 text-muted-foreground">
+                      {item.configured ? "Configured · test required" : "Setup required"}
+                    </p>
+                    {canProbe(item.provider) && item.configured && (
+                      <button
+                        type="button"
+                        disabled={check.isPending}
+                        onClick={() => {
+                          if (canProbe(item.provider)) check.mutate(item.provider);
+                        }}
+                        className="mt-2 text-primary underline"
+                      >
+                        Test read access
+                      </button>
+                    )}
+                    {check.data?.provider === item.provider && (
+                      <p role="status" className="mt-2">
+                        {check.data.detail}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {check.isError && (
+                <p role="alert" className="mt-2 text-xs text-destructive">
+                  {check.error.message}
+                </p>
+              )}
+              <Link
+                to="/console/models"
+                className="mt-3 inline-block text-xs font-semibold text-primary"
+              >
+                Open guided connections and pricing settings →
+              </Link>
             </div>
-          </div>
-          </>}
-          {section === "settings" && <div>
-            <h3 className="font-semibold">Connect the essentials</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Credentials stay in server secrets. A configured tool is not necessarily live.
-            </p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-              {data.connections.map((item) => (
-                <div key={item.provider} className="rounded-xl border border-border p-3 text-xs">
-                  <p className="font-semibold">{connectionNames[item.provider] ?? item.provider}</p>
-                  <p className="mt-1 text-muted-foreground">
-                    {item.configured ? "Configured · test required" : "Setup required"}
-                  </p>
-                  {canProbe(item.provider) && item.configured && (
-                    <button
-                      type="button"
-                      disabled={check.isPending}
-                      onClick={() => {
-                        if (canProbe(item.provider)) check.mutate(item.provider);
-                      }}
-                      className="mt-2 text-primary underline"
-                    >
-                      Test read access
-                    </button>
-                  )}
-                  {check.data?.provider === item.provider && (
-                    <p role="status" className="mt-2">
-                      {check.data.detail}
+          )}
+          {section === "sales" && (
+            <>
+              <div>
+                <h3 className="font-semibold">Review our existing offers</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Only the saved catalogue determines current prices. Checkout and delivery must be
+                  verified separately.
+                </p>
+                <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
+                  {data.offers
+                    .filter((offer) => offer.active)
+                    .map((offer) => (
+                      <div
+                        key={offer.code}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-medium">
+                            {offer.name} · {formatUsdFromCents(offer.priceCents)}
+                            {offer.billing === "monthly" ? "/mo" : ""}
+                          </p>
+                          <p className="mt-1 text-muted-foreground">
+                            {offer.readiness.configurationComplete
+                              ? "Configuration complete · live test required"
+                              : offer.readiness.blockers.join(" · ")}
+                          </p>
+                        </div>
+                        <Link to="/console/models" className="text-primary">
+                          Configure
+                        </Link>
+                      </div>
+                    ))}
+                  {!data.offers.some((offer) => offer.active) && (
+                    <p className="text-xs text-muted-foreground">
+                      No active catalogue offers found.
                     </p>
                   )}
                 </div>
-              ))}
-            </div>
-            {check.isError && (
-              <p role="alert" className="mt-2 text-xs text-destructive">
-                {check.error.message}
-              </p>
-            )}
-            <Link
-              to="/console/models"
-              className="mt-3 inline-block text-xs font-semibold text-primary"
-            >
-              Open guided connections and pricing settings →
-            </Link>
-          </div>}
-          {section === "sales" && <>
-          <div>
-            <h3 className="font-semibold">Review our existing offers</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Only the saved catalogue determines current prices. Checkout and delivery must be
-              verified separately.
-            </p>
-            <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
-              {data.offers
-                .filter((offer) => offer.active)
-                .map((offer) => (
-                  <div
-                    key={offer.code}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-xs"
-                  >
-                    <div>
-                      <p className="font-medium">
-                        {offer.name} · {formatUsdFromCents(offer.priceCents)}
-                        {offer.billing === "monthly" ? "/mo" : ""}
+              </div>
+              <div>
+                <h3 className="font-semibold">Launch a low-ticket pilot</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Proposed prices to validate, not live offers. Prepare one draft, check quality and
+                  delivery economics, then configure and test checkout before launch.
+                </p>
+                <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {data.pilots.map((pilot, index) => (
+                    <article
+                      key={pilot.code}
+                      className="space-y-2 rounded-xl border border-border bg-background p-4"
+                    >
+                      <p className="eyebrow">
+                        {index < 3 ? "Recommended first tests" : "Next experiments"}
                       </p>
-                      <p className="mt-1 text-muted-foreground">
-                        {offer.readiness.configurationComplete
-                          ? "Configuration complete · live test required"
-                          : offer.readiness.blockers.join(" · ")}
-                      </p>
-                    </div>
-                    <Link to="/console/models" className="text-primary">
-                      Configure
-                    </Link>
-                  </div>
-                ))}
-              {!data.offers.some((offer) => offer.active) && (
-                <p className="text-xs text-muted-foreground">No active catalogue offers found.</p>
-              )}
-            </div>
-          </div>
-          <div>
-            <h3 className="font-semibold">Launch a low-ticket pilot</h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Proposed prices to validate, not live offers. Prepare one draft, check quality and
-              delivery economics, then configure and test checkout before launch.
-            </p>
-            <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {data.pilots.map((pilot, index) => (
-                <article
-                  key={pilot.code}
-                  className="space-y-2 rounded-xl border border-border bg-background p-4"
-                >
-                  <p className="eyebrow">
-                    {index < 3 ? "Recommended first tests" : "Next experiments"}
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-semibold">{pilot.name}</h4>
+                        <span className="font-display text-xl text-primary">
+                          {formatUsdFromCents(pilot.priceCents)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{pilot.outcome}</p>
+                      <p className="text-xs">Next offer: {pilot.upsell}</p>
+                      {pilot.metrics && (
+                        <p className="rounded-lg border border-border p-2 text-xs text-muted-foreground">
+                          Recorded lifetime: {pilot.metrics.paymentCount} payment records ·{" "}
+                          {formatUsdFromCents(pilot.metrics.netCollectedCents)} net collected ·{" "}
+                          {pilot.metrics.deliveredProjects} delivered · {pilot.metrics.openProjects}{" "}
+                          open
+                        </p>
+                      )}
+                      <details className="text-xs text-muted-foreground">
+                        <summary className="cursor-pointer">Validation plan</summary>
+                        <p className="mt-2">{pilot.validation}</p>
+                      </details>
+                      <button
+                        type="button"
+                        disabled={stage.isPending || pilot.exists}
+                        onClick={() => stage.mutate(pilot.code)}
+                        className="rounded-full border border-primary px-3 py-1.5 text-xs text-primary disabled:opacity-50"
+                      >
+                        {pilot.exists
+                          ? "In catalogue · review settings"
+                          : "Prepare inactive offer draft"}
+                      </button>
+                    </article>
+                  ))}
+                </div>
+                {stage.isError && (
+                  <p role="alert" className="mt-2 text-xs text-destructive">
+                    {stage.error.message}
                   </p>
-                  <div className="flex items-start justify-between gap-2">
-                    <h4 className="font-semibold">{pilot.name}</h4>
-                    <span className="font-display text-xl text-primary">
-                      {formatUsdFromCents(pilot.priceCents)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{pilot.outcome}</p>
-                  <p className="text-xs">Next offer: {pilot.upsell}</p>
-                  {pilot.metrics && (
-                    <p className="rounded-lg border border-border p-2 text-xs text-muted-foreground">
-                      Recorded lifetime: {pilot.metrics.paymentCount} payment records ·{" "}
-                      {formatUsdFromCents(pilot.metrics.netCollectedCents)} net collected ·{" "}
-                      {pilot.metrics.deliveredProjects} delivered · {pilot.metrics.openProjects}{" "}
-                      open
-                    </p>
-                  )}
-                  <details className="text-xs text-muted-foreground">
-                    <summary className="cursor-pointer">Validation plan</summary>
-                    <p className="mt-2">{pilot.validation}</p>
-                  </details>
-                  <button
-                    type="button"
-                    disabled={stage.isPending || pilot.exists}
-                    onClick={() => stage.mutate(pilot.code)}
-                    className="rounded-full border border-primary px-3 py-1.5 text-xs text-primary disabled:opacity-50"
-                  >
-                    {pilot.exists
-                      ? "In catalogue · review settings"
-                      : "Prepare inactive offer draft"}
-                  </button>
-                </article>
-              ))}
-            </div>
-            {stage.isError && (
-              <p role="alert" className="mt-2 text-xs text-destructive">
-                {stage.error.message}
-              </p>
-            )}
-            {stage.isSuccess && (
-              <p role="status" className="mt-2 text-xs text-primary">
-                Catalogue draft checked. Nothing published or charged.
-              </p>
-            )}
-          </div>
-          </>}
+                )}
+                {stage.isSuccess && (
+                  <p role="status" className="mt-2 text-xs text-primary">
+                    Catalogue draft checked. Nothing published or charged.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
           <p className="text-xs text-muted-foreground">
             Instagram and YouTube content strategy can be prepared here. Direct publishing, ad
             spending and automated digital-product fulfillment require their own verified
