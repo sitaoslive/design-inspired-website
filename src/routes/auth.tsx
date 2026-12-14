@@ -39,6 +39,10 @@ function AuthPage() {
 
   useEffect(() => {
     if (window.location.hash.includes("type=recovery")) setResetMode(true);
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setResetMode(true);
+    });
+    return () => data.subscription.unsubscribe();
   }, []);
 
   async function submit(e: FormEvent) {
