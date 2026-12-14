@@ -465,7 +465,7 @@ export async function getNexusExecutionDetails(graphId: string) {
         graph.status === "waiting_provider" &&
         s.status === "waiting_provider" &&
         !!s.provider_request_id &&
-        ["ltx_video", "fal_image"].includes(String(s.capability_id)) &&
+        ["ltx_video", "fal_image", "apify_research"].includes(String(s.capability_id)) &&
         !["result_available", "provider_failed"].includes(String(s.provider_observation?.state)),
       observation: s.provider_observation
         ? normalizeSavedObservation(s.provider_observation)

@@ -403,3 +403,21 @@ begin
  if not exists(select 1 from public.ai_execution_logs where workspace_id=w and request_id='inference-uncertain' and actual_cost_usd_cents=5) then raise exception 'billing log missing'; end if;
 end $$;
 select 'TRINITY verified inference reconciliation regression passed' as result;
+
+\ir ../migrations/20260101000071_apify_provider_recovery.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; g uuid; n uuid; job jsonb; r jsonb;
+begin
+ r:=public.enqueue_nexus_execution(w,a,'Research recovery fixture','[{"stepOrder":1,"capabilityId":"apify_research","assignedAgent":"research_director","tier":1,"requiresApproval":true,"estimatedCostCents":10,"description":"Approved research"}]'::jsonb,'Fixture');
+ g:=(r->>'graphId')::uuid;
+ perform public.enqueue_approved_nexus_graph(w,a,g);
+ select id into n from public.nexus_task_nodes where graph_id=g;
+ update public.nexus_task_graphs set status='waiting_provider' where id=g;
+ update public.nexus_task_nodes set status='waiting_provider',provider_request_id='RunFixture123',provider_model_id='apify/google-search-scraper' where id=n;
+ job:=public.claim_nexus_provider_poll();
+ if job->>'nodeId' is distinct from n::text then raise exception 'research poll not connected'; end if;
+ if not public.record_nexus_provider_observation(w,a,g,n,'RunFixture123','{"state":"result_available","resultUrl":"https://console.apify.com/view/runs/RunFixture123","researchSummary":"Untrusted search evidence (not verified leads): []"}') then raise exception 'research observation not saved'; end if;
+ if not exists(select 1 from public.nexus_task_nodes where id=n and output_summary='Untrusted search evidence (not verified leads): []') then raise exception 'research evidence not wired'; end if;
+ if not exists(select 1 from public.budget_reservations where graph_id=g and status='reserved') then raise exception 'research cost released before verification'; end if;
+end $$;
+select 'NEXUS Apify recovery regression passed' as result;

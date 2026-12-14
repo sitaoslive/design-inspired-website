@@ -153,6 +153,8 @@ export async function executeNexusCapabilityNodes(params: {
           limit: 10,
         });
         nodeStatus = res.apifyRunTriggered ? "waiting_provider" : "blocked";
+        requestId = res.providerRunId ?? null;
+        providerModel = res.apifyRunTriggered ? "apify/google-search-scraper" : null;
         summary = res.apifyRunTriggered
           ? `Research submitted; results not yet ingested: ${res.message}`
           : `Research not executed: ${res.message}`;

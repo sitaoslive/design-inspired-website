@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkApifyResearchResult } from "@/services/apify-recovery.server";
 import { readMuseBusinessSnapshot, museSnapshotSchema } from "@/services/muse-business.server";
 import { normalizeProviderObservation } from "@/domain/provider-observation";
 import {
@@ -40,6 +41,8 @@ export async function checkNexusProviderResult(graphId: string, nodeId: string) 
   let observation;
   if (n.capability_id === "ltx_video")
     observation = normalizeProviderObservation(await getLtxGenerationStatus(n.provider_request_id));
+  else if (n.capability_id === "apify_research" && n.provider_model_id === "apify/google-search-scraper")
+    observation = await checkApifyResearchResult(n.provider_request_id);
   else if (n.capability_id === "fal_image" && n.provider_model_id === "fal-ai/flux/schnell") {
     const status = await getFalRequestStatus(n.provider_model_id, n.provider_request_id);
     const r =

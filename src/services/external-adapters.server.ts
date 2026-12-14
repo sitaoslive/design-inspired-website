@@ -115,7 +115,8 @@ export async function getApifyDatasetItems(
   );
   if (!res.ok) throw new Error(`apify_dataset_http_${res.status}`);
   const data: unknown = await res.json();
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(data)) throw new Error("Apify dataset response invalid");
+  return data;
 }
 
 export async function runFalModel(

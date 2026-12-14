@@ -1,11 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { runApifyActor } from "./external-adapters.server";
+import { readApifyRun } from "@/domain/apify-recovery";
 import { redactSensitiveContext } from "@/domain/ai-router";
 
 export interface IncrementalResearchResult {
   source: "existing_db" | "cache" | "apify";
   apifyRunTriggered: boolean;
   existingMatches: number;
+  providerRunId?: string;
   message: string;
 }
 
@@ -106,17 +108,19 @@ export async function runIncrementalResearch(params: {
     };
   }
 
-  await runApifyActor("apify/google-search-scraper", {
+  const submitted = await runApifyActor("apify/google-search-scraper", {
     queries: `${params.query}${params.city ? ` ${params.city}` : ""}`,
     maxPagesPerQuery: 1,
     resultsPerPage: Math.min(20, params.limit),
   });
 
+  const run = readApifyRun(submitted);
   // Submission alone is not cached as completed research.
 
   return {
     source: "apify",
     apifyRunTriggered: true,
+    providerRunId: run.id,
     existingMatches: check.existingMatches,
     message:
       "Apify research submitted; dataset ingestion and billing confirmation are still required.",
