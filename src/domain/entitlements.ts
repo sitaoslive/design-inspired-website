@@ -17,6 +17,7 @@ const ALL_STUDIOS = [
   "Social Studio",
   "Sound Lab",
   "3D Studio",
+  "AI Creative Director",
   "Creative Director",
 ] as const;
 
@@ -24,6 +25,7 @@ const SPARK_STUDIOS = [
   "Image Studio",
   "Social Studio",
   "Campaign Studio",
+  "AI Creative Director",
   "Creative Director",
 ] as const;
 
