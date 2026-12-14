@@ -26,7 +26,7 @@ function BrainAndCeoPage() {
   const [brainContent, setBrainContent] = useState("");
   const [goalTitle, setGoalTitle] = useState("");
   const [goalMetric, setGoalMetric] = useState("monthly_revenue_usd");
-  const [goalTarget, setGoalTarget] = useState("10000");
+  const [goalTarget, setGoalTarget] = useState("40000");
   const [taskTitle, setTaskTitle] = useState("");
   const [taskAgent, setTaskAgent] = useState<
     "trinity_ceo" | "researcher" | "demo_director" | "closer" | "delivery_lead"
@@ -140,7 +140,7 @@ function BrainAndCeoPage() {
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5">
-          <p className="eyebrow">— Model Router Spend</p>
+          <p className="eyebrow">— Recent Model Router Spend</p>
           <p className="mt-2 font-display text-3xl text-primary">
             {formatUsdFromCents(data?.modelCostThisMonthCents ?? 0)}
           </p>
@@ -150,7 +150,7 @@ function BrainAndCeoPage() {
           <p className="mt-2 font-display text-3xl">{data?.cacheHitRatePct ?? 0}%</p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5">
-          <p className="eyebrow">— Integrations Ready</p>
+          <p className="eyebrow">— Integrations Configured</p>
           <p className="mt-2 font-display text-3xl">
             {(data?.integrations ?? []).filter((i) => i.configured).length}/
             {(data?.integrations ?? []).length}
@@ -317,7 +317,9 @@ function BrainAndCeoPage() {
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
-        <p className="eyebrow">— Specialist Agent Task Registry ({data?.agentTasks.length ?? 0})</p>
+        <p className="eyebrow">— Specialist Task Registry ({data?.agentTasks.length ?? 0})</p>
+        <p className="text-xs text-muted-foreground">Queued tasks require review and manual action. Marking a task done is a human acknowledgement, not proof of autonomous execution.</p>
+        {taskStatusMut.isError&&<p role="alert" className="text-xs text-destructive">{taskStatusMut.error.message}</p>}
         <div className="grid gap-2 md:grid-cols-[1fr_200px_auto]">
           <input
             placeholder="Assign task (e.g. Research 20 beauty brands in Miami)"
@@ -365,14 +367,17 @@ function BrainAndCeoPage() {
               <div>
                 <span className="font-mono text-primary">[{t.agent}]</span>{" "}
                 <strong>{t.title}</strong> · status: {t.status}
+                {t.review_id&&<p className="mt-1 text-muted-foreground">Daily review priority · Requires human action</p>}
+                {t.result_summary&&<p className="mt-1 whitespace-pre-wrap text-muted-foreground">{t.result_summary}</p>}
               </div>
               {t.status !== "completed" && (
                 <button
                   type="button"
+                  disabled={taskStatusMut.isPending}
                   onClick={() => taskStatusMut.mutate({ taskId: t.id, status: "completed" })}
                   className="rounded-full border border-border px-3 py-1 hover:border-primary"
                 >
-                  Mark Done
+                  Confirm manually done
                 </button>
               )}
             </div>
