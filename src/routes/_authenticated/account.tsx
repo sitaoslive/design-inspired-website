@@ -75,6 +75,8 @@ function Account() {
   const [dnaColors, setDnaColors] = useState("");
   const [dnaStyle, setDnaStyle] = useState("");
   const [dnaWebsiteUrl, setDnaWebsiteUrl] = useState("");
+  const [websiteText,setWebsiteText]=useState("");
+  const [dnaNotes,setDnaNotes]=useState("");
   const [dnaSavedMsg, setDnaSavedMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -85,6 +87,7 @@ function Account() {
       setDnaTone(dna.tone);
       setDnaColors(dna.colors);
       setDnaStyle(dna.visual_style);
+      setDnaNotes(dna.references_notes);
     }
   }, [extrasQuery.data?.brandDna]);
 
@@ -126,7 +129,7 @@ function Account() {
           tone: dnaTone,
           colors: dnaColors,
           visual_style: dnaStyle,
-          references_notes: "",
+          references_notes: dnaNotes,
         },
         headers,
       });
@@ -141,21 +144,14 @@ function Account() {
     mutationFn: async () => {
       const headers = await getConsoleAuthHeaders();
       return extractBrandDnaFromWebsiteFn({
-        data: { websiteUrl: dnaWebsiteUrl.trim() },
+        data: { websiteUrl: dnaWebsiteUrl.trim(),websiteText },
         headers,
       });
     },
     onSuccess: (res) => {
-      setDnaBrand(res.brand_name);
-      setDnaAudience(res.audience);
-      setDnaTone(res.tone);
-      setDnaColors(res.colors);
-      setDnaStyle(res.visual_style);
-      setDnaSavedMsg(
-        res.sourceStatus === "fetched"
-          ? `Extracted from website (${res.industry}) — review and click Save Brand DNA.`
-          : `Inferred from domain (${res.industry}) — review and click Save Brand DNA.`,
-      );
+      setDnaBrand(prev=>prev.trim()?prev:res.brand_name);
+      setDnaNotes(prev=>[prev.trim(),res.references_notes].filter(Boolean).join("\n\n").slice(0,2000));
+      setDnaSavedMsg("Website evidence added to the editable reference notes. Review and save your Brand DNA; no website was fetched and no missing facts were inferred.");
     },
     onError: (err) => setDnaSavedMsg(err.message),
   });
@@ -323,7 +319,7 @@ function Account() {
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
             type="url"
-            placeholder="Method A: Enter your website URL (https://...) to auto-extract Brand DNA"
+            placeholder="Website address (https://...)"
             value={dnaWebsiteUrl}
             onChange={(e) => setDnaWebsiteUrl(e.target.value)}
             className="flex-1 rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
@@ -334,9 +330,10 @@ function Account() {
             onClick={() => extractDnaMut.mutate()}
             className="rounded-full border border-primary/60 px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary hover:bg-primary/10 disabled:opacity-50"
           >
-            {extractDnaMut.isPending ? "Extracting…" : "Auto-Fill from Website"}
+            {extractDnaMut.isPending ? "Preparing…" : "Add website evidence"}
           </button>
         </div>
+        <label className="block text-xs">Optional website excerpt (paste actual page text)<textarea value={websiteText} onChange={e=>setWebsiteText(e.target.value)} maxLength={1400} rows={3} className="mt-1 w-full rounded-xl border border-border bg-background p-3 text-sm" placeholder="Paste an About or product description. Trinity preserves the source; it does not fetch arbitrary URLs."/></label>
         <div className="grid gap-3 md:grid-cols-2">
           <input
             placeholder="Brand name"
@@ -363,6 +360,7 @@ function Account() {
             className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
           />
         </div>
+        <label className="block text-xs">Reference and source notes<textarea value={dnaNotes} onChange={e=>setDnaNotes(e.target.value)} maxLength={2000} rows={4} className="mt-1 w-full rounded-xl border border-border bg-background p-3 text-sm"/></label>
         <input
           placeholder="Visual style & creative direction notes"
           value={dnaStyle}

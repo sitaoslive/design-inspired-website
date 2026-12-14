@@ -7,3 +7,24 @@ export type KnowledgeFact=z.infer<typeof knowledgeFactSchema>;
 export function confirmedKnowledgeContext(facts:KnowledgeFact[]){
  return facts.filter(f=>f.status==="confirmed").map(f=>({layer:f.layer,text:f.text,source:f.source})).map(f=>JSON.stringify(f)).join("\n").slice(0,16000);
 }
+
+/** Imports recorded observations as suggestions, never auto-confirmed facts. */
+export function suggestBrandKnowledge(input:{profile:Record<string,unknown>;answers:Record<string,string>;references:readonly {fileName:string;palette:string[];brightness:number}[];preferences:readonly {title:string;feedback:string}[]}):KnowledgeFact[]{
+ const result:KnowledgeFact[]=[];
+ const text=(v:unknown)=>typeof v==="string"?v.trim():"";
+ const add=(layer:KnowledgeFact["layer"],values:readonly [string,unknown][],source:string)=>{
+  const content=values.map(([label,v])=>[label,text(v)] as const).filter(([,v])=>!!v).map(([label,v])=>label+": "+v).join("\n").slice(0,1500);
+  if(content)result.push({layer,text:content,source:source.slice(0,500),status:"suggested"});
+ };
+ const p=input.profile,d=input.answers;
+ add("business",[["Industry",p["industry"]],["Objective",d["goal"]],["Market",d["market"]]],"Saved business discovery — confirm accuracy");
+ add("brand",[["Name",p["brand_name"]],["Tone",p["tone"]],["Restrictions",d["restrictions"]]],"Saved brand profile and discovery");
+ add("audience",[["Audience",p["audience"]],["Additional context",d["audience"]]],"Saved audience answers");
+ add("product",[["Offer",d["offer"]],["Product",d["product"]],["Signature dish",d["signature_dish"]],["Experience",d["experience"]],["Property",d["property"]],["Collection",d["collection"]]],"Saved product and niche discovery");
+ add("visual",[["Brand colors",p["colors"]],["Visual direction",p["visual_style"]],["Selected reference observations",input.references.map(r=>r.fileName+": "+r.palette.join(", ")+"; brightness "+r.brightness+"/255").join("\n")]],"Saved visual profile and selected image observations — not verified identity");
+ add("website",[["Source notes",p["references_notes"]],["Booking",d["booking"]],["Purchase",d["purchase"]],["Inquiry",d["inquiry"]],["Conversion",d["conversion"]]],"Customer-provided website and discovery notes");
+ add("commercial",[["Offer",d["offer"]],["Target outcome",d["goal"]]],"Saved commercial discovery");
+ add("competitive",[["Differentiator",d["differentiator"]]],"Customer's stated differentiator — not independent competitor research");
+ add("creative_memory",[["Approved preferences",input.preferences.map(r=>r.title+": "+r.feedback).join("\n")]],"Customer-approved asset feedback");
+ return knowledgeFactsSchema.parse(result);
+}

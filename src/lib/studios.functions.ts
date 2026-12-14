@@ -118,8 +118,8 @@ export const submitSupportInquiryFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => submitSupportInquiry(data));
 
 export const extractBrandDnaFromWebsiteFn = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ websiteUrl: z.string().url().max(400) }).parse(d))
-  .handler(async ({ data }) => extractBrandDnaFromWebsite(data.websiteUrl));
+  .inputValidator((d) => z.object({ websiteUrl: z.string().url().max(400),websiteText:z.string().max(1400).default("") }).parse(d))
+  .handler(async ({ data }) => extractBrandDnaFromWebsite(data.websiteUrl,data.websiteText));
 
 export const pollStudioMediaJobFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
