@@ -1,3 +1,4 @@
+import { TrinityGrowthPanel } from "@/components/console/TrinityGrowthPanel";
 import { CommercialExecutionPanel } from "@/components/console/CommercialExecutionPanel";
 import { DailyOperationsPanel } from "@/components/console/DailyOperationsPanel";
 import { createFileRoute } from "@tanstack/react-router";
@@ -79,6 +80,7 @@ function ConsoleDashboardPage() {
     );
   return (
     <div className="space-y-6">
+      <TrinityGrowthPanel />
       <DailyOperationsPanel />
       <CommercialExecutionPanel />
       <div className="grid gap-4 md:grid-cols-5">

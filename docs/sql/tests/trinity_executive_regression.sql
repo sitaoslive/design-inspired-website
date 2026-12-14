@@ -100,3 +100,108 @@ begin
  if not exists(select 1 from public.muse_decisions where id=d and outcome_metrics->>'causality'='not_established') then raise exception 'outcome measurement absent'; end if;
 end $$;
 select 'TRINITY provider health and outcome measurement regression passed' as result;
+
+\ir ../migrations/20260101000054_trinity_ranked_memory.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; result jsonb;
+begin
+ if has_function_privilege('authenticated','public.retrieve_trinity_memory(uuid,uuid,text)','execute') then raise exception 'owner memory exposed'; end if;
+ insert into public.company_brain_entries(workspace_id,category,title,content)
+ values(w,'offer_insight','Zebrafixture offer','Zebrafixture marketing'),(other_w,'offer_insight','Zebrafixture private other workspace','Other tenant secret');
+ result:=public.retrieve_trinity_memory(w,a,'Zebrafixture marketing');
+ if not exists(select 1 from jsonb_array_elements(result->'brain') x where x->>'title'='Zebrafixture offer') then raise exception 'ranked memory missing'; end if;
+ if result::text like '%Other tenant secret%' then raise exception 'cross-tenant memory'; end if;
+ begin
+  perform public.retrieve_trinity_memory(w,other_a,'Zebrafixture');
+  raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY ranked memory regression passed' as result;
+
+\ir ../migrations/20260101000055_trinity_owner_growth.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022';
+begin
+ if has_function_privilege('authenticated','public.bind_trinity_hq(uuid,uuid)','execute') or has_table_privilege('authenticated','public.trinity_hq_binding','select') then raise exception 'HQ binding exposed'; end if;
+ if not public.bind_trinity_hq(w,a) or not public.bind_trinity_hq(w,a) then raise exception 'HQ binding not idempotent'; end if;
+ if (select count(*) from public.trinity_hq_binding where owner_user_id=a)<>1 then raise exception 'duplicate HQ binding'; end if;
+ begin
+  perform public.bind_trinity_hq(w,other_a);
+  raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ if exists(select 1 from public.trinity_hq_binding where workspace_id=other_w) then raise exception 'HQ tenant leak'; end if;
+end $$;
+select 'TRINITY HQ isolation regression passed' as result;
+
+\ir ../migrations/20260101000056_trinity_hq_offer_metrics.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; r jsonb; expected bigint;
+begin
+ if has_function_privilege('authenticated','public.get_trinity_hq_offer_metrics(uuid,uuid,text[])','execute') then raise exception 'HQ metrics exposed'; end if;
+ r:=public.get_trinity_hq_offer_metrics(w,a,array['wow_reel','unused_test_pilot','wow_reel']);
+ if jsonb_array_length(r)<>2 then raise exception 'offer metrics duplicate'; end if;
+ select coalesce(sum(amount_usd_cents-refunded_usd_cents),0) into expected from public.payments where workspace_id=w and offer_code='wow_reel';
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'code'='wow_reel' and (x->>'netCollectedCents')::bigint=expected) then raise exception 'incorrect offer net'; end if;
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'code'='unused_test_pilot' and (x->>'paymentCount')::bigint=0) then raise exception 'invented pilot transactions'; end if;
+ begin
+  perform public.get_trinity_hq_offer_metrics(other_w,other_a,array['wow_reel']);
+  raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY HQ commercial metrics regression passed' as result;
+
+\ir ../migrations/20260101000057_trinity_inbound_sales.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; other_w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; req uuid:=gen_random_uuid(); i uuid;
+begin
+ if has_function_privilege('anon','public.capture_trinity_inquiry(uuid,uuid,text,text,text,text,jsonb)','execute') then raise exception 'inquiry authority exposed'; end if;
+ i:=public.capture_trinity_inquiry(a,req,'Test Buyer','fixture@example.com','AI agents & automation','Need an agent for our store','{"utm_source":"fixture"}');
+ if i is distinct from public.capture_trinity_inquiry(a,req,'Test Buyer','fixture@example.com','AI agents & automation','Need an agent for our store','{"utm_source":"fixture"}') then raise exception 'duplicate enquiry'; end if;
+ if (select count(*) from public.trinity_inbound_sales where request_id=req and workspace_id=w)<>1 then raise exception 'inquiry missing'; end if;
+ begin
+ perform public.review_trinity_inquiry(other_w,other_a,i,'Wrong tenant');
+ raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+ if not public.review_trinity_inquiry(w,a,i,'Prepare scoped proposal') then raise exception 'review failed'; end if;
+ if public.review_trinity_inquiry(w,a,i,'Duplicate') then raise exception 'duplicate review'; end if;
+end $$;
+select 'TRINITY inbound sales regression passed' as result;
+
+-- Disposable auth fixture omits email; match the production Supabase auth.users shape.
+alter table auth.users add column if not exists email text;
+\ir ../migrations/20260101000058_content_sprint_checkout.sql
+\ir ../migrations/20260101000059_content_sprint_worker.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; buyer uuid:='00000000-0000-4000-8000-000000000022'; req uuid:=gen_random_uuid(); r jsonb; order_id uuid; job jsonb; tok uuid; obj jsonb; delivery jsonb;
+begin
+ if has_function_privilege('authenticated','public.prepare_trinity_sprint(uuid,uuid,uuid,jsonb,jsonb,boolean)','execute') or has_function_privilege('authenticated','public.apply_trinity_sprint_event(text,text,timestamptz,jsonb)','execute') or has_table_privilege('authenticated','public.trinity_sprint_orders','select') then raise exception 'sprint access exposed'; end if;
+ update auth.users set email='sprint-fixture@example.com' where id=buyer;
+ insert into public.offers(code,name,segment,price_usd_cents,billing,active,estimated_internal_cost_cents,stripe_price_id,included_deliverables,production_workflow)
+ values('content_sprint_7','Fixture Sprint','any',2700,'one_time',true,100,'price_sprintfixture',array['Plan'],'[{"title":"Produce","role":"production","minutes":20,"instructions":"Prepare plan","deliverable":"Plan"}]');
+ r:=public.prepare_trinity_sprint(a,buyer,req,'{"business":"Fixture"}','{"utm_source":"fixture"}',false);
+ order_id:=(r->>'id')::uuid;
+ if order_id is distinct from (public.prepare_trinity_sprint(a,buyer,req,'{"business":"Fixture"}','{"utm_source":"fixture"}',false)->>'id')::uuid then raise exception 'duplicate order'; end if;
+ update public.trinity_sprint_orders set stripe_session_id='cs_test_sprintfixture' where id=order_id;
+ obj:=jsonb_build_object('id','cs_test_sprintfixture','livemode',false,'mode','payment','payment_status','paid','currency','usd','amount_total',2700,'client_reference_id',buyer,'payment_intent','pi_sprintfixture','metadata',jsonb_build_object('trinity_sprint_order',order_id));
+ begin
+ perform public.apply_trinity_stripe_event('evt_sprint_bad','checkout.session.completed',now(),obj||'{"amount_total":1}');
+ raise exception 'expected sprint_payment_mismatch';
+ exception when others then if sqlerrm<>'sprint_payment_mismatch' then raise; end if; end;
+ r:=public.apply_trinity_stripe_event('evt_sprint_paid','checkout.session.completed',now(),obj);
+ if r->>'status'<>'sprint_paid' then raise exception 'sprint payment failed'; end if;
+ if public.apply_trinity_stripe_event('evt_sprint_paid','checkout.session.completed',now(),obj)->>'status'<>'duplicate' then raise exception 'duplicate webhook'; end if;
+ if exists(select 1 from public.payments where stripe_payment_intent_id='pi_sprintfixture') then raise exception 'test payment entered live ledger'; end if;
+ update public.neokens_gateway_config set status='connected',daily_limit_cents=1000000,weekly_limit_cents=1000000,monthly_limit_cents=1000000 where workspace_id=w;
+ insert into public.ai_model_registry(workspace_id,provider,model_id,display_name,designation,input_price_per_1m_cents,output_price_per_1m_cents,last_pricing_verified_at) values(w,'neokens','sprint-fixture','Sprint Fixture','preferred',100,200,now());
+ job:=public.claim_trinity_sprint(a,'sprint-fixture',10);
+ if (job->>'id')::uuid is distinct from order_id then raise exception 'paid sprint not claimed'; end if;
+ tok:=(job->>'token')::uuid;
+ if public.claim_trinity_sprint(a,'sprint-fixture',10) is not null then raise exception 'duplicate generation claim'; end if;
+ delivery:=jsonb_build_object('days',jsonb_build_array(1,2,3,4,5,6,7));
+ if not public.finish_trinity_sprint(order_id,tok,delivery,100,200,15) then raise exception 'delivery not saved'; end if;
+ if public.finish_trinity_sprint(order_id,tok,delivery,100,200,15) then raise exception 'duplicate delivery'; end if;
+ if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='delivered' and result is not null) then raise exception 'delivery missing'; end if;
+ perform public.apply_trinity_stripe_event('evt_sprint_refund','charge.refunded',now(),'{"payment_intent":"pi_sprintfixture","livemode":false,"currency":"usd","amount_refunded":2700}');
+ if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='refunded' and refund_cents=2700) then raise exception 'refund not recorded'; end if;
+end $$;
+select 'TRINITY Content Sprint checkout and fulfillment regression passed' as result;

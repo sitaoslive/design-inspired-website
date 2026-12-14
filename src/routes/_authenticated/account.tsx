@@ -1,5 +1,6 @@
 import { QuickOrdersPanel } from "@/components/studio/QuickOrdersPanel";
 import { AccountProjectsSection } from "@/components/studio/AccountProjectsSection";
+import { ContentSprintPanel } from "@/components/studio/ContentSprintPanel";
 import { CustomerBillingPanel } from "@/components/studio/CustomerBillingPanel";
 import { AccountSecurityPanel } from "@/components/studio/AccountSecurityPanel";
 import { BrandKnowledgePanel } from "@/components/studio/BrandKnowledgePanel";
@@ -290,6 +291,7 @@ function Account() {
           </>
         )}
       </section>
+      <ContentSprintPanel />
       <QuickOrdersPanel />
       <CustomerBillingPanel />
       <AccountSecurityPanel />

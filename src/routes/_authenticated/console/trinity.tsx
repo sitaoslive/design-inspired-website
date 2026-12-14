@@ -21,6 +21,24 @@ export const Route = createFileRoute("/_authenticated/console/trinity")({
   component: TrinityAssistantPage,
 });
 
+const quickObjectives = [
+  { label: "Grow sales", prompt: "Prepare a measurable sales growth strategy for my business." },
+  {
+    label: "Plan a campaign",
+    prompt: "Create a campaign strategy with offers, content and conversion metrics.",
+  },
+  { label: "Create an ad", prompt: "Plan a cinematic advertisement for my business." },
+  {
+    label: "Review my business",
+    prompt: "Review business performance, risks and the highest-value next actions.",
+  },
+  {
+    label: "Launch a digital product",
+    prompt:
+      "Design a low-ticket personalized digital product pilot with validation and delivery economics.",
+  },
+] as const;
+
 function TrinityAssistantPage() {
   const qc = useQueryClient();
   const [selectedConvId, setSelectedConvId] = useState<string | undefined>(undefined);
@@ -341,6 +359,26 @@ function TrinityAssistantPage() {
               {sendMut.error.message}
             </p>
           )}
+          <div className="mt-4 flex flex-wrap gap-2" aria-label="Suggested business objectives">
+            {quickObjectives.map((objective) => (
+              <button
+                key={objective.label}
+                type="button"
+                disabled={sendMut.isPending}
+                onClick={() => {
+                  setMode("PLAN");
+                  setInput(objective.prompt);
+                }}
+                className="rounded-full border border-border px-3 py-1.5 text-xs hover:border-primary hover:text-primary"
+              >
+                {objective.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Plan previews a strategy. Execute prepares an approval request; paid workflow steps do
+            not run until approved.
+          </p>
           <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-border pt-4">
             <input
               aria-label="Message TRINITY"

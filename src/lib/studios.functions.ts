@@ -112,6 +112,8 @@ export const submitSupportInquiryFn = createServerFn({ method: "POST" })
         email: z.string().trim().email().max(255),
         topic: z.string().trim().min(1).max(100),
         message: z.string().trim().min(5).max(4000),
+        requestId: z.string().uuid().optional(),
+        attribution: z.record(z.string().max(30), z.string().max(100)).optional(),
       })
       .parse(d),
   )

@@ -8,13 +8,13 @@ export const Route = createFileRoute("/studios")({
   component: Studios,
   head: () => ({
     meta: [
-      { title: "AI Studios — Trinity AI" },
+      { title: "Creative Studios — Trinity" },
       {
         name: "description",
         content:
           "Eight AI creative studios for cinema, images, websites, campaigns, social, sound and 3D.",
       },
-      { property: "og:title", content: "AI Studios — Trinity AI" },
+      { property: "og:title", content: "Creative Studios — Trinity" },
       {
         property: "og:description",
         content:
@@ -30,7 +30,7 @@ function Studios() {
   return (
     <>
       <PageHero
-        eyebrow="AI Studios"
+        eyebrow="Creative production studios"
         title="Every discipline."
         accent="One studio floor."
         text="Each studio is a specialist. Together they work like a full agency, briefed by the AI Creative Director and guided by your Trinity DNA."

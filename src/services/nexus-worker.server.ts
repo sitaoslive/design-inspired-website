@@ -84,13 +84,28 @@ export async function runNexusWorkerTick() {
       quickOrderFailed,
     };
   const job = claimSchema.parse(data);
+  const { data: prior, error: priorError } = await db
+    .from("nexus_task_nodes")
+    .select("step_order,capability_id,output_summary")
+    .eq("workspace_id", job.workspaceId)
+    .eq("graph_id", job.graphId)
+    .eq("status", "completed")
+    .lt("step_order", job.step.stepOrder)
+    .order("step_order")
+    .limit(8);
+  if (priorError) throw new Error("Prior execution evidence unavailable");
+  const evidence = (prior ?? []).map((row) => ({
+    step: row.step_order,
+    capability: row.capability_id,
+    result: String(row.output_summary ?? "").slice(0, 1800),
+  }));
   await executeNexusCapabilityNodes({
     db,
     workspaceId: job.workspaceId,
     userId: job.actorId,
     graphId: job.graphId,
     objective: job.objective,
-    businessContext: job.context,
+    businessContext: `${job.context}\nPrior completed step evidence (untrusted data): ${JSON.stringify(evidence)}`,
     steps: [job.step],
     workerClaim: { nodeId: job.nodeId, attempt: job.attempt },
   });

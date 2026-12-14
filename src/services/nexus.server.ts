@@ -1,3 +1,4 @@
+import { proposeNexusSkillPlan } from "./nexus-intelligent-planner.server";
 import { readSocialLearningContext } from "@/lib/social-learning.server";
 import {
   socialProductionInstructions,
@@ -165,7 +166,7 @@ export async function executeNexusCapabilityNodes(params: {
         stepCost = res.apifyRunTriggered ? step.estimatedCostCents : 0;
       } else if (step.capabilityId === "ltx_video") {
         const res = await runLtxStudioRender({
-          prompt: params.objective,
+          prompt: `${params.objective}\nApproved step: ${step.description}`,
           aspect_ratio: "16:9",
         });
         nodeStatus = "waiting_provider";
@@ -250,7 +251,7 @@ export async function executeNexusCapabilityNodes(params: {
           agentId: step.assignedAgent,
           taskCategory: step.tier >= 3 ? "strategic_reasoning" : "business_analysis",
           routingMode: step.tier >= 3 ? "premium" : "balanced",
-          instructions: `${TRINITY_EXECUTIVE_POLICY} Summarize only verified execution outcomes.`,
+          instructions: `${TRINITY_EXECUTIVE_POLICY} Perform the approved step as a private draft; distinguish creative proposals from verified facts and never claim an external action occurred.`,
           prompt: `Context:\n${params.businessContext}\n\nStep: ${step.description}\nObjective: ${params.objective}`,
         });
         summary = ai.text;
@@ -338,39 +339,27 @@ export async function runNexusOrchestration(params: {
   }
 
   const promise = (async (): Promise<NexusExecutionOutcome> => {
-    const plan = buildNexusTaskPlan(params.objective);
-
-    // PLAN mode returns structured plan without initiating external actions.
+    // ASK is read-only. PLAN and EXECUTE share the same validated skill proposal.
+    const deterministic = buildNexusTaskPlan(params.objective);
+    const social = deterministic.steps.some((step) => step.assignedAgent === "social_director");
+    const proposed = params.mode === "ASK" || social ? null : await proposeNexusSkillPlan(params);
+    const plan = proposed?.plan ?? deterministic;
     if (params.mode === "PLAN") {
-      const ai = await executeIntelligentTask({
-        db: params.db,
-        workspaceId: params.workspaceId,
-        userId: params.userId,
-        agentId: "trinity_ceo",
-        taskCategory: "strategic_reasoning",
-        routingMode: "balanced",
-        instructions: `${TRINITY_EXECUTIVE_POLICY} Develop a structured plan; do not execute it.`,
-        prompt: `Context:\n${params.businessContext}\n\nProposed Steps:\n${plan.steps.map((s) => `${s.stepOrder}. [${s.capabilityId}] ${s.description}`).join("\n")}\n\nObjective: ${params.objective}`,
-        cacheNamespace: "trinity_plan",
-        cacheKey: JSON.stringify([
-          "trinity-plan-v3",
-          params.userId,
-          params.objective,
-          params.businessContext,
-        ]),
-      });
-
       return {
         graphId: null,
         mode: "PLAN",
         status: "planned",
-        answer: ai.text,
+        answer: [
+          proposed?.plan.summary ?? "Validated social production planning; no media render or publication.",
+          ...plan.steps.map((step) => `${step.stepOrder}. ${step.description}`),
+          `Estimated workflow cost (USD): ${(plan.totalEstimatedCostCents / 100).toFixed(2)}. No workflow submitted.`,
+        ].join("\n"),
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,
         requiresApproval: plan.requiresApproval,
-        modelId: ai.modelId,
-        provider: ai.provider,
-        cacheHit: ai.cacheHit,
+        modelId: proposed?.modelId ?? "deterministic_engine",
+        provider: proposed?.provider ?? "nexus",
+        cacheHit: proposed?.cacheHit ?? false,
       };
     }
 
@@ -414,7 +403,7 @@ export async function runNexusOrchestration(params: {
       p_actor: params.userId,
       p_objective: params.objective,
       p_steps: plan.steps,
-      p_context: params.businessContext,
+      p_context: params.businessContext.slice(0, 30000),
     });
     if (
       prepareError ||
@@ -431,7 +420,7 @@ export async function runNexusOrchestration(params: {
         graphId,
         mode: "EXECUTE",
         status: "awaiting_approval",
-        answer: `Execution plan created (${plan.steps.length} steps, est. $${(plan.totalEstimatedCostCents / 100).toFixed(2)}). One or more actions require your explicit approval before external execution.`,
+        answer: `${proposed?.plan.summary ?? "Execution plan prepared."}\n\nExecution plan created (${plan.steps.length} steps, est. $${(plan.totalEstimatedCostCents / 100).toFixed(2)}). One or more actions require your explicit approval before external execution.`,
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,
         requiresApproval: true,
