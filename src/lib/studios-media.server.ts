@@ -160,7 +160,8 @@ export async function extractBrandDnaFromWebsite(
 
 function normalizeProviderStatus(value: unknown): "completed" | "failed" | "processing" {
   const status = typeof value === "string" ? value.toLowerCase() : "processing";
-  if (["completed", "complete", "succeeded", "success", "ready"].includes(status)) return "completed";
+  if (["completed", "complete", "succeeded", "success", "ready"].includes(status))
+    return "completed";
   if (["failed", "error", "cancelled", "canceled", "aborted"].includes(status)) return "failed";
   return "processing";
 }
@@ -183,7 +184,8 @@ export async function pollStudioMediaJob(input: {
   if (ownershipError || !ownedJob) throw new Error("Media job unavailable");
 
   if (typeof ownedJob.storage_path === "string" && ownedJob.storage_path) {
-    const { data: sourceJob, error: sourceError } = await db.from("studio_jobs")
+    const { data: sourceJob, error: sourceError } = await db
+      .from("studio_jobs")
       .select("cinema_bible_id")
       .eq("id", ownedJob.studio_job_id)
       .eq("user_id", userId)
@@ -202,7 +204,8 @@ export async function pollStudioMediaJob(input: {
     };
   }
   if (ownedJob.status === "failed") {
-    const { data: sourceJob } = await db.from("studio_jobs")
+    const { data: sourceJob } = await db
+      .from("studio_jobs")
       .select("cinema_bible_id")
       .eq("id", ownedJob.studio_job_id)
       .eq("user_id", userId)
@@ -222,51 +225,63 @@ export async function pollStudioMediaJob(input: {
 
   if (input.provider === "ltx_studio") {
     const raw: unknown = await getLtxGenerationStatus(input.jobId);
-    const record = raw !== null && typeof raw === "object" && !Array.isArray(raw)
-      ? Object.fromEntries(Object.entries(raw))
-      : {};
+    const record =
+      raw !== null && typeof raw === "object" && !Array.isArray(raw)
+        ? Object.fromEntries(Object.entries(raw))
+        : {};
     status = normalizeProviderStatus(record["status"]);
     providerUrl = typeof record["video_url"] === "string" ? record["video_url"] : null;
   } else {
     const rawStatus: unknown = await getFalRequestStatus(input.modelId, input.jobId);
-    const record = rawStatus !== null && typeof rawStatus === "object" && !Array.isArray(rawStatus)
-      ? Object.fromEntries(Object.entries(rawStatus))
-      : {};
+    const record =
+      rawStatus !== null && typeof rawStatus === "object" && !Array.isArray(rawStatus)
+        ? Object.fromEntries(Object.entries(rawStatus))
+        : {};
     status = normalizeProviderStatus(record["status"]);
     if (status === "completed") {
       const rawResult: unknown = await getFalRequestResult(input.modelId, input.jobId);
-      const result = rawResult !== null && typeof rawResult === "object" && !Array.isArray(rawResult)
-        ? Object.fromEntries(Object.entries(rawResult))
-        : {};
+      const result =
+        rawResult !== null && typeof rawResult === "object" && !Array.isArray(rawResult)
+          ? Object.fromEntries(Object.entries(rawResult))
+          : {};
       const images = Array.isArray(result["images"]) ? result["images"] : [];
-      const first = images[0] !== null && typeof images[0] === "object" && !Array.isArray(images[0])
-        ? Object.fromEntries(Object.entries(images[0]))
-        : {};
+      const first =
+        images[0] !== null && typeof images[0] === "object" && !Array.isArray(images[0])
+          ? Object.fromEntries(Object.entries(images[0]))
+          : {};
       providerUrl = typeof first["url"] === "string" ? first["url"] : null;
     }
   }
 
   if (status === "failed") {
-    const { error } = await db.from("studio_media_jobs").update({
-      status: "failed",
-      error_code: "provider_render_failed",
-    }).eq("user_id", userId)
+    const { error } = await db
+      .from("studio_media_jobs")
+      .update({
+        status: "failed",
+        error_code: "provider_render_failed",
+      })
+      .eq("user_id", userId)
       .eq("provider", input.provider)
       .eq("provider_job_id", input.jobId)
       .eq("model_id", input.modelId);
     if (error) throw new Error("Could not save provider failure state");
-    const { data: job } = await db.from("studio_jobs")
+    const { data: job } = await db
+      .from("studio_jobs")
       .select("cinema_bible_id")
       .eq("id", ownedJob.studio_job_id)
       .eq("user_id", userId)
       .maybeSingle();
     if (job?.cinema_bible_id) {
       const [{ error: jobError }, { error: usageError }] = await Promise.all([
-        db.from("studio_jobs").update({
-          status: "failed",
-          error: "Provider reported that the scene render failed; cost requires reconciliation.",
-          updated_at: new Date().toISOString(),
-        }).eq("id", ownedJob.studio_job_id).eq("user_id", userId),
+        db
+          .from("studio_jobs")
+          .update({
+            status: "failed",
+            error: "Provider reported that the scene render failed; cost requires reconciliation.",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", ownedJob.studio_job_id)
+          .eq("user_id", userId),
         db.rpc("release_customer_service_usage", {
           p_user: userId,
           p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
@@ -279,9 +294,12 @@ export async function pollStudioMediaJob(input: {
   }
 
   if (status !== "completed" || !providerUrl) {
-    const { error } = await db.from("studio_media_jobs").update({
-      status: "processing",
-    }).eq("user_id", userId)
+    const { error } = await db
+      .from("studio_media_jobs")
+      .update({
+        status: "processing",
+      })
+      .eq("user_id", userId)
       .eq("provider", input.provider)
       .eq("provider_job_id", input.jobId)
       .eq("model_id", input.modelId);
@@ -298,19 +316,25 @@ export async function pollStudioMediaJob(input: {
     studioJobId: String(ownedJob.studio_job_id),
     url: providerUrl,
   });
-  const { data: job, error: jobReadError } = await db.from("studio_jobs")
+  const { data: job, error: jobReadError } = await db
+    .from("studio_jobs")
     .select("cinema_bible_id")
     .eq("id", ownedJob.studio_job_id)
     .eq("user_id", userId)
     .maybeSingle();
-  if (jobReadError || !job) throw new Error("Private media saved but its source job is unavailable");
+  if (jobReadError || !job)
+    throw new Error("Private media saved but its source job is unavailable");
   if (job.cinema_bible_id) {
     const [{ error: jobError }, { error: usageError }] = await Promise.all([
-      db.from("studio_jobs").update({
-        status: "succeeded",
-        error: null,
-        updated_at: new Date().toISOString(),
-      }).eq("id", ownedJob.studio_job_id).eq("user_id", userId),
+      db
+        .from("studio_jobs")
+        .update({
+          status: "succeeded",
+          error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ownedJob.studio_job_id)
+        .eq("user_id", userId),
       db.rpc("confirm_customer_service_usage", {
         p_user: userId,
         p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),

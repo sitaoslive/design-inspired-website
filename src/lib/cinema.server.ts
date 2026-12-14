@@ -20,10 +20,7 @@ export async function requireCinemaAccess(
 ) {
   const { data, error } = await db.rpc("effective_customer_plan", { p_user: userId });
   if (error) throw new Error("Could not verify Cinema access");
-  const entitlement = await readCustomerEntitlement(
-    db,
-    typeof data === "string" ? data : "spark",
-  );
+  const entitlement = await readCustomerEntitlement(db, typeof data === "string" ? data : "spark");
   const allowed = assertStudioEntitlement(entitlement, "Cinema Studio");
   if (allowed.allowed) return;
   const grants = await listCustomerServiceEntitlementsForUser(db, userId);
@@ -125,16 +122,19 @@ export async function listCinemaRenders(bibleId: string) {
     : { data: [], error: null };
   if (media.error) throw new Error("Scene request history unavailable");
   const mediaByJob = new Map<string, { url: string | null; status: string }>();
-  await Promise.all((media.data ?? []).map(async (row) => {
-    const id = String(row.studio_job_id);
-    const url = typeof row.storage_path === "string" && row.storage_path
-      ? await getPrivateStudioMediaUrl(db, row.storage_path).catch((error: unknown) => {
-          console.error("Cinema media URL could not be refreshed", id, error);
-          return null;
-        })
-      : null;
-    mediaByJob.set(id, { url, status: String(row.status ?? "submitted") });
-  }));
+  await Promise.all(
+    (media.data ?? []).map(async (row) => {
+      const id = String(row.studio_job_id);
+      const url =
+        typeof row.storage_path === "string" && row.storage_path
+          ? await getPrivateStudioMediaUrl(db, row.storage_path).catch((error: unknown) => {
+              console.error("Cinema media URL could not be refreshed", id, error);
+              return null;
+            })
+          : null;
+      mediaByJob.set(id, { url, status: String(row.status ?? "submitted") });
+    }),
+  );
   return {
     renderCredits: await getStudioPrice(db, "Cinema Scene Render"),
     configured: !!process.env["LTX_STUDIO_API_KEY"] && !!process.env["LTX_STUDIO_ENDPOINT"],
@@ -160,7 +160,8 @@ export async function listCinemaRenders(bibleId: string) {
         status: String(j.status),
         error: j.error ? String(j.error) : null,
         url: mediaByJob.get(String(j.id))?.url ?? null,
-        canPoll: j.status === "running" &&
+        canPoll:
+          j.status === "running" &&
           mediaByJob.has(String(j.id)) &&
           !["completed", "failed"].includes(mediaByJob.get(String(j.id))?.status ?? ""),
         credits: Number(j.estimated_credits),
@@ -245,8 +246,7 @@ export async function checkCinemaRender(jobId: string) {
     .eq("id", jobId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (jobError || !job || !job.cinema_bible_id)
-    throw new Error("Scene render unavailable");
+  if (jobError || !job || !job.cinema_bible_id) throw new Error("Scene render unavailable");
 
   const { data: media, error: mediaError } = await db
     .from("studio_media_jobs")
@@ -286,11 +286,15 @@ export async function checkCinemaRender(jobId: string) {
       url: observation.resultUrl,
     });
     const [{ error }, { error: usageError }] = await Promise.all([
-      db.from("studio_jobs").update({
-        status: "succeeded",
-        error: null,
-        updated_at: new Date().toISOString(),
-      }).eq("id", jobId).eq("user_id", userId),
+      db
+        .from("studio_jobs")
+        .update({
+          status: "succeeded",
+          error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", jobId)
+        .eq("user_id", userId),
       db.rpc("confirm_customer_service_usage", {
         p_user: userId,
         p_idempotency: "cinema-render:" + jobId,
@@ -303,15 +307,23 @@ export async function checkCinemaRender(jobId: string) {
 
   if (observation.state === "provider_failed") {
     const [mediaUpdate, jobUpdate] = await Promise.all([
-      db.from("studio_media_jobs").update({
-        status: "failed",
-        error_code: "provider_render_failed",
-      }).eq("user_id", userId).eq("studio_job_id", jobId),
-      db.from("studio_jobs").update({
-        status: "failed",
-        error: "Provider reported that the scene render failed; cost requires reconciliation.",
-        updated_at: new Date().toISOString(),
-      }).eq("id", jobId).eq("user_id", userId),
+      db
+        .from("studio_media_jobs")
+        .update({
+          status: "failed",
+          error_code: "provider_render_failed",
+        })
+        .eq("user_id", userId)
+        .eq("studio_job_id", jobId),
+      db
+        .from("studio_jobs")
+        .update({
+          status: "failed",
+          error: "Provider reported that the scene render failed; cost requires reconciliation.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", jobId)
+        .eq("user_id", userId),
     ]);
     const { error: usageError } = await db.rpc("release_customer_service_usage", {
       p_user: userId,
@@ -322,9 +334,13 @@ export async function checkCinemaRender(jobId: string) {
     return observation;
   }
 
-  const { error: updateError } = await db.from("studio_media_jobs").update({
-    status: "processing",
-  }).eq("user_id", userId).eq("studio_job_id", jobId);
+  const { error: updateError } = await db
+    .from("studio_media_jobs")
+    .update({
+      status: "processing",
+    })
+    .eq("user_id", userId)
+    .eq("studio_job_id", jobId);
   if (updateError) throw new Error("Could not update scene render status");
   return observation;
 }

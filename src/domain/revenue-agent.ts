@@ -64,7 +64,10 @@ export function analyzeRevenueGap(input: {
       `Respond to ${input.repliesWaiting} waiting prospect ${input.repliesWaiting === 1 ? "reply" : "replies"} under 1h SLA in Pipeline.`,
     );
   }
-  const upgradeEligibleCount = Math.max(0, input.upgradeEligibleCount ?? input.wowUpgradeEligibleCount ?? 0);
+  const upgradeEligibleCount = Math.max(
+    0,
+    input.upgradeEligibleCount ?? input.wowUpgradeEligibleCount ?? 0,
+  );
   if (upgradeEligibleCount > 0) {
     recoveryActions.push(
       input.upgradeEligibleCount !== undefined

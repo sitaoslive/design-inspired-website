@@ -46,22 +46,43 @@ describe("customer studio service entitlements", () => {
   });
 
   it("allows a valid individual grant when plan access is absent", () => {
-    const decision = resolveStudioAccess(noPlan, [grant], "Cinema Studio", Date.parse("2026-12-14T00:00:00.000Z"));
+    const decision = resolveStudioAccess(
+      noPlan,
+      [grant],
+      "Cinema Studio",
+      Date.parse("2026-12-14T00:00:00.000Z"),
+    );
     expect(decision.allowed).toBe(true);
     if (decision.allowed && decision.source === "contract")
       expect(decision.grant.remainingUnits).toBe(3);
   });
 
   it("denies exhausted, expired, unknown and managed-plan studio access", () => {
-    expect(resolveStudioAccess(noPlan, [{ ...grant, remainingUnits: 0 }], "Cinema Studio").allowed).toBe(false);
-    expect(resolveStudioAccess(noPlan, [{ ...grant, expiresAt: "2026-12-01T00:00:00.000Z" }], "Cinema Studio").allowed).toBe(false);
+    expect(
+      resolveStudioAccess(noPlan, [{ ...grant, remainingUnits: 0 }], "Cinema Studio").allowed,
+    ).toBe(false);
+    expect(
+      resolveStudioAccess(
+        noPlan,
+        [{ ...grant, expiresAt: "2026-12-01T00:00:00.000Z" }],
+        "Cinema Studio",
+      ).allowed,
+    ).toBe(false);
     expect(resolveStudioAccess(noPlan, [grant], "Unknown Studio").allowed).toBe(false);
-    expect(resolveStudioAccess({ ...noPlan, allowedStudios: ["Cinema Studio"], deliveryModel: "managed" }, [], "Cinema Studio").allowed).toBe(false);
+    expect(
+      resolveStudioAccess(
+        { ...noPlan, allowedStudios: ["Cinema Studio"], deliveryModel: "managed" },
+        [],
+        "Cinema Studio",
+      ).allowed,
+    ).toBe(false);
   });
 
   it("keeps access visibility separate from remaining render units", () => {
     const exhausted = { ...grant, remainingUnits: 0 };
-    expect(hasActiveStudioGrant([exhausted], "Cinema Studio", Date.parse("2026-12-14T00:00:00.000Z"))).toBe(true);
+    expect(
+      hasActiveStudioGrant([exhausted], "Cinema Studio", Date.parse("2026-12-14T00:00:00.000Z")),
+    ).toBe(true);
     expect(resolveStudioAccess(noPlan, [exhausted], "Cinema Studio").allowed).toBe(false);
   });
 });

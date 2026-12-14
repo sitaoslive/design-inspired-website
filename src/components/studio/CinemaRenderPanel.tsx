@@ -116,13 +116,23 @@ export function CinemaRenderPanel({
                 {j.error && <p className="text-destructive">{j.error}</p>}
                 {j.url && (
                   <div className="space-y-2">
-                    <video controls preload="metadata" src={j.url}
-                      className="max-h-72 w-full rounded-lg border border-border" />
-                    <a href={j.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                    <video
+                      controls
+                      preload="metadata"
+                      src={j.url}
+                      className="max-h-72 w-full rounded-lg border border-border"
+                    />
+                    <a
+                      href={j.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline"
+                    >
                       Open private rendered clip
                     </a>
                     <p className="text-[10px] text-muted-foreground">
-                      Private preview links expire after one hour and are refreshed when you reopen render history.
+                      Private preview links expire after one hour and are refreshed when you reopen
+                      render history.
                     </p>
                   </div>
                 )}

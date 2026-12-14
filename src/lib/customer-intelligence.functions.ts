@@ -14,16 +14,24 @@ export const getCustomerIntelligenceProfileFn = createServerFn({ method: "GET" }
   .handler(({ data }) => getCustomerIntelligenceProfile(data.brandId));
 
 export const saveCustomerIntelligenceProfileFn = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({
-    brandId: z.string().uuid().optional(),
-    expectedRevision: z.number().int().min(0),
-    profile: customerIntelligenceProfileSchema,
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        brandId: z.string().uuid().optional(),
+        expectedRevision: z.number().int().min(0),
+        profile: customerIntelligenceProfileSchema,
+      })
+      .parse(d),
+  )
   .handler(({ data }) => saveCustomerIntelligenceProfile(data));
 
 export const resetCustomerIntelligenceProfileFn = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({
-    brandId: z.string().uuid().optional(),
-    expectedRevision: z.number().int().min(0),
-  }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        brandId: z.string().uuid().optional(),
+        expectedRevision: z.number().int().min(0),
+      })
+      .parse(d),
+  )
   .handler(({ data }) => resetCustomerIntelligenceProfile(data));

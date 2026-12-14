@@ -167,34 +167,37 @@ export async function getCustomerWorkspaceExtras(): Promise<{
       }
     : null;
 
-  const mappedAssets: StudioAssetRow[] = await Promise.all((assets ?? []).map(async (a) => ({
-    id: String(a.id),
-    studio: String(a.studio),
-    title: String(a.title),
-    asset_type:
-      a.asset_type === "image" ||
-      a.asset_type === "video" ||
-      a.asset_type === "audio" ||
-      a.asset_type === "model_3d" ||
-      a.asset_type === "sitemap"
-        ? a.asset_type
-        : "text",
-    content_text: typeof a.content_text === "string" ? a.content_text : null,
-    created_at: String(a.created_at),
-    reviewStatus:
-      a.review_status === "approved" || a.review_status === "rejected"
-        ? a.review_status
-        : "unreviewed",
-    reuseScope: a.reuse_scope === "brand" || a.reuse_scope === "project" ? a.reuse_scope : "none",
-    creativeFeedback: String(a.creative_feedback ?? ""),
-    reviewRevision: Number(a.review_revision ?? 0),
-    mediaUrl: typeof a.storage_path === "string" && a.storage_path
-      ? await getPrivateStudioMediaUrl(db, a.storage_path).catch((error: unknown) => {
-          console.error("Private asset URL could not be refreshed", a.id, error);
-          return null;
-        })
-      : null,
-  })));
+  const mappedAssets: StudioAssetRow[] = await Promise.all(
+    (assets ?? []).map(async (a) => ({
+      id: String(a.id),
+      studio: String(a.studio),
+      title: String(a.title),
+      asset_type:
+        a.asset_type === "image" ||
+        a.asset_type === "video" ||
+        a.asset_type === "audio" ||
+        a.asset_type === "model_3d" ||
+        a.asset_type === "sitemap"
+          ? a.asset_type
+          : "text",
+      content_text: typeof a.content_text === "string" ? a.content_text : null,
+      created_at: String(a.created_at),
+      reviewStatus:
+        a.review_status === "approved" || a.review_status === "rejected"
+          ? a.review_status
+          : "unreviewed",
+      reuseScope: a.reuse_scope === "brand" || a.reuse_scope === "project" ? a.reuse_scope : "none",
+      creativeFeedback: String(a.creative_feedback ?? ""),
+      reviewRevision: Number(a.review_revision ?? 0),
+      mediaUrl:
+        typeof a.storage_path === "string" && a.storage_path
+          ? await getPrivateStudioMediaUrl(db, a.storage_path).catch((error: unknown) => {
+              console.error("Private asset URL could not be refreshed", a.id, error);
+              return null;
+            })
+          : null,
+    })),
+  );
 
   if (mediaJobsError && !isMissingTableError(mediaJobsError))
     throw new Error("Unable to retrieve media jobs");

@@ -39,9 +39,7 @@ function readRunReferences(value: unknown): { runId: string | null; datasetId: s
   return {
     runId: typeof runId === "string" && /^[A-Za-z0-9_-]{4,120}$/.test(runId) ? runId : null,
     datasetId:
-      typeof datasetId === "string" && /^[A-Za-z0-9_-]{4,120}$/.test(datasetId)
-        ? datasetId
-        : null,
+      typeof datasetId === "string" && /^[A-Za-z0-9_-]{4,120}$/.test(datasetId) ? datasetId : null,
   };
 }
 
@@ -123,7 +121,10 @@ function collectSearchRows(value: unknown, output: JsonRecord[] = [], depth = 0)
       collectSearchRows(row[key], output, depth + 1);
     }
   }
-  if (!foundNested && ["url", "link", "website", "resultUrl"].some((key) => typeof row[key] === "string")) {
+  if (
+    !foundNested &&
+    ["url", "link", "website", "resultUrl"].some((key) => typeof row[key] === "string")
+  ) {
     output.push(row);
   }
   return output;
@@ -147,7 +148,8 @@ function normalizeResearchRecord(row: JsonRecord) {
     parsed.hostname.startsWith("10.") ||
     parsed.hostname.startsWith("192.168.") ||
     parsed.hostname.startsWith("169.254.")
-  ) return null;
+  )
+    return null;
   const sourceUrl = parsed.origin + parsed.pathname;
   const title = readText(row["title"] ?? row["name"] ?? row["companyName"], 240);
   const snippet = sanitizeUntrustedScrapedText(
@@ -248,7 +250,8 @@ export async function runIncrementalResearch(params: {
     resultsPerPage: Math.min(20, params.limit),
   });
   const refs = readRunReferences(rawRun);
-  if (!refs.runId) throw new Error("Apify accepted no verifiable run ID; research was not marked complete");
+  if (!refs.runId)
+    throw new Error("Apify accepted no verifiable run ID; research was not marked complete");
 
   const { error: saveError } = await params.db.from("research_runs").insert({
     workspace_id: params.workspaceId,
@@ -262,7 +265,10 @@ export async function runIncrementalResearch(params: {
     status: "running",
     cache_fingerprint: cacheFingerprint,
   });
-  if (saveError) throw new Error("Apify run started but its tracking record could not be saved; reconcile the provider run before retrying");
+  if (saveError)
+    throw new Error(
+      "Apify run started but its tracking record could not be saved; reconcile the provider run before retrying",
+    );
 
   return {
     source: "apify",
@@ -278,7 +284,11 @@ export async function syncApifyResearchRun(params: {
   db: SupabaseClient;
   workspaceId: string;
   runId: string;
-}): Promise<{ status: "running" | "succeeded" | "failed" | "unknown"; recordsIngested: number; providerStatus: string }> {
+}): Promise<{
+  status: "running" | "succeeded" | "failed" | "unknown";
+  recordsIngested: number;
+  providerStatus: string;
+}> {
   const { data: run, error } = await params.db
     .from("research_runs")
     .select("id,provider_run_id,dataset_id,cache_fingerprint,status")
@@ -289,7 +299,8 @@ export async function syncApifyResearchRun(params: {
 
   const rawStatus = asRecord(await getApifyRunStatus(params.runId));
   const runData = asRecord(rawStatus["data"] ?? rawStatus);
-  const providerStatus = readText(runData["status"] ?? rawStatus["status"], 80).toUpperCase() || "UNKNOWN";
+  const providerStatus =
+    readText(runData["status"] ?? rawStatus["status"], 80).toUpperCase() || "UNKNOWN";
   const datasetIdValue = run.dataset_id ?? runData["defaultDatasetId"] ?? runData["datasetId"];
   const datasetId =
     typeof datasetIdValue === "string" && /^[A-Za-z0-9_-]{4,120}$/.test(datasetIdValue)
@@ -297,28 +308,41 @@ export async function syncApifyResearchRun(params: {
       : null;
 
   if (["FAILED", "ABORTED", "TIMED-OUT", "TIMED_OUT"].includes(providerStatus)) {
-    await params.db.from("research_runs").update({
-      status: "failed",
-      error_code: "apify_" + providerStatus.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
-      completed_at: new Date().toISOString(),
-    }).eq("id", run.id);
+    await params.db
+      .from("research_runs")
+      .update({
+        status: "failed",
+        error_code: "apify_" + providerStatus.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
+        completed_at: new Date().toISOString(),
+      })
+      .eq("id", run.id);
     return { status: "failed", recordsIngested: Number(run.records_ingested ?? 0), providerStatus };
   }
 
   if (providerStatus !== "SUCCEEDED" && providerStatus !== "COMPLETED") {
-    await params.db.from("research_runs").update({
+    await params.db
+      .from("research_runs")
+      .update({
+        status: "running",
+        ...(datasetId ? { dataset_id: datasetId } : {}),
+      })
+      .eq("id", run.id);
+    return {
       status: "running",
-      ...(datasetId ? { dataset_id: datasetId } : {}),
-    }).eq("id", run.id);
-    return { status: "running", recordsIngested: Number(run.records_ingested ?? 0), providerStatus };
+      recordsIngested: Number(run.records_ingested ?? 0),
+      providerStatus,
+    };
   }
 
   if (!datasetId) {
-    await params.db.from("research_runs").update({
-      status: "failed",
-      error_code: "apify_dataset_id_missing",
-      completed_at: new Date().toISOString(),
-    }).eq("id", run.id);
+    await params.db
+      .from("research_runs")
+      .update({
+        status: "failed",
+        error_code: "apify_dataset_id_missing",
+        completed_at: new Date().toISOString(),
+      })
+      .eq("id", run.id);
     return { status: "failed", recordsIngested: 0, providerStatus };
   }
 
@@ -341,14 +365,18 @@ export async function syncApifyResearchRun(params: {
     inserted += saved?.length ?? 0;
   }
 
-  const { error: finishError } = await params.db.from("research_runs").update({
-    status: "succeeded",
-    dataset_id: datasetId,
-    records_ingested: inserted,
-    completed_at: new Date().toISOString(),
-    error_code: null,
-  }).eq("id", run.id);
-  if (finishError) throw new Error("Research run was ingested but completion could not be recorded");
+  const { error: finishError } = await params.db
+    .from("research_runs")
+    .update({
+      status: "succeeded",
+      dataset_id: datasetId,
+      records_ingested: inserted,
+      completed_at: new Date().toISOString(),
+      error_code: null,
+    })
+    .eq("id", run.id);
+  if (finishError)
+    throw new Error("Research run was ingested but completion could not be recorded");
 
   if (typeof run.cache_fingerprint === "string" && run.cache_fingerprint) {
     await params.db.from("ai_cache_metadata").upsert({

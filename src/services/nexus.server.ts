@@ -189,16 +189,21 @@ export async function executeNexusCapabilityNodes(params: {
         stepCost = step.estimatedCostCents;
         summary = "Framer handoff submitted; publication not verified.";
       } else if (step.capabilityId === "ghl_crm") {
-        const { data: prepared, error: prepareError } = await params.db.rpc("prepare_commercial_drafts", {
-          p_workspace: params.workspaceId,
-          p_actor: params.userId,
-          p_limit: 3,
-        });
-        if (prepareError || !prepared) throw new Error("Approved outreach drafts could not be prepared");
+        const { data: prepared, error: prepareError } = await params.db.rpc(
+          "prepare_commercial_drafts",
+          {
+            p_workspace: params.workspaceId,
+            p_actor: params.userId,
+            p_limit: 3,
+          },
+        );
+        if (prepareError || !prepared)
+          throw new Error("Approved outreach drafts could not be prepared");
         const created = Number(prepared.created ?? 0);
-        summary = created > 0
-          ? `Prepared ${created} evidence-backed outreach draft(s) in the owner review queue. No message was sent; review and approve each draft in Queue.`
-          : "No eligible prospect/demonstration pair is ready for a draft. No outreach was sent.";
+        summary =
+          created > 0
+            ? `Prepared ${created} evidence-backed outreach draft(s) in the owner review queue. No message was sent; review and approve each draft in Queue.`
+            : "No eligible prospect/demonstration pair is ready for a draft. No outreach was sent.";
         nodeStatus = "succeeded";
         stepCost = 0;
       } else if (step.capabilityId === "stripe_billing") {

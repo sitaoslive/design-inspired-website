@@ -45,7 +45,10 @@ export async function dispatchN8nJob(params: DispatchJobInput): Promise<{
     .maybeSingle();
   if (existingError) throw new Error("Could not verify N8N job idempotency");
   if (existing) {
-    if (String(existing.workspace_id) !== params.workspaceId || String(existing.kind) !== params.kind) {
+    if (
+      String(existing.workspace_id) !== params.workspaceId ||
+      String(existing.kind) !== params.kind
+    ) {
       throw new Error("n8n_idempotency_conflict");
     }
     if (existing.status === "succeeded" || existing.status === "running") {
@@ -91,31 +94,45 @@ export async function dispatchN8nJob(params: DispatchJobInput): Promise<{
       signal: AbortSignal.timeout(15000),
     });
     if (!res.ok) {
-      await params.db.from("jobs").update({
-        status: "failed",
-        last_error: `n8n_http_${res.status}`,
-        finished_at: new Date().toISOString(),
-      }).eq("id", jobId).eq("status", "queued");
+      await params.db
+        .from("jobs")
+        .update({
+          status: "failed",
+          last_error: `n8n_http_${res.status}`,
+          finished_at: new Date().toISOString(),
+        })
+        .eq("id", jobId)
+        .eq("status", "queued");
       logEvent("warn", "n8n_dispatch_failed", {
-        job_id: jobId, workspace_id: params.workspaceId, status: res.status,
+        job_id: jobId,
+        workspace_id: params.workspaceId,
+        status: res.status,
       });
       return { jobId, dispatched: false, reason: `http_${res.status}` };
     }
-    const { error: updateError } = await params.db.from("jobs").update({
-      status: "running",
-      started_at: startedAt,
-      last_error: null,
-    }).eq("id", jobId).eq("status", "queued");
+    const { error: updateError } = await params.db
+      .from("jobs")
+      .update({
+        status: "running",
+        started_at: startedAt,
+        last_error: null,
+      })
+      .eq("id", jobId)
+      .eq("status", "queued");
     if (updateError) throw new Error("n8n_job_state_update_failed");
     return { jobId, dispatched: true };
   } catch (err) {
     // The remote workflow may have accepted the request before a timeout. Keep
     // the job recoverable as running; never blindly replay a non-idempotent webhook.
-    await params.db.from("jobs").update({
-      status: "running",
-      started_at: startedAt,
-      last_error: "dispatch_outcome_uncertain",
-    }).eq("id", jobId).eq("status", "queued");
+    await params.db
+      .from("jobs")
+      .update({
+        status: "running",
+        started_at: startedAt,
+        last_error: "dispatch_outcome_uncertain",
+      })
+      .eq("id", jobId)
+      .eq("status", "queued");
     logEvent("error", "n8n_dispatch_uncertain", {
       job_id: jobId,
       workspace_id: params.workspaceId,

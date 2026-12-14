@@ -41,10 +41,11 @@ export function CustomerAccessEditor() {
   });
   const serviceEntitlements = useQuery({
     queryKey: ["admin-customer-service-entitlements", selected],
-    queryFn: async () => listAdminCustomerServiceEntitlementsFn({
-      headers: await getConsoleAuthHeaders(),
-      data: { userId: selected },
-    }),
+    queryFn: async () =>
+      listAdminCustomerServiceEntitlementsFn({
+        headers: await getConsoleAuthHeaders(),
+        data: { userId: selected },
+      }),
     enabled: !!selected,
   });
   const refresh = () => {
@@ -268,18 +269,34 @@ export function CustomerAccessEditor() {
               <div>
                 <h5 className="font-semibold text-sm">Individual studio entitlements</h5>
                 <p className="text-xs text-muted-foreground">
-                  Grant a studio independently of the customer's subscription. Monthly allowances reset on the UTC calendar month; every grant has an expiry.
+                  Grant a studio independently of the customer's subscription. Monthly allowances
+                  reset on the UTC calendar month; every grant has an expiry.
                 </p>
               </div>
-              {serviceEntitlements.isPending && <p role="status" className="text-xs">Loading service grants…</p>}
+              {serviceEntitlements.isPending && (
+                <p role="status" className="text-xs">
+                  Loading service grants…
+                </p>
+              )}
               {serviceEntitlements.isError && (
-                <p role="alert" className="text-xs text-destructive">{serviceEntitlements.error.message}</p>
+                <p role="alert" className="text-xs text-destructive">
+                  {serviceEntitlements.error.message}
+                </p>
               )}
               {(serviceEntitlements.data ?? []).map((grant) => (
-                <div key={grant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2 text-xs">
+                <div
+                  key={grant.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2 text-xs"
+                >
                   <span>{grant.serviceKey.replaceAll("_", " ")}</span>
-                  <span>{grant.usedUnits}/{grant.allowanceUnits} used · {grant.periodUnit} · {grant.remainingUnits} remaining</span>
-                  <span>Expires {grant.expiresAt ? new Date(grant.expiresAt).toLocaleDateString() : "never"}</span>
+                  <span>
+                    {grant.usedUnits}/{grant.allowanceUnits} used · {grant.periodUnit} ·{" "}
+                    {grant.remainingUnits} remaining
+                  </span>
+                  <span>
+                    Expires{" "}
+                    {grant.expiresAt ? new Date(grant.expiresAt).toLocaleDateString() : "never"}
+                  </span>
                 </div>
               ))}
               <form
@@ -292,9 +309,15 @@ export function CustomerAccessEditor() {
                 <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2 disabled:opacity-60">
                   <label className="text-xs">
                     Studio
-                    <select name="serviceKey" defaultValue="cinema_studio" className={adminFieldClass}>
+                    <select
+                      name="serviceKey"
+                      defaultValue="cinema_studio"
+                      className={adminFieldClass}
+                    >
                       {customerServiceKeys.map((key) => (
-                        <option key={key} value={key}>{key.replaceAll("_", " ")}</option>
+                        <option key={key} value={key}>
+                          {key.replaceAll("_", " ")}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -305,10 +328,24 @@ export function CustomerAccessEditor() {
                       <option value="lifetime">Lifetime</option>
                     </select>
                   </label>
-                  <AdminTextField name="allowanceUnits" label="Studio jobs allowed" initial={3} type="number" />
-                  <AdminTextField name="days" label="Grant duration in days" initial={30} type="number" />
+                  <AdminTextField
+                    name="allowanceUnits"
+                    label="Studio jobs allowed"
+                    initial={3}
+                    type="number"
+                  />
+                  <AdminTextField
+                    name="days"
+                    label="Grant duration in days"
+                    initial={30}
+                    type="number"
+                  />
                   <div className="sm:col-span-2">
-                    <AdminTextField name="serviceReason" label="Reason / agreement reference" initial="" />
+                    <AdminTextField
+                      name="serviceReason"
+                      label="Reason / agreement reference"
+                      initial=""
+                    />
                   </div>
                   <label className="text-xs sm:col-span-2">
                     Action
@@ -319,8 +356,16 @@ export function CustomerAccessEditor() {
                   </label>
                   <button className={adminActionClass}>Save service entitlement</button>
                 </fieldset>
-                {serviceGrant.isError && <p role="alert" className="text-xs text-destructive">{serviceGrant.error.message}</p>}
-                {serviceGrant.isSuccess && <p role="status" className="text-xs text-primary">Service entitlement updated.</p>}
+                {serviceGrant.isError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {serviceGrant.error.message}
+                  </p>
+                )}
+                {serviceGrant.isSuccess && (
+                  <p role="status" className="text-xs text-primary">
+                    Service entitlement updated.
+                  </p>
+                )}
               </form>
             </section>
             {pending && (

@@ -51,21 +51,18 @@ export function resolveStudioAccess(
   studio: string,
   now = Date.now(),
 ): StudioAccessDecision {
-  if (
-    entitlement.deliveryModel !== "managed" &&
-    entitlement.allowedStudios.includes(studio)
-  ) return { allowed: true, source: "plan" };
+  if (entitlement.deliveryModel !== "managed" && entitlement.allowedStudios.includes(studio))
+    return { allowed: true, source: "plan" };
 
   const key = serviceKeyForStudio(studio);
   if (!key) return { allowed: false, source: "none" };
-  const grant = grants.find((candidate) =>
-    candidate.serviceKey === key &&
-    candidate.remainingUnits > 0 &&
-    (!candidate.expiresAt || Date.parse(candidate.expiresAt) > now),
+  const grant = grants.find(
+    (candidate) =>
+      candidate.serviceKey === key &&
+      candidate.remainingUnits > 0 &&
+      (!candidate.expiresAt || Date.parse(candidate.expiresAt) > now),
   );
-  return grant
-    ? { allowed: true, source: "contract", grant }
-    : { allowed: false, source: "none" };
+  return grant ? { allowed: true, source: "contract", grant } : { allowed: false, source: "none" };
 }
 
 export function hasActiveStudioGrant(
@@ -74,8 +71,11 @@ export function hasActiveStudioGrant(
   now = Date.now(),
 ): boolean {
   const key = serviceKeyForStudio(studio);
-  return !!key && grants.some((grant) =>
-    grant.serviceKey === key &&
-    (!grant.expiresAt || Date.parse(grant.expiresAt) > now),
+  return (
+    !!key &&
+    grants.some(
+      (grant) =>
+        grant.serviceKey === key && (!grant.expiresAt || Date.parse(grant.expiresAt) > now),
+    )
   );
 }
