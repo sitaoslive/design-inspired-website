@@ -127,12 +127,19 @@ export const askHostedAgentFn = createServerFn({ method: "POST" })
       throw new Error("This request is already processing or requires review");
     let answer: string | null = null;
     try {
-      const products=await db.from("trinity_client_products")
-        .select("id,sku,title,details,currency,price_minor,stock,state,revision",{count:"exact"})
-        .eq("customer_id",customer).eq("agent_id",data.id).eq("state","available")
-        .order("updated_at",{ascending:false}).limit(20);
-      if(products.error||products.count===null)throw new Error("Business catalogue unavailable");
-      const catalogue=buildCatalogueEvidence(products.data??[],products.count);
+      const products = await db
+        .from("trinity_client_products")
+        .select("id,sku,title,details,currency,price_minor,stock,state,revision", {
+          count: "exact",
+        })
+        .eq("customer_id", customer)
+        .eq("agent_id", data.id)
+        .eq("state", "available")
+        .order("updated_at", { ascending: false })
+        .limit(20);
+      if (products.error || products.count === null)
+        throw new Error("Business catalogue unavailable");
+      const catalogue = buildCatalogueEvidence(products.data ?? [], products.count);
       const result = await executeIntelligentTask({
         db,
         workspaceId: job.workspaceId,
