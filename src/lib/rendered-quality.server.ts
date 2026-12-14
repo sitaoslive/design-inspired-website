@@ -6,7 +6,10 @@ import { SOCIAL_IMAGE_MODEL, socialImageJobId } from "@/domain/social-image-rend
 import { assessRenderedQuality, VISION_INSTRUCTIONS, VISION_RUBRIC_VERSION } from "@/domain/rendered-quality";
 
 export async function inspectOwnedRenderedImage(renderId: string) {
-  const userId = await requireCustomerUserId();
+  return inspectRenderedImageForUser(renderId, await requireCustomerUserId());
+}
+
+export async function inspectRenderedImageForUser(renderId: string, userId: string) {
   const db = getConsoleAdminClient();
   if (process.env["TRINITY_RENDER_VISION_ENABLED"] !== "true") throw new Error("Rendered image inspection is disabled");
   const model = process.env["TRINITY_RENDER_VISION_MODEL"];
