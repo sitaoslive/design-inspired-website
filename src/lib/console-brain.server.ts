@@ -13,6 +13,7 @@ export interface AgentTaskRow {
   status: "queued" | "running" | "completed" | "failed";
   result_summary: string | null;
   created_at: string;
+  review_id?: string | null;
 }
 
 export async function getBrainAndGoalsData(): Promise<{
@@ -26,7 +27,7 @@ export async function getBrainAndGoalsData(): Promise<{
   const ctx = await requireWorkspaceMember();
   const integrations = getIntegrationsHealth();
 
-  const [{ data: brain, error }, { data: goals }, { data: tasks }, { data: usage }] = await Promise.all([
+  const [{ data: brain, error }, { data: goals,error:goalsError }, { data: tasks,error:tasksError }, { data: usage,error:usageError }] = await Promise.all([
     ctx.db
       .from("company_brain_entries")
       .select("*")
@@ -39,7 +40,7 @@ export async function getBrainAndGoalsData(): Promise<{
       .order("created_at", { ascending: false }),
     ctx.db
       .from("agent_tasks")
-      .select("id, agent, title, status, result_summary, created_at")
+      .select("id, agent, title, status, result_summary, created_at, review_id")
       .eq("workspace_id", ctx.workspaceId)
       .order("created_at", { ascending: false })
       .limit(30),
@@ -47,6 +48,8 @@ export async function getBrainAndGoalsData(): Promise<{
       .from("model_usage_logs")
       .select("estimated_cost_usd_cents, cache_hit")
       .eq("workspace_id", ctx.workspaceId)
+      .gte("created_at",new Date().toISOString().slice(0,7)+"-01T00:00:00Z")
+      .order("created_at",{ascending:false})
       .limit(500),
   ]);
 
@@ -64,6 +67,7 @@ export async function getBrainAndGoalsData(): Promise<{
     throw new Error(error.message);
   }
 
+  if(goalsError||tasksError||usageError)throw new Error("Company Brain data unavailable");
   let totalCost = 0;
   let hits = 0;
   const usageRows = usage ?? [];
@@ -88,6 +92,7 @@ export async function getBrainAndGoalsData(): Promise<{
         : "queued",
     result_summary: typeof t.result_summary === "string" ? t.result_summary : null,
     created_at: String(t.created_at),
+    review_id:typeof t.review_id==="string"?t.review_id:null,
   }));
 
   return {
@@ -284,4 +289,19 @@ export async function updateStudioGoalProgress(input: {
     .eq("workspace_id", ctx.workspaceId);
   if (error) throw new Error(error.message);
   return { ok: true };
+}
+
+export async function getDailyOperationsReview() {
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data,error}=await ctx.db.from("daily_operations_reviews").select("id,review_day,captured_at,snapshot").eq("workspace_id",ctx.workspaceId).order("review_day",{ascending:false}).limit(1).maybeSingle();
+ if(error)throw new Error("Daily operations review unavailable. Check migration 0015.");
+ return data;
+}
+export async function runDailyOperationsReview() {
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data,error}=await ctx.db.rpc("run_daily_operations_review",{p_workspace:ctx.workspaceId,p_actor:ctx.userId});
+ if(error||!data)throw new Error("Daily review could not be generated. Check workspace timezone and database configuration.");
+ return {ok:true};
 }
