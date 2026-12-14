@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_authenticated/console")({
 
 const consoleTabs = [
   { to: "/console/dashboard", label: "Overview", icon: BarChart3 },
-  { to: "/console/muse", label: "MUSE", icon: Sparkles },
+  { to: "/console/muse", label: "TRINITY", icon: Sparkles },
   { to: "/console/queue", label: "Queue", icon: ListChecks },
   { to: "/console/prospects", label: "Prospects", icon: Users },
   { to: "/console/pipeline", label: "Pipeline", icon: Kanban },
@@ -132,7 +132,7 @@ function ConsoleShell() {
               to="/console/muse"
               className="rounded-lg border border-border p-3 text-sm hover:border-primary"
             >
-              <strong>Ask MUSE</strong>
+              <strong>Ask TRINITY</strong>
               <p className="mt-1 text-xs text-muted-foreground">
                 Plan your next move or review priorities.
               </p>

@@ -81,7 +81,7 @@ function MuseAssistantPage() {
         <div>
           <p className="eyebrow">— Personal Executive Assistant</p>
           <h2 className="mt-1 font-display text-3xl">
-            MUSE <span className="text-primary">× NEXUS</span>
+            TRINITY <span className="text-primary">× NEXUS</span>
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -117,7 +117,7 @@ function MuseAssistantPage() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="eyebrow">— Executive intelligence</p>
-            <h3 className="mt-1 text-lg font-semibold">MUSE proactive decisions</h3>
+            <h3 className="mt-1 text-lg font-semibold">TRINITY proactive decisions</h3>
           </div>
           <span className="rounded-full border border-primary/30 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">
             Evidence-led · Owner controlled
@@ -125,11 +125,11 @@ function MuseAssistantPage() {
         </div>
         {(state?.proactiveDecisions ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No new recommendations. MUSE will surface priorities when verified business signals change.
+            No new recommendations. TRINITY will surface priorities when verified business signals change.
           </p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {state?.proactiveDecisions.map((decision) => (
+            {(state?.proactiveDecisions ?? []).map((decision) => (
               <article key={decision.id} className="rounded-xl border border-border bg-background p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-widest text-primary">
@@ -143,7 +143,7 @@ function MuseAssistantPage() {
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{decision.rationale}</p>
                 <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed">{decision.action}</p>
                 <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span>{Math.round(decision.confidence * 100)}% evidence confidence</span>
+                  <span>Recorded business evidence</span>
                   <span className="uppercase">{decision.status}</span>
                 </div>
               </article>
@@ -191,7 +191,7 @@ function MuseAssistantPage() {
             {newThread || (state?.messages ?? []).length === 0 ? (
               <div className="py-12 text-center text-sm text-muted-foreground">
                 <Sparkles className="mx-auto mb-3 size-6 text-primary" />
-                Ask MUSE about revenue, priorities, or switch to <strong>PLAN</strong> /{" "}
+                Ask TRINITY about revenue, priorities, or switch to <strong>PLAN</strong> /{" "}
                 <strong>EXECUTE</strong> to orchestrate NEXUS workflows.
               </div>
             ) : (
@@ -205,7 +205,7 @@ function MuseAssistantPage() {
                   }`}
                 >
                   <p className="mb-1 font-mono text-[10px] uppercase text-muted-foreground">
-                    {msg.role === "owner" ? "Owner" : "MUSE"} · {msg.mode}
+                    {msg.role === "owner" ? "Owner" : "TRINITY"} · {msg.mode}
                   </p>
                   <pre className="whitespace-pre-wrap break-words font-sans">{msg.content}</pre>
                 </div>
@@ -225,11 +225,11 @@ function MuseAssistantPage() {
           )}
           <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-border pt-4">
             <input
-              aria-label="Message MUSE"
+              aria-label="Message TRINITY"
               maxLength={4000}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={`[${mode}] Ask MUSE or give an executive objective…`}
+              placeholder={`[${mode}] Ask TRINITY or give an executive objective…`}
               className="flex-1 rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
             />
             <button

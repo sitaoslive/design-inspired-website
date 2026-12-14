@@ -17,7 +17,7 @@ import { analyzeRevenueGap } from "@/domain/revenue-agent";
 
 export async function getMuseWorkspaceState(conversationId?: string) {
   const ctx = await requireWorkspaceMember();
-  if (ctx.role !== "owner") throw new Error("Owner access required for MUSE");
+  if (ctx.role !== "owner") throw new Error("Owner access required for TRINITY");
 
   const [
     { data: conversations, error },
@@ -82,7 +82,7 @@ export async function getMuseWorkspaceState(conversationId?: string) {
   }
 
   if (error || graphsError || goalsError || brainError || decisionsError)
-    throw new Error("MUSE workspace state unavailable");
+    throw new Error("TRINITY workspace state unavailable");
   const activeId =
     conversationId || (conversations && conversations[0] ? String(conversations[0].id) : null);
 
@@ -162,7 +162,7 @@ export async function sendMuseMessage(input: {
 }) {
   const ctx = await requireWorkspaceMember();
 
-  if (ctx.role !== "owner") throw new Error("Owner access required for MUSE");
+  if (ctx.role !== "owner") throw new Error("Owner access required for TRINITY");
   let convId = input.conversationId;
   if (convId) {
     const { data: conversation, error } = await ctx.db
@@ -184,7 +184,7 @@ export async function sendMuseMessage(input: {
       })
       .select("id")
       .single();
-    if (error || !created) throw new Error(error?.message ?? "Could not start MUSE conversation");
+    if (error || !created) throw new Error(error?.message ?? "Could not start TRINITY conversation");
     convId = String(created.id);
   }
 
@@ -204,7 +204,7 @@ export async function sendMuseMessage(input: {
     content: input.message,
   });
 
-  if (messageError) throw new Error("Could not save MUSE message");
+  if (messageError) throw new Error("Could not save TRINITY message");
 
   // Exact live aggregates, plus bounded owner-provided context.
   const [snapshot, { data: brain, error: brainError }, { data: goals, error: goalsError }] =
@@ -222,7 +222,7 @@ export async function sendMuseMessage(input: {
         .eq("status", "active")
         .limit(8),
     ]);
-  if (brainError || goalsError) throw new Error("Could not verify MUSE business context");
+  if (brainError || goalsError) throw new Error("Could not verify TRINITY business context");
   const monthRevCents = snapshot.collectedCents,
     repliedCount = snapshot.replies;
   const commercial = await getCommercialSettings(ctx.db, ctx.workspaceId);
@@ -246,7 +246,7 @@ export async function sendMuseMessage(input: {
       rationale: `Recorded collections are ${(revGap.collectedCents / 100).toFixed(2)} against a ${(revGap.targetCents / 100).toFixed(2)} target.`,
       recommended_action: "Review active offer margins, delivery capacity and qualified pipeline; choose one owner-approved campaign.",
       evidence: { collectedCents: revGap.collectedCents, targetCents: revGap.targetCents, gapCents: revGap.gapCents, localDay: decisionDay },
-      impact_cents: revGap.gapCents,
+      impact_cents: null,
       confidence: 0.98,
       risk_level: "medium",
       requires_approval: true,
@@ -271,7 +271,7 @@ export async function sendMuseMessage(input: {
       category: "risk",
       title: "Clear the approval backlog",
       rationale: `${snapshot.pendingApprovals} action(s) are waiting for owner approval.`,
-      recommended_action: "Inspect each pending action and approve or reject individually. MUSE will not approve on your behalf.",
+      recommended_action: "Inspect each pending action and approve or reject individually. TRINITY will not approve on your behalf.",
       evidence: { pendingApprovals: snapshot.pendingApprovals, localDay: decisionDay },
       confidence: 0.99,
       risk_level: "low",
@@ -282,7 +282,7 @@ export async function sendMuseMessage(input: {
     const { error: decisionError } = await ctx.db
       .from("muse_decisions")
       .upsert(proactiveDecisions, { onConflict: "workspace_id,decision_key", ignoreDuplicates: true });
-    if (decisionError) throw new Error("MUSE could not persist proactive recommendations. Apply migration 20260101000045.");
+    if (decisionError) throw new Error("TRINITY could not persist proactive recommendations. Apply migration 20260101000045.");
   }
 
   const businessContext = [
@@ -326,7 +326,7 @@ export async function sendMuseMessage(input: {
 
   if (replyError)
     throw new Error(
-      "Task executed but MUSE reply could not be saved. Review task history before retrying.",
+      "Task executed but TRINITY reply could not be saved. Review task history before retrying.",
     );
   await ctx.db
     .from("muse_conversations")

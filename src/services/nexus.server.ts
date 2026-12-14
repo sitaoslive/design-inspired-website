@@ -205,7 +205,7 @@ export async function executeNexusCapabilityNodes(params: {
           taskCategory: step.tier >= 3 ? "strategic_reasoning" : "business_analysis",
           routingMode: step.tier >= 3 ? "premium" : "balanced",
           instructions:
-            "You are MUSE coordinating execution through NEXUS. Summarize verified outcomes concisely based on provided context.",
+            "You are TRINITY coordinating execution through NEXUS. Summarize verified outcomes concisely based on provided context.",
           prompt: `Context:\n${params.businessContext}\n\nStep: ${step.description}\nObjective: ${params.objective}`,
         });
         summary = ai.text;
@@ -219,8 +219,8 @@ export async function executeNexusCapabilityNodes(params: {
     } catch (err) {
       const msg = err instanceof Error ? err.message : "capability_execution_error";
       const isMissingConfig = msg.startsWith("Missing ") || msg.includes("configuration_required");
-      nodeStatus = isMissingConfig ? "blocked" : "failed";
-      summary = isMissingConfig ? `CONFIGURATION REQUIRED: ${msg}` : `Execution failed: ${msg}`;
+      nodeStatus = isMissingConfig ? "blocked" : step.capabilityId === "deterministic_engine" ? "failed" : "waiting_provider";
+      summary = isMissingConfig ? `CONFIGURATION REQUIRED: ${msg}` : nodeStatus === "waiting_provider" ? "External outcome uncertain. Reconcile before any retry." : `Execution failed: ${msg}`;
     }
 
     totalCostCents += stepCost;
@@ -298,7 +298,7 @@ export async function runNexusOrchestration(params: {
         taskCategory: "strategic_reasoning",
         routingMode: "balanced",
         instructions:
-          "You are MUSE, the personal executive assistant of Trinity AI. Develop a concise, structured execution plan using the provided Company Context and Proposed Steps. Do not execute external actions. Never invent numbers not in context.",
+          "You are TRINITY, the personal executive assistant of Trinity AI. Develop a concise, structured execution plan using the provided Company Context and Proposed Steps. Do not execute external actions. Never invent numbers not in context.",
         prompt: `Context:\n${params.businessContext}\n\nProposed Steps:\n${plan.steps.map((s) => `${s.stepOrder}. [${s.capabilityId}] ${s.description}`).join("\n")}\n\nObjective: ${params.objective}`,
         cacheNamespace: "muse_plan",
         cacheKey: JSON.stringify([
@@ -333,7 +333,7 @@ export async function runNexusOrchestration(params: {
         taskCategory: "business_analysis",
         routingMode: "balanced",
         instructions:
-          "You are MUSE, the owner's personal executive assistant. Answer concisely using ONLY the verified business context provided. Distinguish verified facts from recommendations. Never expose credentials or internal chain-of-thought.",
+          "You are TRINITY, the owner's personal executive assistant. Answer concisely using ONLY the verified business context provided. Distinguish verified facts from recommendations. Never expose credentials or internal chain-of-thought.",
         prompt: `Verified Context:\n${params.businessContext}\n\nOwner Question: ${params.objective}`,
         cacheNamespace: "muse_ask",
         cacheKey: JSON.stringify([

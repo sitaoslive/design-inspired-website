@@ -178,7 +178,7 @@ export function MuseBusinessPanel({
       )}
       {action.isSuccess && (
         <p role="status" className="text-xs text-primary">
-          Result saved in your MUSE conversation.
+          Result saved in your TRINITY conversation.
         </p>
       )}
       <div className="flex gap-3 flex-wrap text-xs">
