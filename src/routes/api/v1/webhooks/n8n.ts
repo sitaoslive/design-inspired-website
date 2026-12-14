@@ -19,11 +19,7 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         const requestId = newRequestId();
-        const ip = (
-          request.headers.get("cf-connecting-ip")?.trim() ||
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-          "unknown"
-        ).slice(0, 64);
+        const ip = (request.headers.get("cf-connecting-ip")?.trim() || "unknown").slice(0, 64);
         const db = getConsoleAdminClient();
         if (!(await checkRateLimitEdge(db, `n8n:${ip}`, 60)).allowed) {
           return Response.json(
