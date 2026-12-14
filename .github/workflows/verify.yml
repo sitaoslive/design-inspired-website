@@ -1,7 +1,7 @@
 name: Trinity verification
 on:
   push:
-    branches: [main]
+    branches: [main, trinity/social-production-intelligence]
   pull_request:
 permissions:
   contents: read
