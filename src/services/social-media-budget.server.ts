@@ -17,7 +17,7 @@ export async function reserveSocialMediaSpend(db: SupabaseClient, cents: number)
 export async function accountSocialMediaSpend(
   db: SupabaseClient,
   reservation: Awaited<ReturnType<typeof reserveSocialMediaSpend>>,
-  input: { jobId: string; userId: string; model: string },
+  input: { jobId: string; userId: string; model: string; provider?: "fal_ai" | "neokens"; inputTokens?: number; outputTokens?: number; cachedTokens?: number },
 ) {
   // Record the configured maximum, not an invented actual provider invoice.
   const log = await db.from("ai_execution_logs").insert({
@@ -27,7 +27,10 @@ export async function accountSocialMediaSpend(
     agent_id: "social_media_producer",
     task_category: "creative_direction",
     routing_mode: "premium",
-    provider: "fal_ai",
+    provider: input.provider ?? "fal_ai",
+    input_tokens: input.inputTokens ?? 0,
+    output_tokens: input.outputTokens ?? 0,
+    cached_tokens: input.cachedTokens ?? 0,
     model_id: input.model,
     estimated_cost_usd_cents: reservation.cents,
     actual_cost_usd_cents: null,
