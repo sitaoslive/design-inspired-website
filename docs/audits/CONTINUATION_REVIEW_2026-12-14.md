@@ -33,7 +33,6 @@ The current tree includes a customer studio runner, multi-brand library, confirm
 3. **Live Supabase state:** the Supabase project configured by the repository was not available in the connected Supabase project list. The live schema, applied SQL scripts, RLS policies, storage buckets, and runtime secrets therefore remain unverified. Do not infer that the checked-in SQL has been applied.
 4. **Provider readiness:** Stripe, GoHighLevel, media providers, and other server integrations depend on runtime secrets and provider-side configuration. Those values are intentionally not committed and could not be verified from this repository review.
 5. **End-to-end coverage:** the automated suite is green, but it is not a full browser-level journey suite for signup, checkout, studio generation, portal approval, and refunds.
-6. **Provider readiness:** Stripe, GoHighLevel, media providers, and other server integrations depend on runtime secrets and provider-side configuration. Those values are intentionally not committed and could not be verified from this repository review.
 
 ## Guardrails observed
 
