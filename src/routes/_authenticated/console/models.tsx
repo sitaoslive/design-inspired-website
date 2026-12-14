@@ -1,3 +1,4 @@
+import { TrinityProviderRegistryPanel } from "@/components/console/TrinityProviderRegistryPanel";
 import { AdminSettingsPanel } from "@/components/console/AdminSettingsPanel";
 import { IntegrationSetupPanel } from "@/components/console/IntegrationSetupPanel";
 import { createFileRoute } from "@tanstack/react-router";
@@ -185,6 +186,7 @@ function ModelCommandCentrePage() {
 
       <AdminSettingsPanel />
       <IntegrationSetupPanel />
+      <TrinityProviderRegistryPanel />
       {/* A. AI Gateway & Connection Wizard */}
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-5 space-y-4">

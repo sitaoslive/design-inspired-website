@@ -90,7 +90,8 @@ export async function runRegistryRoutedText(params: {
   });
   if (!first) throw new Error("configuration_required: no eligible configured model");
   const candidates = eligible.filter(
-    (m) => registryModelKey(m.provider, m.modelId) !== registryModelKey(first.provider, first.modelId),
+    (m) =>
+      registryModelKey(m.provider, m.modelId) !== registryModelKey(first.provider, first.modelId),
   );
   const backup =
     params.mode === "manual"
@@ -122,7 +123,12 @@ export async function runRegistryRoutedText(params: {
       return { ...result, provider: model.provider };
     } catch (error) {
       const code = providerRejectionStatus(error);
-      await record(model, false, code === null ? "uncertain_outcome" : String(code), Date.now() - started);
+      await record(
+        model,
+        false,
+        code === null ? "uncertain_outcome" : String(code),
+        Date.now() - started,
+      );
       throw error;
     }
   };

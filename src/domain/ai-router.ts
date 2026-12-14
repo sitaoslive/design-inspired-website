@@ -136,7 +136,10 @@ export function selectModelForTask(params: {
   if (capable.length === 0) return null;
 
   if (params.mode === "manual") {
-    return capable.find((m) => m.modelId === params.manualModelId) ?? null;
+    const matches = capable.filter(
+      (m) => m.modelId === params.manualModelId || `${m.provider}:${m.modelId}` === params.manualModelId,
+    );
+    return matches.length === 1 ? (matches[0] ?? null) : null;
   }
 
   // Never silently downgrade a task that requires premium quality.
@@ -145,28 +148,27 @@ export function selectModelForTask(params: {
       ? "balanced"
       : params.mode;
 
+  const cost = (m: RegistryModel) =>
+    m.inputPricePer1mCents === null || m.outputPricePer1mCents === null
+      ? Number.MAX_SAFE_INTEGER
+      : m.inputPricePer1mCents + m.outputPricePer1mCents;
+  const byCost = (a: RegistryModel, b: RegistryModel) =>
+    cost(a) - cost(b) || a.provider.localeCompare(b.provider) || a.modelId.localeCompare(b.modelId);
+  const byQuality = (a: RegistryModel, b: RegistryModel) =>
+    (b.qualityScore ?? 0) - (a.qualityScore ?? 0) || byCost(a, b);
+
   if (effectiveMode === "economy") {
-    const economyDesignated = capable.find((m) => m.designation === "economy");
-    if (economyDesignated) return economyDesignated;
-    return (
-      capable.toSorted((a, b) => {
-        const ca = a.inputPricePer1mCents ?? Number.MAX_SAFE_INTEGER;
-        const cb = b.inputPricePer1mCents ?? Number.MAX_SAFE_INTEGER;
-        return ca - cb;
-      })[0] ?? null
-    );
+    const economy = capable.filter((m) => m.designation === "economy");
+    return (economy.length ? economy : capable).toSorted(byCost)[0] ?? null;
   }
 
   if (effectiveMode === "premium") {
-    const premiumDesignated = capable.find((m) => m.designation === "premium");
-    if (premiumDesignated) return premiumDesignated;
-    return capable.toSorted((a, b) => (b.qualityScore ?? 0) - (a.qualityScore ?? 0))[0] ?? null;
+    const premium = capable.filter((m) => m.designation === "premium");
+    return (premium.length ? premium : capable).toSorted(byQuality)[0] ?? null;
   }
 
-  // Balanced: prefer explicitly designated "preferred", then highest qualityScore/price ratio.
-  const preferred = capable.find((m) => m.designation === "preferred");
-  if (preferred) return preferred;
-  return capable.toSorted((a, b) => (b.qualityScore ?? 0) - (a.qualityScore ?? 0))[0] ?? null;
+  const preferred = capable.filter((m) => m.designation === "preferred");
+  return (preferred.length ? preferred : capable).toSorted(byQuality)[0] ?? null;
 }
 
 export function selectFallbackModel(

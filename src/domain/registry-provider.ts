@@ -1,4 +1,10 @@
-export const REGISTRY_PROVIDERS = ["neokens", "openai", "anthropic", "openrouter", "wokey"] as const;
+export const REGISTRY_PROVIDERS = [
+  "neokens",
+  "openai",
+  "anthropic",
+  "openrouter",
+  "wokey",
+] as const;
 export type RegistryProvider = (typeof REGISTRY_PROVIDERS)[number];
 
 export function isRegistryProvider(value: string): value is RegistryProvider {

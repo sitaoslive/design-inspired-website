@@ -84,3 +84,19 @@ begin
  if not exists(select 1 from public.budget_reservations where graph_id=g and status='reserved') then raise exception 'unknown cost released'; end if;
 end $$;
 select 'NEXUS durable worker regression passed' as result;
+
+\ir ../migrations/20260101000050_trinity_provider_health.sql
+\ir ../migrations/20260101000051_trinity_outcome_measurement.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; d uuid;
+begin
+ if has_function_privilege('authenticated','public.record_trinity_model_health(uuid,text,text,boolean,text,integer)','execute') then raise exception 'provider health mutation exposed'; end if;
+ perform public.record_trinity_model_health(w,'neokens','fixture-model',false,'429',10);
+ perform public.record_trinity_model_health(w,'wokey','fixture-model',true,null,20);
+ if not exists(select 1 from public.trinity_model_health where workspace_id=w and provider='neokens' and model_id='fixture-model' and consecutive_failures=1 and blocked_until>now()) then raise exception 'persistent circuit not opened'; end if;
+ if not exists(select 1 from public.trinity_model_health where workspace_id=w and provider='wokey' and model_id='fixture-model' and consecutive_failures=0 and blocked_until is null) then raise exception 'provider identity mixed'; end if;
+ select id into strict d from public.muse_decisions where workspace_id=w and owner_user_id=a and category='revenue' and status='approved' limit 1;
+ perform public.decide_trinity_recommendation(w,a,d,'complete','Fixture completion');
+ if not exists(select 1 from public.muse_decisions where id=d and outcome_metrics->>'causality'='not_established') then raise exception 'outcome measurement absent'; end if;
+end $$;
+select 'TRINITY provider health and outcome measurement regression passed' as result;

@@ -151,7 +151,9 @@ export async function executeIntelligentTask(
       await Promise.all([
         params.db
           .from("neokens_gateway_config")
-          .select("daily_limit_cents,weekly_limit_cents,monthly_limit_cents,status,default_routing_mode,manual_model_id")
+          .select(
+            "daily_limit_cents,weekly_limit_cents,monthly_limit_cents,status,default_routing_mode,manual_model_id",
+          )
           .eq("workspace_id", params.workspaceId)
           .maybeSingle(),
         params.db
@@ -165,7 +167,8 @@ export async function executeIntelligentTask(
     neokensDisconnected = cfg.status === "disconnected";
     if (cfg.default_routing_mode === "manual" || !params.routingMode) {
       const configuredMode = cfg.default_routing_mode;
-      if (["economy", "balanced", "premium", "manual"].includes(configuredMode)) mode = configuredMode;
+      if (["economy", "balanced", "premium", "manual"].includes(configuredMode))
+        mode = configuredMode;
       if (typeof cfg.manual_model_id === "string") manualModelId = cfg.manual_model_id;
     }
     if (cfg.weekly_limit_cents === 0 || cfg.monthly_limit_cents === 0)
@@ -242,6 +245,15 @@ export async function executeIntelligentTask(
   }
 
   if (neokensDisconnected) registryModels = registryModels.filter((m) => m.provider !== "neokens");
+  if (params.db && params.workspaceId) {
+    const { data: budget, error: budgetError } = await params.db.rpc("reserve_nexus_budget", {
+      p_workspace: params.workspaceId,
+      p_graph: null,
+      p_cents: 0,
+    });
+    if (budgetError || budget?.reserved !== true)
+      throw new Error("AI spending blocked by current workspace budget or existing reservations");
+  }
   const routed = await runRegistryRoutedText({
     db: params.db,
     workspaceId: params.workspaceId,
