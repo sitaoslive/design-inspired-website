@@ -8,13 +8,22 @@ export const WORKER_NAMES = [
   "channelSales",
   "contentAutopilot",
 ] as const;
+export function workerOutcomeOk(name: string, result: PromiseSettledResult<unknown> | undefined) {
+  if (result?.status !== "fulfilled") return false;
+  if (name === "nexus" && result.value && typeof result.value === "object") {
+    for (const [key, value] of Object.entries(result.value)) {
+      if (key.endsWith("Failed") && value === true) return false;
+    }
+  }
+  return true;
+}
 export async function recordWorkerHealth(started: string, tasks: PromiseSettledResult<unknown>[]) {
   const owner = process.env["TRINITY_PLATFORM_OWNER_USER_ID"];
   if (!owner) return false;
   const states = Object.fromEntries(
     WORKER_NAMES.map((name, index) => [
       name,
-      tasks[index]?.status === "fulfilled" ? "completed" : "attention",
+      workerOutcomeOk(name, tasks[index]) ? "completed" : "attention",
     ]),
   );
   const saved = await getConsoleAdminClient().rpc("record_trinity_runtime_health", {

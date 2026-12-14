@@ -70,7 +70,7 @@ function withSecurityHeaders(response: Response): Response {
       .join(" ");
     headers.set(
       "Content-Security-Policy",
-      `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' https:; connect-src ${connectSrc}; frame-ancestors 'none';`,
+      `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src ${connectSrc}; frame-ancestors 'none';`,
     );
   }
   return new Response(response.body, {
@@ -86,7 +86,10 @@ function withSecurityHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      if (new URL(request.url).pathname === "/api/v1/webhooks/meta") {
+      if (
+        new URL(request.url).pathname === "/api/v1/webhooks/meta" &&
+        process.env["TRINITY_META_INBOX_ENABLED"] === "true"
+      ) {
         const { handleMetaWebhook } = await import("./services/meta-channel.server");
         return withSecurityHeaders(await handleMetaWebhook(request));
       }
@@ -105,32 +108,27 @@ export default {
           import("./services/channel-sales-worker.server").then((m) => m.runChannelSalesTick()),
           import("./services/content-autopilot.server").then((m) => m.runContentAutopilotTick()),
         ]);
+        const { recordWorkerHealth, workerOutcomeOk, WORKER_NAMES } =
+          await import("./services/operational-health.server");
         const outcomes = Object.fromEntries(
-          [
-            "nexus",
-            "contentSprint",
-            "social",
-            "instagramInsights",
-            "channelSales",
-            "contentAutopilot",
-          ].map((name, index) => {
+          WORKER_NAMES.map((name, index) => {
             const result = tasks[index];
             return [
               name,
               result?.status === "fulfilled"
-                ? { ok: true, result: result.value }
+                ? { ok: workerOutcomeOk(name, result), result: result.value }
                 : { ok: false, error: "worker_requires_attention" },
             ];
           }),
         );
-        const { recordWorkerHealth } = await import("./services/operational-health.server");
         const heartbeatRecorded = await recordWorkerHealth(started, tasks).catch(() => false);
         return withSecurityHeaders(
           Response.json(
             { ...outcomes, heartbeatRecorded },
             {
               status:
-                heartbeatRecorded && tasks.every((result) => result.status === "fulfilled")
+                heartbeatRecorded &&
+                WORKER_NAMES.every((name, index) => workerOutcomeOk(name, tasks[index]))
                   ? 200
                   : 503,
               headers: { "Cache-Control": "no-store" },

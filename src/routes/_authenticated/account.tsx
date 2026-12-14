@@ -1,6 +1,7 @@
+import { HostedAgentPanel } from "@/components/studio/HostedAgentPanel";
+import { QuickOrdersPanel } from "@/components/studio/QuickOrdersPanel";
 import { AccountProjectsSection } from "@/components/studio/AccountProjectsSection";
 import { ContentSprintPanel } from "@/components/studio/ContentSprintPanel";
-import { HostedAgentPanel } from "@/components/studio/HostedAgentPanel";
 import { CustomerBillingPanel } from "@/components/studio/CustomerBillingPanel";
 import { AccountSecurityPanel } from "@/components/studio/AccountSecurityPanel";
 import { BrandKnowledgePanel } from "@/components/studio/BrandKnowledgePanel";
@@ -293,6 +294,7 @@ function Account() {
       </section>
       <HostedAgentPanel />
       <ContentSprintPanel />
+      <QuickOrdersPanel />
       <CustomerBillingPanel />
       <AccountSecurityPanel />
       <details className="mt-6 rounded-xl border border-border p-4">

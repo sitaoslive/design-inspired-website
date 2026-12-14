@@ -1,3 +1,4 @@
+import { generateStudioCreative } from "./studio-creative.server";
 import { getCreativeMemory } from "./creative-memory.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
 import { readCustomerEntitlement } from "./customer-entitlement.server";
@@ -5,13 +6,8 @@ import { getConfirmedBrandKnowledge } from "./brand-knowledge.server";
 import { mapCustomerBrand } from "./customer-brands.server";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
-import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
-import {
-  createProductionBible,
-  evaluateDeterministicAssetQuality,
-  type VisualIdentitySpec,
-} from "@/services/continuity.server";
-import { mapCustomerModeToRouting, type CustomerQualityMode } from "@/domain/ai-router";
+import { createProductionBible, type VisualIdentitySpec } from "@/services/continuity.server";
+import { type CustomerQualityMode } from "@/domain/ai-router";
 import { assertStudioEntitlement, type CustomerEntitlement } from "@/domain/entitlements";
 import { runFalModel, runLtxStudioRender } from "@/services/external-adapters.server";
 import { getStudioPrice, getStudioPrices } from "./studio-prices.server";
@@ -392,34 +388,17 @@ export async function runCustomerStudioJob(input: {
       p_cost: creditsCost,
     });
     if (reserveError || reserved !== true) throw new Error("Unable to reserve studio credits");
-    const res = await executeIntelligentTask({
+    const { res, quality } = await generateStudioCreative(input, {
       db,
       userId,
-      ...(input.projectId ? { projectId: input.projectId } : {}),
-      taskCategory: input.studio === "Cinema Studio" ? "scriptwriting" : "creative_direction",
-      routingMode: mapCustomerModeToRouting(qualityMode),
-      instructions: `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${dnaContext}${discoveryContext}${projectContext}${reuseContext}${visualContext}${knowledgeContext}`,
-      prompt: input.prompt,
-      cacheKey: JSON.stringify([
-        "studio-v3",
-        userId,
-        brandId,
-        input.projectId ?? null,
-        input.studio,
-        qualityMode,
-        dnaContext,
-        discoveryContext,
-        projectContext,
-        reuseContext,
-        visualContext,
-        knowledgeContext,
-        input.prompt,
-      ]),
-    });
-
-    const quality = evaluateDeterministicAssetQuality({
-      studio: input.studio,
-      content: res.text,
+      brandId,
+      qualityMode,
+      dnaContext,
+      discoveryContext,
+      projectContext,
+      reuseContext,
+      visualContext,
+      knowledgeContext,
     });
 
     await db

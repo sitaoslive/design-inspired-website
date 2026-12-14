@@ -1,7 +1,7 @@
 name: Trinity verification
 on:
   push:
-    branches: [main]
+    branches: [main, trinity/social-production-intelligence]
   pull_request:
 permissions:
   contents: read
@@ -16,7 +16,9 @@ jobs:
           node-version: "22"
       - run: npm ci
       - run: npm run lint
+        if: ${{ !cancelled() }}
       - name: Check formatting (show exact patch on failure)
+        if: ${{ !cancelled() }}
         run: |
           if ! npx prettier --check src/; then
             npx prettier --write src/ >/dev/null
@@ -24,5 +26,8 @@ jobs:
             exit 1
           fi
       - run: npx tsc --noEmit
+        if: ${{ !cancelled() }}
       - run: npm run test
+        if: ${{ !cancelled() }}
       - run: npm run build
+        if: ${{ !cancelled() }}

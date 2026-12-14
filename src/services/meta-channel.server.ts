@@ -80,6 +80,11 @@ export async function handleMetaWebhook(request: Request) {
     const raw: unknown = JSON.parse(new TextDecoder().decode(body));
     const messages = extractChannelMessages(raw, accounts());
     const db = getConsoleAdminClient();
+    // The new channel inbox owns direct messages. The older concierge can capture only comments.
+    if (process.env["TRINITY_INBOX_ENABLED"] === "true") {
+      const { ingestMetaInbound } = await import("@/lib/agency-inbox.server");
+      await ingestMetaInbound(db, raw, true);
+    }
     for (const msg of messages) {
       const saved = await db.rpc("capture_trinity_channel_message", {
         p_owner: owner,

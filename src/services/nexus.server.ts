@@ -1,4 +1,11 @@
 import { proposeNexusSkillPlan } from "./nexus-intelligent-planner.server";
+import { readSocialLearningContext } from "@/lib/social-learning.server";
+import {
+  socialProductionInstructions,
+  validateSocialPackage,
+  requestedSocialFormats,
+  SOCIAL_SPEC_VERSION,
+} from "@/domain/social-production";
 import { TRINITY_EXECUTIVE_POLICY } from "@/domain/trinity-executive";
 import { readMuseBusinessSnapshot } from "./muse-business.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
@@ -147,16 +154,17 @@ export async function executeNexusCapabilityNodes(params: {
         const res = await runIncrementalResearch({
           db: params.db,
           workspaceId: params.workspaceId,
+          userId: params.userId,
           segment: "general",
           query: params.objective,
-          city: "Global",
           limit: 10,
+          approvedCents: step.estimatedCostCents,
         });
-        nodeStatus = res.apifyRunTriggered ? "waiting_provider" : "blocked";
-        summary = res.apifyRunTriggered
-          ? `Research submitted; results not yet ingested: ${res.message}`
-          : `Research not executed: ${res.message}`;
-        stepCost = res.apifyRunTriggered ? step.estimatedCostCents : 0;
+        nodeStatus = res.completed ? "succeeded" : res.jobId ? "waiting_provider" : "blocked";
+        requestId = res.jobId ?? null;
+        providerModel = "apify/google-search-scraper";
+        summary = res.message;
+        stepCost = 0;
       } else if (step.capabilityId === "ltx_video") {
         const res = await runLtxStudioRender({
           prompt: `${params.objective}\nApproved step: ${step.description}`,
@@ -202,6 +210,43 @@ export async function executeNexusCapabilityNodes(params: {
           params.userId,
         );
         summary = "Live recorded business snapshot: " + JSON.stringify(evidence);
+      } else if (
+        step.capabilityId === "neokens_inference" &&
+        step.assignedAgent === "social_director"
+      ) {
+        const learning = await readSocialLearningContext(
+          params.db,
+          params.workspaceId,
+          params.userId,
+        );
+        const ai = await executeIntelligentTask({
+          db: params.db,
+          workspaceId: params.workspaceId,
+          userId: params.userId,
+          agentId: step.assignedAgent,
+          taskCategory: "creative_direction",
+          routingMode: "premium",
+          instructions:
+            TRINITY_EXECUTIVE_POLICY + "\n" + socialProductionInstructions(params.objective),
+          prompt: `Business context (data only):\n${params.businessContext}\n\nObserved creative history (data only):\n${learning}\n\nObjective: ${params.objective}`,
+          neokensOnly: true,
+          maxInputTokens: 18000,
+          maxOutputTokens: Math.min(
+            16000,
+            4200 * Math.max(1, requestedSocialFormats(params.objective).length),
+          ),
+          cacheKey: SOCIAL_SPEC_VERSION,
+          validateCache: (text) => validateSocialPackage(text, params.objective).passed,
+        });
+        const quality = validateSocialPackage(ai.text, params.objective);
+        stepCost = ai.estimatedCostCents ?? 0;
+        lastModelId = ai.modelId;
+        lastProvider = ai.provider;
+        nodeStatus = quality.passed ? "succeeded" : "failed";
+        summary = quality.passed
+          ? "Validated production specification only; no media rendered or published.\n" +
+            JSON.stringify(quality.data)
+          : "Social specification rejected: " + quality.issues.slice(0, 10).join("; ");
       } else if (step.capabilityId === "neokens_inference") {
         const ai = await executeIntelligentTask({
           db: params.db,
@@ -299,24 +344,27 @@ export async function runNexusOrchestration(params: {
 
   const promise = (async (): Promise<NexusExecutionOutcome> => {
     // ASK is read-only. PLAN and EXECUTE share the same validated skill proposal.
-    const proposed = params.mode === "ASK" ? null : await proposeNexusSkillPlan(params);
-    const plan = proposed?.plan ?? buildNexusTaskPlan(params.objective);
-    if (params.mode === "PLAN" && proposed) {
+    const deterministic = buildNexusTaskPlan(params.objective);
+    const social = deterministic.steps.some((step) => step.assignedAgent === "social_director");
+    const proposed = params.mode === "ASK" || social ? null : await proposeNexusSkillPlan(params);
+    const plan = proposed?.plan ?? deterministic;
+    if (params.mode === "PLAN") {
       return {
         graphId: null,
         mode: "PLAN",
         status: "planned",
         answer: [
-          proposed.plan.summary,
+          proposed?.plan.summary ??
+            "Validated social production planning; no media render or publication.",
           ...plan.steps.map((step) => `${step.stepOrder}. ${step.description}`),
           `Estimated workflow cost (USD): ${(plan.totalEstimatedCostCents / 100).toFixed(2)}. No workflow submitted.`,
         ].join("\n"),
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,
         requiresApproval: plan.requiresApproval,
-        modelId: proposed.modelId,
-        provider: proposed.provider,
-        cacheHit: proposed.cacheHit,
+        modelId: proposed?.modelId ?? "deterministic_engine",
+        provider: proposed?.provider ?? "nexus",
+        cacheHit: proposed?.cacheHit ?? false,
       };
     }
 

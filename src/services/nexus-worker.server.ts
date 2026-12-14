@@ -1,3 +1,8 @@
+import { runApifyResearchTick } from "./apify-research.server";
+import { runQuickOrderTick } from "@/lib/quick-orders.server";
+import { runAgencyInboxTick } from "@/lib/agency-inbox.server";
+import { runSocialProductionTick } from "@/lib/social-production-worker.server";
+import { runInstagramWorkerTick } from "@/lib/instagram-publication.server";
 import { z } from "zod";
 import { executeNexusCapabilityNodes } from "./nexus.server";
 import { getConsoleAdminClient } from "./supabase-console.server";
@@ -25,6 +30,41 @@ const claimSchema = z.object({
 
 export async function runNexusWorkerTick() {
   const db = getConsoleAdminClient();
+  let researchProcessed = false;
+  let researchFailed = false;
+  try {
+    researchProcessed = await runApifyResearchTick(db);
+  } catch {
+    researchFailed = true;
+  }
+  let social: Awaited<ReturnType<typeof runInstagramWorkerTick>> | null = null;
+  let socialFailed = false;
+  let quickOrderProcessed = false;
+  let quickOrderFailed = false;
+  try {
+    quickOrderProcessed = await runQuickOrderTick(db);
+  } catch {
+    quickOrderFailed = true;
+  }
+  let inboxProcessed = false;
+  let inboxFailed = false;
+  try {
+    inboxProcessed = await runAgencyInboxTick(db);
+  } catch {
+    inboxFailed = true;
+  }
+  let productionProcessed = false;
+  let productionFailed = false;
+  try {
+    productionProcessed = await runSocialProductionTick(db);
+  } catch {
+    productionFailed = true;
+  }
+  try {
+    social = await runInstagramWorkerTick(db);
+  } catch {
+    socialFailed = true;
+  }
   const { data: recovered, error: recoveryError } = await db.rpc("recover_nexus_worker_jobs");
   if (recoveryError) throw new Error("NEXUS recovery unavailable");
   let polled = false;
@@ -36,7 +76,23 @@ export async function runNexusWorkerTick() {
   }
   const { data, error } = await db.rpc("claim_nexus_worker_step");
   if (error) throw new Error("NEXUS queue unavailable");
-  if (!data) return { recovered: Number(recovered), processed: 0, polled, pollFailed };
+  if (!data)
+    return {
+      recovered: Number(recovered),
+      processed: 0,
+      polled,
+      pollFailed,
+      social,
+      socialFailed,
+      productionProcessed,
+      productionFailed,
+      inboxProcessed,
+      inboxFailed,
+      quickOrderProcessed,
+      quickOrderFailed,
+      researchProcessed,
+      researchFailed,
+    };
   const job = claimSchema.parse(data);
   const { data: prior, error: priorError } = await db
     .from("nexus_task_nodes")
@@ -68,5 +124,20 @@ export async function runNexusWorkerTick() {
     p_token: job.token,
   });
   if (settleError) throw new Error("NEXUS step requires reconciliation");
-  return { recovered: Number(recovered), processed: 1, polled, pollFailed };
+  return {
+    recovered: Number(recovered),
+    processed: 1,
+    polled,
+    pollFailed,
+    social,
+    socialFailed,
+    productionProcessed,
+    productionFailed,
+    inboxProcessed,
+    inboxFailed,
+    quickOrderProcessed,
+    quickOrderFailed,
+    researchProcessed,
+    researchFailed,
+  };
 }
