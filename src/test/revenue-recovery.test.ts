@@ -42,6 +42,18 @@ describe("Owner-configured commercial data", () => {
     expect(gap.recommendedMix.map((o) => o.code)).toEqual(["custom", "unknown"]);
     expect(gap.recommendedMix[1]?.marginPct).toBeNull();
   });
+  it("uses current SaaS upgrade eligibility without assuming a specific agency offer", () => {
+    const gap = analyzeRevenueGap({
+      collectedMonthCents: 100000,
+      activeMrrCents: 50000,
+      repliesWaiting: 0,
+      upgradeEligibleCount: 4,
+      targetCents: 500000,
+      catalogue,
+    });
+    expect(gap.mrrCents).toBe(50000);
+    expect(gap.recoveryActions.join(" ")).toContain("4 eligible active customer account(s)");
+  });
   it("excludes services without approved cost estimates", () => {
     const plan = planRevenueRecovery({
       gapCents: 400000,

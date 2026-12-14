@@ -74,10 +74,9 @@ export async function readJwtSessionKey(token: string): Promise<string | null> {
   if (!token || token.split(".").length !== 3) return null;
   const claims = decodeJwtClaims(token);
   if (!claims) return null;
-  const seed =
-    typeof claims["session_id"] === "string" && claims["session_id"].trim()
-      ? `sid:${claims["session_id"].trim()}`
-      : `tok:${token}`;
+  const sessionId = claims["session_id"];
+  if (typeof sessionId !== "string" || !sessionId.trim()) return null;
+  const seed = `sid:${sessionId.trim()}`;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -105,7 +104,7 @@ export async function enforceSessionInactivity(
     if (missingFn && process.env["ENFORCE_IDLE_SESSION_TIMEOUT"] !== "true") {
       return;
     }
-    throw new Error("Unable to verify session activity. Apply migration 0044 and retry.");
+    throw new Error("Unable to verify session activity. Apply migrations 0044 and 0049, then retry.");
   }
   if (data !== true) {
     throw new Error("Session expired due to 7 days of inactivity. Please sign in again.");

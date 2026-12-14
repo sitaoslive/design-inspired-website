@@ -11,7 +11,7 @@ GitHub Actions verification passed on commit `7c19d569a95844f122e41f74a2584d7c82
 - Cinema browser export workflow: passed.
 - Database credit regression workflow: passed against disposable PostgreSQL.
 
-No Supabase migration or Drizzle schema files were changed during this continuation.
+The original main-branch review was code-only. Follow-on PR #1 now adds migrations 0047–0049; they have not been applied to the live Supabase project.
 
 ## Fixes pushed
 
@@ -38,15 +38,22 @@ The current tree includes a customer studio runner, multi-brand library, confirm
 ## Remaining work / not yet verified
 
 1. **Live MFA validation:** the enrollment/challenge UI is implemented, but it still needs a real Supabase TOTP enrollment and sign-in test. Keep `ENFORCE_OWNER_MFA` disabled until the designated owner has enrolled and successfully verified a factor; otherwise console access can be locked out.
-2. **Session inactivity:** no server-enforced seven-day idle-session timeout was found. Token expiry/refresh and client-side timers are not a substitute; a durable server-side activity policy needs a verified database/backend implementation.
+2. **Session inactivity:** server-side enforcement is present in the auth gate and migrations 0044/0049. Migration 0049 fixes an expired-session resurrection bug by retaining expired session keys as tombstones and requiring the stable Supabase `session_id` claim. It still needs to be applied to the live project and verified with a real 8-day idle-session test before setting `ENFORCE_IDLE_SESSION_TIMEOUT=true`.
 3. **Live Supabase state:** the Supabase project configured by the repository was not available in the connected Supabase project list. The live schema, applied SQL scripts, RLS policies, storage buckets, redirect allow-list, and runtime secrets therefore remain unverified. Do not infer that checked-in SQL has been applied.
 4. **Provider readiness:** Stripe, GoHighLevel, Gmail, Apify, LTX, fal.ai, and other integrations depend on runtime secrets and provider-side configuration. Those values are intentionally not committed and could not be verified from this repository review.
-5. **Paid research workflow:** the owner-console N8N research action intentionally reports that paid research is not enabled; acquisition currently uses reviewed manual imports. Do not present that action as a live research dispatch until the provider/ingestion path is configured and tested end to end.
+5. **Paid research workflow:** PR #1 adds an owner-only Apify run, durable dataset ingestion, exact-query caching/deduplication, a public-company review queue, editable company-name/domain verification, and manual prospect/contact/qualification steps. It remains unverified against a live provider until `APIFY_API_TOKEN` is configured and an actual Apify run is completed. Research does not send outreach.
 6. **End-to-end coverage:** the automated suite is green, but it is not a full browser-level journey suite for signup, email confirmation/recovery, MFA, checkout, studio generation, portal approval, and refunds.
 7. **Dependency housekeeping:** `npm ci` still prints a non-blocking deprecation warning for the unused-by-CI ESLint 9 development dependency. Oxlint is the active lint gate; upgrade/remove the ESLint toolchain only together with a regenerated lockfile.
 
 ## Guardrails observed
 
-- No Supabase migration or Drizzle schema files were edited.
+- Follow-on PR #1 adds migrations 0047–0049, but no migration has been applied to the live Supabase project.
 - No service-role keys, Stripe secrets, or provider credentials were added to the repository.
 - Database changes remain outside this code-only review until the correct Supabase project is connected and verified.
+
+
+## Follow-on implementation status — PR #1
+
+The continuation branch adds contracted studio access, Trinity DNA 4.0, private generated-media storage, the customer Business OS (migration 0047), paid public-research acquisition (migration 0048), and the seven-day idle-session tombstone fix (migration 0049). The PR includes a fresh-install SQL bundle and dedicated regression checks.
+
+These migrations have not been applied to the live Supabase project. The connected project, production secrets, real Apify credentials, real LTX/fal.ai provider output, owner MFA enrollment, and seven-day server-enforced idle-session behavior still require staging/live verification. Do not describe the system as production-complete until those environment checks pass.

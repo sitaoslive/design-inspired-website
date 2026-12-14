@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireBrandCustomer } from "./customer-brands.server";
+import { recordCustomerIntelligenceEvent } from "./customer-intelligence.server";
 export async function getCreativeMemory(
   db: SupabaseClient,
   userId: string,
@@ -40,6 +41,13 @@ export async function saveAssetReview(input: {
   feedback: string;
 }) {
   const { db, userId } = await requireBrandCustomer();
+  const { data: asset, error: assetError } = await db
+    .from("studio_assets")
+    .select("brand_id,project_id,studio,title")
+    .eq("id", input.assetId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (assetError || !asset) throw new Error("Asset unavailable");
   const { data, error } = await db.rpc("review_studio_asset", {
     p_user: userId,
     p_asset: input.assetId,
@@ -56,5 +64,28 @@ export async function saveAssetReview(input: {
           ? "This project is not linked to a matching brand. Use project-only memory."
           : "Review could not be saved.",
     );
+  if (input.status === "approved" || input.status === "rejected") {
+    try {
+      await recordCustomerIntelligenceEvent({
+        userId,
+        brandId: typeof asset.brand_id === "string" ? asset.brand_id : null,
+        projectId: typeof asset.project_id === "string" ? asset.project_id : null,
+        assetId: input.assetId,
+        signalType: input.status === "approved" ? "asset_approved" : "asset_rejected",
+        dimension: "creative",
+        signal: {
+          status: input.status,
+          scope: input.scope,
+          feedback: input.feedback.slice(0, 1500),
+          studio: String(asset.studio),
+          title: String(asset.title),
+        },
+        provenance: "customer_confirmed",
+        confidence: 1,
+      });
+    } catch (signalError) {
+      console.error("Creative intelligence signal could not be recorded", signalError);
+    }
+  }
   return { revision: Number(data) };
 }

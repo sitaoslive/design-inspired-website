@@ -9,6 +9,7 @@ import {
   type VisualProfile,
 } from "@/domain/visual-reference";
 import { encodeBase64, hasBytePrefix, readAscii } from "./base64.server";
+import { recordCustomerIntelligenceEvent } from "./customer-intelligence.server";
 export async function getReferenceVisionAvailability() {
   const { db } = await requireBrandCustomer();
   return {
@@ -18,6 +19,13 @@ export async function getReferenceVisionAvailability() {
 }
 export async function setReferenceCreativeUsage(referenceId: string, enabled: boolean) {
   const { db, userId } = await requireBrandCustomer();
+  const { data: reference, error: readError } = await db
+    .from("brand_reference_profiles")
+    .select("id,brand_id,file_name,use_in_context")
+    .eq("id", referenceId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (readError || !reference) throw new Error("Reference unavailable");
   const { data, error } = await db
     .from("brand_reference_profiles")
     .update({ use_in_context: enabled })
@@ -26,6 +34,28 @@ export async function setReferenceCreativeUsage(referenceId: string, enabled: bo
     .select("id")
     .maybeSingle();
   if (error || !data) throw new Error("Reference unavailable");
+  if (enabled && !reference.use_in_context) {
+    try {
+      await recordCustomerIntelligenceEvent({
+        userId,
+        brandId: typeof reference.brand_id === "string" ? reference.brand_id : null,
+        signalType: "reference_selected",
+        dimension: "creative",
+        signal: {
+          fileName: String(reference.file_name),
+          scope: "brand",
+          action: "selected_for_creative_context",
+        },
+        provenance: "customer_confirmed",
+        confidence: 1,
+      });
+    } catch (signalError) {
+      console.error(
+        "Selected visual reference could not be added to intelligence history",
+        signalError,
+      );
+    }
+  }
   return { ok: true };
 }
 export async function analyzeReferenceImage(referenceId: string, expectedCredits: number) {

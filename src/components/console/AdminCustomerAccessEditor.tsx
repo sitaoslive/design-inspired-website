@@ -8,6 +8,11 @@ import {
   saveCustomerAccessFn,
 } from "@/lib/admin-settings.functions";
 import {
+  listAdminCustomerServiceEntitlementsFn,
+  saveCustomerServiceEntitlementFn,
+} from "@/lib/customer-service-entitlements.functions";
+import { customerServiceKeys } from "@/domain/customer-service-entitlements";
+import {
   AdminTextField,
   adminActionClass,
   adminFieldClass,
@@ -34,8 +39,18 @@ export function CustomerAccessEditor() {
       getAdminCustomerFn({ headers: await getConsoleAuthHeaders(), data: { userId: selected } }),
     enabled: !!selected,
   });
+  const serviceEntitlements = useQuery({
+    queryKey: ["admin-customer-service-entitlements", selected],
+    queryFn: async () =>
+      listAdminCustomerServiceEntitlementsFn({
+        headers: await getConsoleAuthHeaders(),
+        data: { userId: selected },
+      }),
+    enabled: !!selected,
+  });
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["admin-customer", selected] });
+    void qc.invalidateQueries({ queryKey: ["admin-customer-service-entitlements", selected] });
   };
   const save = useMutation({
     mutationFn: async (f: FormData) =>
@@ -49,6 +64,29 @@ export function CustomerAccessEditor() {
           revoke: readFormValue(f, "action") === "revoke",
         },
       }),
+    onSuccess: refresh,
+  });
+  const serviceGrant = useMutation({
+    mutationFn: async (form: FormData) => {
+      const rawServiceKey = readFormValue(form, "serviceKey");
+      const serviceKey = customerServiceKeys.find((key) => key === rawServiceKey);
+      if (!serviceKey) throw new Error("Select a valid studio service");
+      const periodUnit = readFormValue(form, "periodUnit");
+      if (periodUnit !== "monthly" && periodUnit !== "lifetime")
+        throw new Error("Select a valid allowance period");
+      return saveCustomerServiceEntitlementFn({
+        headers: await getConsoleAuthHeaders(),
+        data: {
+          userId: selected,
+          serviceKey,
+          allowanceUnits: Number(readFormValue(form, "allowanceUnits")),
+          periodUnit,
+          days: Number(readFormValue(form, "days")),
+          reason: readFormValue(form, "serviceReason"),
+          revoke: readFormValue(form, "serviceAction") === "revoke",
+        },
+      });
+    },
     onSuccess: refresh,
   });
   const [pending, setPending] = useState<{
@@ -70,7 +108,7 @@ export function CustomerAccessEditor() {
     },
   });
   const d = detail.data;
-  const busy = save.isPending || credit.isPending || !!pending;
+  const busy = save.isPending || credit.isPending || serviceGrant.isPending || !!pending;
   return (
     <details className="rounded-xl border border-border p-3">
       <summary className="cursor-pointer font-semibold">Customers &amp; access</summary>
@@ -106,6 +144,7 @@ export function CustomerAccessEditor() {
                   setSelected(c.id);
                   save.reset();
                   credit.reset();
+                  serviceGrant.reset();
                 }}
                 className={`w-full rounded-lg border p-2 text-left text-sm ${selected === c.id ? "border-primary" : "border-border"}`}
               >
@@ -226,6 +265,109 @@ export function CustomerAccessEditor() {
                 <button className={adminActionClass}>Review adjustment</button>
               </fieldset>
             </form>
+            <section className="space-y-3 border-t border-border pt-3">
+              <div>
+                <h5 className="font-semibold text-sm">Individual studio entitlements</h5>
+                <p className="text-xs text-muted-foreground">
+                  Grant a studio independently of the customer's subscription. Monthly allowances
+                  reset on the UTC calendar month; every grant has an expiry.
+                </p>
+              </div>
+              {serviceEntitlements.isPending && (
+                <p role="status" className="text-xs">
+                  Loading service grants…
+                </p>
+              )}
+              {serviceEntitlements.isError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {serviceEntitlements.error.message}
+                </p>
+              )}
+              {(serviceEntitlements.data ?? []).map((grant) => (
+                <div
+                  key={grant.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2 text-xs"
+                >
+                  <span>{grant.serviceKey.replaceAll("_", " ")}</span>
+                  <span>
+                    {grant.usedUnits}/{grant.allowanceUnits} used · {grant.periodUnit} ·{" "}
+                    {grant.remainingUnits} remaining
+                  </span>
+                  <span>
+                    Expires{" "}
+                    {grant.expiresAt ? new Date(grant.expiresAt).toLocaleDateString() : "never"}
+                  </span>
+                </div>
+              ))}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  serviceGrant.mutate(new FormData(e.currentTarget));
+                }}
+                className="space-y-2"
+              >
+                <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2 disabled:opacity-60">
+                  <label className="text-xs">
+                    Studio
+                    <select
+                      name="serviceKey"
+                      defaultValue="cinema_studio"
+                      className={adminFieldClass}
+                    >
+                      {customerServiceKeys.map((key) => (
+                        <option key={key} value={key}>
+                          {key.replaceAll("_", " ")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-xs">
+                    Allowance period
+                    <select name="periodUnit" defaultValue="monthly" className={adminFieldClass}>
+                      <option value="monthly">Monthly</option>
+                      <option value="lifetime">Lifetime</option>
+                    </select>
+                  </label>
+                  <AdminTextField
+                    name="allowanceUnits"
+                    label="Studio jobs allowed"
+                    initial={3}
+                    type="number"
+                  />
+                  <AdminTextField
+                    name="days"
+                    label="Grant duration in days"
+                    initial={30}
+                    type="number"
+                  />
+                  <div className="sm:col-span-2">
+                    <AdminTextField
+                      name="serviceReason"
+                      label="Reason / agreement reference"
+                      initial=""
+                    />
+                  </div>
+                  <label className="text-xs sm:col-span-2">
+                    Action
+                    <select name="serviceAction" className={adminFieldClass}>
+                      <option value="grant">Grant / update allowance</option>
+                      <option value="revoke">Revoke manual allowance</option>
+                    </select>
+                  </label>
+                  <button className={adminActionClass}>Save service entitlement</button>
+                </fieldset>
+                {serviceGrant.isError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {serviceGrant.error.message}
+                  </p>
+                )}
+                {serviceGrant.isSuccess && (
+                  <p role="status" className="text-xs text-primary">
+                    Service entitlement updated.
+                  </p>
+                )}
+              </form>
+            </section>
             {pending && (
               <div className="rounded-lg border border-border p-3 space-y-2">
                 <p className="text-sm">

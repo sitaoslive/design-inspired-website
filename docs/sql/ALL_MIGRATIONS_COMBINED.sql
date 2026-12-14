@@ -1,5 +1,5 @@
 -- Fresh-install bundle only. Existing environments must apply only missing migrations after backup and staging verification.
--- Includes customer plans and console migrations through 0044.
+-- Includes customer plans, console migrations, and Trinity operating-system migrations through 0049.
 create table if not exists public.plans (
   slug text primary key,
   name text not null,
@@ -3277,3 +3277,1767 @@ $$;
 
 revoke all on function public.touch_user_session_activity(uuid, text, integer) from public, anon, authenticated;
 grant execute on function public.touch_user_session_activity(uuid, text, integer) to service_role;
+
+-- Source: 0045_trinity_operating_system.sql
+begin;
+
+-- Customer identity bridge: one agency client can be linked to one authenticated
+-- Trinity account per workspace. Linking is explicit and email-verified.
+alter table public.clients
+  add constraint clients_id_workspace_unique unique (id, workspace_id);
+
+create table if not exists public.customer_identity_links (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  client_id uuid not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  linked_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  unique (workspace_id, client_id),
+  unique (workspace_id, user_id),
+  foreign key (client_id, workspace_id)
+    references public.clients(id, workspace_id) on delete cascade
+);
+alter table public.customer_identity_links enable row level security;
+revoke all on public.customer_identity_links from public, anon, authenticated;
+grant select, insert, update, delete on public.customer_identity_links to service_role;
+create index if not exists customer_identity_user_idx
+  on public.customer_identity_links(user_id, workspace_id);
+
+create or replace function public.link_customer_identity(
+  p_workspace uuid, p_actor uuid, p_client uuid, p_user uuid
+) returns uuid
+language plpgsql security definer set search_path = public, auth, pg_temp as $$
+declare client_email text; account_email text; link_id uuid;
+begin
+  if not exists (
+    select 1 from public.workspace_members
+    where workspace_id=p_workspace and user_id=p_actor and role='owner'
+  ) then raise exception 'owner_required'; end if;
+  select lower(trim(email)) into client_email
+    from public.clients where id=p_client and workspace_id=p_workspace;
+  if client_email is null then raise exception 'client_unavailable'; end if;
+  select lower(trim(email)) into account_email from auth.users where id=p_user;
+  if account_email is null or account_email<>client_email then
+    raise exception 'verified_email_mismatch';
+  end if;
+  insert into public.customer_identity_links(workspace_id,client_id,user_id,linked_by)
+    values(p_workspace,p_client,p_user,p_actor)
+    on conflict(workspace_id,client_id) do update
+      set user_id=excluded.user_id, linked_by=excluded.linked_by
+      where customer_identity_links.user_id=excluded.user_id
+    returning id into link_id;
+  if link_id is null then raise exception 'identity_link_conflict'; end if;
+  return link_id;
+end $$;
+revoke all on function public.link_customer_identity(uuid,uuid,uuid,uuid) from public, anon, authenticated;
+grant execute on function public.link_customer_identity(uuid,uuid,uuid,uuid) to service_role;
+
+-- Individually contracted studio entitlements supplement (never silently replace)
+-- the plan-level entitlement and credit ledger.
+create table if not exists public.customer_service_entitlements (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  service_key text not null check(service_key ~ '^[a-z][a-z0-9_]{1,79}$'),
+  allowance_units integer not null check(allowance_units between 1 and 100000),
+  period_unit text not null check(period_unit in ('monthly','lifetime')),
+  source_key text not null default 'manual',
+  reason text not null check(length(trim(reason)) between 1 and 500),
+  status text not null default 'active' check(status in ('active','revoked')),
+  expires_at timestamptz,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(user_id, service_key, source_key)
+);
+create index if not exists customer_service_entitlements_user_idx
+  on public.customer_service_entitlements(user_id, service_key, status, expires_at);
+alter table public.customer_service_entitlements enable row level security;
+revoke all on public.customer_service_entitlements from public, anon, authenticated;
+grant select, insert, update, delete on public.customer_service_entitlements to service_role;
+
+create table if not exists public.customer_service_usage (
+  id uuid primary key default gen_random_uuid(),
+  entitlement_id uuid not null references public.customer_service_entitlements(id) on delete restrict,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  service_key text not null,
+  idempotency_key text not null,
+  units integer not null check(units between 1 and 1000),
+  status text not null default 'reserved' check(status in ('reserved','consumed','released')),
+  reservation_expires_at timestamptz not null default now()+interval '2 hours',
+  project_id uuid references public.customer_projects(id) on delete set null,
+  studio_job_id uuid references public.studio_jobs(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(user_id, idempotency_key)
+);
+create index if not exists customer_service_usage_period_idx
+  on public.customer_service_usage(entitlement_id, created_at, status);
+alter table public.customer_service_usage enable row level security;
+revoke all on public.customer_service_usage from public, anon, authenticated;
+grant select, insert, update, delete on public.customer_service_usage to service_role;
+
+create or replace function public.reserve_customer_service_usage(
+  p_user uuid, p_service text, p_units integer, p_idempotency text,
+  p_project uuid default null, p_job uuid default null
+) returns jsonb
+language plpgsql security invoker set search_path=public, pg_temp as $$
+declare e public.customer_service_entitlements%rowtype;
+  existing public.customer_service_usage%rowtype;
+  used_units bigint; has_grant boolean:=false; remaining_units bigint;
+begin
+  if p_user is null or p_service is null or p_service !~ '^[a-z][a-z0-9_]{1,79}$'
+    or p_units is null or p_units not between 1 and 1000
+    or p_idempotency is null or length(p_idempotency) not between 1 and 200
+  then raise exception 'invalid_service_usage'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('service-usage:'||p_user::text||':'||p_service,0));
+  select * into existing from public.customer_service_usage
+    where user_id=p_user and idempotency_key=p_idempotency for update;
+  if found then
+    if existing.service_key<>p_service or existing.units<>p_units then
+      raise exception 'service_usage_idempotency_conflict';
+    end if;
+    if existing.status='consumed' or
+       (existing.status='reserved' and existing.reservation_expires_at>now()) then
+      return jsonb_build_object('allowed',true,'tracked',true,'usageId',existing.id,
+        'status',existing.status,'idempotent',true);
+    end if;
+    if existing.status='reserved' then
+      update public.customer_service_usage set status='released',updated_at=now()
+        where id=existing.id;
+    end if;
+  end if;
+  for e in
+    select * from public.customer_service_entitlements
+    where user_id=p_user and service_key=p_service and status='active'
+      and (expires_at is null or expires_at>now())
+    order by created_at, id for update
+  loop
+    has_grant:=true;
+    if e.period_unit='monthly' then
+      select coalesce(sum(units),0) into used_units
+        from public.customer_service_usage
+        where entitlement_id=e.id
+          and (status='consumed' or (status='reserved' and reservation_expires_at>now()))
+          and created_at>=date_trunc('month',now());
+    else
+      select coalesce(sum(units),0) into used_units
+        from public.customer_service_usage
+        where entitlement_id=e.id and
+          (status='consumed' or (status='reserved' and reservation_expires_at>now()));
+    end if;
+    if used_units+p_units<=e.allowance_units then
+      remaining_units:=e.allowance_units-used_units-p_units;
+      insert into public.customer_service_usage(
+        entitlement_id,user_id,service_key,idempotency_key,units,
+        project_id,studio_job_id
+      ) values(e.id,p_user,p_service,p_idempotency,p_units,p_project,p_job)
+      returning id into existing.id;
+      return jsonb_build_object('allowed',true,'tracked',true,'usageId',existing.id,
+        'remaining',remaining_units,'periodUnit',e.period_unit,'idempotent',false);
+    end if;
+  end loop;
+  if not has_grant then
+    return jsonb_build_object('allowed',true,'tracked',false,'reason','plan_entitlement_applies');
+  end if;
+  return jsonb_build_object('allowed',false,'tracked',true,'reason','service_allowance_exhausted');
+end $$;
+
+create or replace function public.confirm_customer_service_usage(p_user uuid,p_idempotency text)
+returns boolean language plpgsql security invoker set search_path=public,pg_temp as $$
+begin
+  update public.customer_service_usage set status='consumed',updated_at=now()
+  where user_id=p_user and idempotency_key=p_idempotency and status='reserved';
+  if found then return true; end if;
+  return exists(select 1 from public.customer_service_usage
+    where user_id=p_user and idempotency_key=p_idempotency and status='consumed');
+end $$;
+
+create or replace function public.release_customer_service_usage(p_user uuid,p_idempotency text)
+returns boolean language plpgsql security invoker set search_path=public,pg_temp as $$
+begin
+  update public.customer_service_usage set status='released',updated_at=now()
+  where user_id=p_user and idempotency_key=p_idempotency and status='reserved';
+  return true;
+end $$;
+revoke all on function public.reserve_customer_service_usage(uuid,text,integer,text,uuid,uuid),
+  public.confirm_customer_service_usage(uuid,text),
+  public.release_customer_service_usage(uuid,text) from public, anon, authenticated;
+grant execute on function public.reserve_customer_service_usage(uuid,text,integer,text,uuid,uuid),
+  public.confirm_customer_service_usage(uuid,text),
+  public.release_customer_service_usage(uuid,text) to service_role;
+
+-- Trinity DNA: confirmed customer facts and inferred signals are stored separately.
+create table if not exists public.customer_intelligence_profiles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  brand_id uuid,
+  confirmed_profile jsonb not null default '{}'::jsonb check(jsonb_typeof(confirmed_profile)='object'),
+  inferred_profile jsonb not null default '{}'::jsonb check(jsonb_typeof(inferred_profile)='object'),
+  revision integer not null default 1 check(revision>0),
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  foreign key(brand_id,user_id) references public.customer_brands(id,user_id) on delete cascade
+);
+create unique index if not exists customer_intelligence_profile_owner_brand_once
+  on public.customer_intelligence_profiles(user_id, coalesce(brand_id,'00000000-0000-0000-0000-000000000000'::uuid));
+create index if not exists customer_intelligence_profile_user_idx
+  on public.customer_intelligence_profiles(user_id,updated_at desc);
+alter table public.customer_intelligence_profiles enable row level security;
+revoke all on public.customer_intelligence_profiles from public, anon, authenticated;
+grant select, insert, update, delete on public.customer_intelligence_profiles to service_role;
+
+create table if not exists public.customer_intelligence_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  brand_id uuid,
+  project_id uuid references public.customer_projects(id) on delete set null,
+  asset_id uuid references public.studio_assets(id) on delete set null,
+  signal_type text not null check(signal_type in (
+    'asset_approved','asset_rejected','revision_requested','reference_selected',
+    'brand_updated','plan_approved','plan_rejected','performance_observed'
+  )),
+  dimension text not null check(dimension in (
+    'business','audience','product','creative','marketing','performance','commercial','experience'
+  )),
+  signal jsonb not null default '{}'::jsonb check(jsonb_typeof(signal)='object'),
+  provenance text not null check(provenance in ('customer_confirmed','system_observed','ai_inferred')),
+  confidence numeric(4,3) check(confidence between 0 and 1),
+  created_at timestamptz not null default now(),
+  foreign key(brand_id,user_id) references public.customer_brands(id,user_id) on delete cascade
+);
+create index if not exists customer_intelligence_events_user_idx
+  on public.customer_intelligence_events(user_id,brand_id,created_at desc);
+alter table public.customer_intelligence_events enable row level security;
+revoke all on public.customer_intelligence_events from public, anon, authenticated;
+grant select, insert on public.customer_intelligence_events to service_role;
+
+-- Customer-approved recurring creative plans. Generation never starts production.
+create table if not exists public.customer_monthly_creative_plans (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  brand_id uuid,
+  period_start date not null,
+  status text not null default 'awaiting_approval'
+    check(status in ('awaiting_approval','approved','rejected','in_production','completed')),
+  plan jsonb not null check(jsonb_typeof(plan)='object'),
+  evidence jsonb not null default '{}'::jsonb check(jsonb_typeof(evidence)='object'),
+  approved_at timestamptz,
+  decided_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key(brand_id,user_id) references public.customer_brands(id,user_id) on delete cascade
+);
+create unique index if not exists customer_monthly_creative_plan_period_once
+  on public.customer_monthly_creative_plans(user_id,coalesce(brand_id,'00000000-0000-0000-0000-000000000000'::uuid),period_start);
+alter table public.customer_monthly_creative_plans enable row level security;
+revoke all on public.customer_monthly_creative_plans from public, anon, authenticated;
+grant select, insert, update on public.customer_monthly_creative_plans to service_role;
+
+-- Evidence-backed growth opportunities remain drafts until an owner approves them.
+create table if not exists public.customer_growth_opportunities (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  client_id uuid not null,
+  customer_user_id uuid references auth.users(id) on delete set null,
+  opportunity_type text not null check(opportunity_type in (
+    'service_expansion','plan_upgrade','retention','renewal','re_engagement'
+  )),
+  title text not null check(length(trim(title)) between 1 and 200),
+  rationale text not null check(length(trim(rationale)) between 1 and 2000),
+  evidence jsonb not null default '{}'::jsonb check(jsonb_typeof(evidence)='object'),
+  expected_revenue_cents integer check(expected_revenue_cents>=0),
+  estimated_cost_cents integer check(estimated_cost_cents>=0),
+  status text not null default 'draft'
+    check(status in ('draft','approved','rejected','converted','expired')),
+  approved_by uuid references auth.users(id),
+  approved_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key(client_id,workspace_id) references public.clients(id,workspace_id) on delete cascade
+);
+create index if not exists customer_growth_opportunities_queue_idx
+  on public.customer_growth_opportunities(workspace_id,status,created_at desc);
+alter table public.customer_growth_opportunities enable row level security;
+revoke all on public.customer_growth_opportunities from public, anon, authenticated;
+grant select, insert, update, delete on public.customer_growth_opportunities to service_role;
+
+-- Provider, labour and infrastructure cost ledger. Basis distinguishes real costs
+-- from estimates; estimated AI execution logs remain separate.
+create table if not exists public.financial_cost_entries (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  customer_user_id uuid references auth.users(id) on delete set null,
+  client_id uuid,
+  project_id uuid references public.projects(id) on delete set null,
+  provider text not null check(length(trim(provider)) between 1 and 100),
+  category text not null check(category in (
+    'ai_model','media_generation','storage','labour','software','acquisition','refund','other'
+  )),
+  basis text not null check(basis in ('actual','estimated')),
+  amount_cents integer not null check(amount_cents>=0),
+  currency text not null default 'USD' check(currency='USD'),
+  source_ref text,
+  occurred_at timestamptz not null,
+  metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),
+  recorded_by uuid references auth.users(id),
+  created_at timestamptz not null default now(),
+  foreign key(client_id,workspace_id) references public.clients(id,workspace_id)
+);
+create unique index if not exists financial_cost_source_once
+  on public.financial_cost_entries(workspace_id,provider,source_ref)
+  where source_ref is not null;
+create index if not exists financial_cost_period_idx
+  on public.financial_cost_entries(workspace_id,occurred_at,basis,category);
+alter table public.financial_cost_entries enable row level security;
+revoke all on public.financial_cost_entries from public, anon, authenticated;
+grant select, insert, update, delete on public.financial_cost_entries to service_role;
+
+-- Durable Apify run and evidence ingestion. Search snippets are untrusted evidence;
+-- missing emails/contact details are never invented or imported as verified leads.
+create table if not exists public.research_runs (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  requested_by uuid not null references auth.users(id),
+  actor_id text not null,
+  provider_run_id text not null unique,
+  dataset_id text,
+  segment text not null,
+  query text not null,
+  city text,
+  status text not null default 'running'
+    check(status in ('queued','running','succeeded','failed','unknown')),
+  records_ingested integer not null default 0 check(records_ingested>=0),
+  cache_fingerprint text,
+  error_code text,
+  started_at timestamptz not null default now(),
+  completed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists research_runs_workspace_idx
+  on public.research_runs(workspace_id,created_at desc);
+alter table public.research_runs enable row level security;
+revoke all on public.research_runs from public, anon, authenticated;
+grant select, insert, update on public.research_runs to service_role;
+
+create table if not exists public.research_records (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  research_run_id uuid not null references public.research_runs(id) on delete cascade,
+  source_url text not null check(source_url like 'https://%' or source_url like 'http://%'),
+  domain text not null,
+  company_name text not null,
+  title text not null,
+  snippet text not null default '',
+  status text not null default 'needs_review'
+    check(status in ('needs_review','qualified','imported','dismissed')),
+  created_at timestamptz not null default now(),
+  unique(workspace_id,source_url)
+);
+create index if not exists research_records_review_idx
+  on public.research_records(workspace_id,status,created_at desc);
+alter table public.research_records enable row level security;
+revoke all on public.research_records from public, anon, authenticated;
+grant select, insert, update, delete on public.research_records to service_role;
+
+-- Persist completed provider media in private customer storage rather than relying
+-- on expiring third-party URLs.
+alter table public.studio_media_jobs
+  add column if not exists status text not null default 'submitted'
+    check(status in ('submitted','processing','completed','failed')),
+  add column if not exists storage_path text,
+  add column if not exists media_type text,
+  add column if not exists size_bytes bigint check(size_bytes is null or size_bytes>=0),
+  add column if not exists completed_at timestamptz,
+  add column if not exists error_code text;
+create index if not exists studio_media_jobs_status_idx
+  on public.studio_media_jobs(user_id,status,created_at desc);
+update storage.buckets
+  set public=false,file_size_limit=104857600,
+      allowed_mime_types=array['image/png','image/jpeg','image/webp','video/mp4','video/webm']
+  where id='customer-assets';
+
+-- Integration health observations separate credential presence from live connectivity.
+create table if not exists public.integration_health_checks (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references public.workspaces(id) on delete cascade,
+  provider text not null,
+  status text not null check(status in ('unconfigured','healthy','degraded','failed')),
+  latency_ms integer check(latency_ms is null or latency_ms>=0),
+  error_code text,
+  checked_at timestamptz not null default now(),
+  details jsonb not null default '{}'::jsonb check(jsonb_typeof(details)='object')
+);
+create index if not exists integration_health_provider_idx
+  on public.integration_health_checks(workspace_id,provider,checked_at desc);
+alter table public.integration_health_checks enable row level security;
+revoke all on public.integration_health_checks from public, anon, authenticated;
+grant select, insert on public.integration_health_checks to service_role;
+
+-- MUSE now combines agency and SaaS revenue and reports costs with their true basis.
+create or replace function public.get_muse_business_snapshot(p_workspace uuid,p_actor uuid)
+returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
+declare
+  w public.workspaces%rowtype;
+  local_day date;
+  month_start timestamptz;
+  day_start timestamptz;
+  agency_collected bigint;
+  saas_collected bigint;
+  collected bigint;
+  agency_mrr bigint;
+  saas_mrr bigint;
+  replies bigint;
+  drafts bigint;
+  uncertain bigint;
+  overdue bigint;
+  renewals bigint;
+  qualified bigint;
+  sends bigint;
+  pending_graphs bigint;
+  missing_cost bigint;
+  eligible_upgrades bigint;
+  ai_estimated bigint;
+  direct_actual bigint;
+begin
+  if not exists(select 1 from public.workspace_members
+    where workspace_id=p_workspace and user_id=p_actor and role='owner')
+  then raise exception 'owner_required'; end if;
+  select * into strict w from public.workspaces where id=p_workspace;
+  local_day:=(now() at time zone w.timezone)::date;
+  month_start:=date_trunc('month',local_day::timestamp) at time zone w.timezone;
+  day_start:=local_day::timestamp at time zone w.timezone;
+
+  select coalesce(sum(amount_usd_cents::bigint-refunded_usd_cents),0)
+    into agency_collected from public.payments
+    where workspace_id=p_workspace and paid_at>=month_start and paid_at<=now();
+  select coalesce(sum(i.amount_cents::bigint-i.refunded_cents),0)
+    into saas_collected
+    from public.customer_billing_invoices i
+    join public.customer_billing_contracts c on c.id=i.contract_id
+    join public.customer_identity_links l on l.user_id=c.user_id and l.workspace_id=p_workspace
+    where i.paid_at>=month_start and i.paid_at<=now();
+  collected:=agency_collected+saas_collected;
+
+  select coalesce(sum(contracted_monthly_cents),0) into agency_mrr
+    from public.subscriptions where workspace_id=p_workspace and status='active';
+  select coalesce(sum(price_cents),0) into saas_mrr
+    from public.customer_billing_contracts c
+    join public.customer_identity_links l on l.user_id=c.user_id and l.workspace_id=p_workspace
+    where c.status='active' and c.paid_through>now();
+  select count(*) into eligible_upgrades from public.customer_billing_contracts c
+    join public.customer_identity_links l on l.user_id=c.user_id and l.workspace_id=p_workspace
+    where c.status='active' and c.paid_through>now() and c.plan_slug in ('spark','director');
+
+  select count(*) into replies from public.prospects where workspace_id=p_workspace and status='replied';
+  select count(*) into qualified from public.prospects where workspace_id=p_workspace and status='qualified';
+  select count(*) into drafts from public.messages where workspace_id=p_workspace and status='draft' and (scheduled_for is null or scheduled_for<=now());
+  select count(*) into uncertain from public.messages where workspace_id=p_workspace and status='sending' and updated_at<now()-interval '15 minutes';
+  select count(*) into sends from public.messages where workspace_id=p_workspace and status='sent' and sent_at>=day_start and sent_at<=now();
+  select count(*) into overdue from public.projects where workspace_id=p_workspace and status not in ('delivered','closed') and due_on<local_day;
+  select count(*) into renewals from public.subscriptions where workspace_id=p_workspace and status in ('active','trialing','past_due') and current_period_end<=now()+interval '7 days';
+  select count(*) into pending_graphs from public.nexus_task_graphs where workspace_id=p_workspace and status='awaiting_approval';
+  select count(*) into missing_cost from public.offers where active and estimated_internal_cost_cents is null;
+  select coalesce(sum(coalesce(actual_cost_usd_cents,estimated_cost_usd_cents,0)),0)
+    into ai_estimated from public.ai_execution_logs
+    where workspace_id=p_workspace and created_at>=month_start and created_at<=now();
+  select coalesce(sum(amount_cents),0) into direct_actual from public.financial_cost_entries
+    where workspace_id=p_workspace and basis='actual' and occurred_at>=month_start and occurred_at<=now();
+
+  return jsonb_build_object(
+    'capturedAt',now(),'timezone',w.timezone,'localDay',local_day,
+    'targetCents',w.monthly_revenue_target_cents,'collectedCents',collected,
+    'agencyCollectedCents',agency_collected,'saasCollectedCents',saas_collected,
+    'gapCents',greatest(0,w.monthly_revenue_target_cents-collected),
+    'mrrCents',agency_mrr+saas_mrr,'agencyMrrCents',agency_mrr,'saasMrrCents',saas_mrr,
+    'upgradeEligibleCount',eligible_upgrades,
+    'replies',replies,'qualified',qualified,'drafts',drafts,'uncertain',uncertain,
+    'overdue',overdue,'renewals',renewals,'sendsToday',sends,'sendCap',w.daily_send_cap,
+    'pendingApprovals',pending_graphs,'missingCosts',missing_cost,
+    'estimatedAiCostCents',ai_estimated,'recordedDirectCostCents',direct_actual,
+    'recordedContributionCents',collected-direct_actual
+  );
+end $$;
+
+-- Provider observation now includes durable research and n8n jobs. These jobs
+-- still require owner cost reconciliation before downstream NEXUS steps continue.
+create or replace function public.record_nexus_provider_observation(
+  p_workspace uuid,p_actor uuid,p_graph uuid,p_node uuid,p_request text,p_observation jsonb
+) returns boolean language plpgsql security invoker set search_path=public,pg_temp as $$
+declare g public.nexus_task_graphs%rowtype; n public.nexus_task_nodes%rowtype;
+begin
+  if not exists(select 1 from public.workspace_members
+    where workspace_id=p_workspace and user_id=p_actor and role='owner')
+  then raise exception 'owner_required'; end if;
+  select * into g from public.nexus_task_graphs
+    where id=p_graph and workspace_id=p_workspace for update;
+  if not found or g.status<>'waiting_provider' then return false; end if;
+  select * into n from public.nexus_task_nodes
+    where id=p_node and graph_id=p_graph and workspace_id=p_workspace for update;
+  if not found or n.status<>'waiting_provider' or n.provider_request_id is distinct from p_request
+    or p_request is null or n.capability_id not in ('ltx_video','fal_image','apify_research','n8n_workflows')
+  then return false; end if;
+  if jsonb_typeof(p_observation) is distinct from 'object'
+    or coalesce(p_observation->>'state','') not in ('pending','result_available','provider_failed','unknown')
+  then raise exception 'invalid_observation'; end if;
+  if n.provider_observation->>'state' in ('result_available','provider_failed') then return false; end if;
+  update public.nexus_task_nodes set provider_observation=p_observation,provider_checked_at=now()
+    where id=n.id;
+  return true;
+end $$;
+
+-- Research and n8n completions may not return a media URL. They are reconciled
+-- against their stored provider job/dataset IDs and owner-confirmed cost evidence.
+create or replace function public.resolve_nexus_provider_result(
+  p_workspace uuid,p_actor uuid,p_graph uuid,p_node uuid,p_cost integer,p_evidence text
+) returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $$
+declare g public.nexus_task_graphs%rowtype; n public.nexus_task_nodes%rowtype; v_state text; v_total bigint;
+begin
+  if not exists(select 1 from public.workspace_members
+    where workspace_id=p_workspace and user_id=p_actor and role='owner')
+  then raise exception 'owner_required'; end if;
+  if p_cost is null or p_cost not between 0 and 100000000
+    or p_evidence is null or length(trim(p_evidence)) not between 3 and 500
+  then raise exception 'cost_evidence_required'; end if;
+  select * into g from public.nexus_task_graphs
+    where id=p_graph and workspace_id=p_workspace for update;
+  if not found or g.status<>'waiting_provider' then raise exception 'graph_unavailable'; end if;
+  select * into n from public.nexus_task_nodes
+    where id=p_node and workspace_id=p_workspace and graph_id=p_graph for update;
+  if not found or n.status<>'waiting_provider' or n.provider_reconciled_at is not null
+  then raise exception 'node_unavailable'; end if;
+  v_state:=n.provider_observation->>'state';
+  if coalesce(v_state,'') not in ('result_available','provider_failed')
+  then raise exception 'terminal_provider_evidence_required'; end if;
+  if v_state='result_available' and
+    coalesce(n.provider_observation->>'resultUrl','') not like 'https://%'
+    and n.capability_id not in ('apify_research','n8n_workflows')
+  then raise exception 'result_required'; end if;
+  if exists(select 1 from public.nexus_task_nodes x
+    where x.graph_id=p_graph and x.workspace_id=p_workspace and x.id<>p_node
+      and (x.status not in ('completed','queued','awaiting_approval')
+        or (x.step_order<n.step_order and (x.status<>'completed' or x.actual_cost_cents is null))
+        or (x.step_order>n.step_order and x.status='completed')))
+  then raise exception 'unresolved_dependency'; end if;
+  update public.nexus_task_nodes set
+    status=case when v_state='result_available' then 'completed' else 'failed' end,
+    actual_cost_cents=p_cost,provider_cost_cents=p_cost,provider_cost_evidence=trim(p_evidence),
+    provider_reconciled_at=now(),provider_reconciled_by=p_actor,
+    output_summary=coalesce(output_summary,'')||' · Provider outcome recorded; owner confirmed cost.'
+    where id=n.id;
+  insert into public.events(workspace_id,actor,entity,entity_id,type,payload)
+    values(p_workspace,'user:'||p_actor::text,'nexus_node',n.id,'nexus.provider_reconciled',
+      jsonb_build_object('state',v_state,'cost_cents',p_cost,'evidence',trim(p_evidence)));
+  if v_state='provider_failed' then
+    update public.nexus_task_nodes set status='cancelled'
+      where graph_id=p_graph and workspace_id=p_workspace and status in ('queued','awaiting_approval');
+    select coalesce(sum(actual_cost_cents),0) into v_total
+      from public.nexus_task_nodes where graph_id=p_graph and workspace_id=p_workspace;
+    update public.nexus_task_graphs set status='failed',actual_cost_cents=v_total,
+      result_summary='Provider failure recorded; unstarted steps cancelled.',updated_at=now()
+      where id=p_graph;
+    update public.budget_reservations set status='reconciled',actual_cents=v_total
+      where graph_id=p_graph and workspace_id=p_workspace and status='reserved';
+    return jsonb_build_object('status','failed','summary','Provider failure recorded. Unstarted steps cancelled.');
+  end if;
+  if exists(select 1 from public.nexus_task_nodes
+    where graph_id=p_graph and workspace_id=p_workspace and status in ('queued','awaiting_approval'))
+  then
+    update public.nexus_task_graphs set result_summary='Provider result accepted. Remaining steps require explicit continuation.',updated_at=now()
+      where id=p_graph;
+    return jsonb_build_object('status','waiting_provider','summary','Result accepted. Continue remaining steps when ready.');
+  end if;
+  update public.nexus_task_graphs set status='running',updated_at=now() where id=p_graph;
+  return public.finish_nexus_graph(p_workspace,p_graph);
+end $$;
+
+revoke all on function public.get_muse_business_snapshot(uuid,uuid),
+  public.record_nexus_provider_observation(uuid,uuid,uuid,uuid,text,jsonb),
+  public.resolve_nexus_provider_result(uuid,uuid,uuid,uuid,integer,text)
+  from public, anon, authenticated;
+grant execute on function public.get_muse_business_snapshot(uuid,uuid),
+  public.record_nexus_provider_observation(uuid,uuid,uuid,uuid,text,jsonb),
+  public.resolve_nexus_provider_result(uuid,uuid,uuid,uuid,integer,text)
+  to service_role;
+
+commit;
+
+-- Source: 0046_trinity_completion.sql
+-- Trinity completion: enforce contracted studio access, persist private media
+-- and support the ninth (Brand) DNA dimension.
+begin;
+
+alter table public.customer_intelligence_events
+  drop constraint if exists customer_intelligence_events_dimension_check;
+alter table public.customer_intelligence_events
+  add constraint customer_intelligence_events_dimension_check
+  check (dimension in (
+    'business','brand','audience','product','creative','marketing',
+    'performance','commercial','experience'
+  ));
+
+create index if not exists customer_intelligence_events_project_created_idx
+  on public.customer_intelligence_events(project_id,created_at desc)
+  where project_id is not null;
+create index if not exists studio_media_jobs_owner_job_idx
+  on public.studio_media_jobs(user_id,studio_job_id,provider,status);
+create index if not exists studio_assets_private_storage_idx
+  on public.studio_assets(user_id,created_at desc)
+  where storage_path is not null;
+
+alter table public.studio_assets
+  add column if not exists storage_path text;
+alter table public.studio_media_jobs
+  add column if not exists status text not null default 'submitted'
+    check(status in ('submitted','processing','completed','failed')),
+  add column if not exists storage_path text,
+  add column if not exists media_type text,
+  add column if not exists size_bytes bigint check(size_bytes is null or size_bytes>=0),
+  add column if not exists completed_at timestamptz,
+  add column if not exists error_code text;
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values(
+  'customer-assets',
+  'customer-assets',
+  false,
+  104857600,
+  array['image/png','image/jpeg','image/webp','video/mp4','video/webm']
+)
+on conflict(id) do update set
+  name=excluded.name,
+  public=false,
+  file_size_limit=excluded.file_size_limit,
+  allowed_mime_types=excluded.allowed_mime_types;
+
+-- Plan access and individual contracted access remain separate.
+create or replace function public.customer_studio_plan_allowed(
+  p_user uuid,
+  p_studio text
+)
+returns boolean
+language sql
+stable
+security invoker
+set search_path=public,pg_temp
+as $$
+  select coalesce((
+    select p.delivery_model <> 'managed'
+      and p_studio = any(p.allowed_studios)
+    from public.plans p
+    where p.slug = public.effective_customer_plan(p_user)
+  ),false)
+$$;
+
+create or replace function public.customer_studio_allowed(
+  p_user uuid,
+  p_studio text
+)
+returns boolean
+language sql
+stable
+security invoker
+set search_path=public,pg_temp
+as $$
+  select public.customer_studio_plan_allowed(p_user,p_studio)
+    or exists(
+      select 1
+      from public.customer_service_entitlements e
+      where e.user_id=p_user
+        and e.status='active'
+        and (e.expires_at is null or e.expires_at>now())
+        and e.service_key=case p_studio
+          when 'Cinema Studio' then 'cinema_studio'
+          when 'Image Studio' then 'image_studio'
+          when 'Website Studio' then 'website_studio'
+          when 'Campaign Studio' then 'campaign_studio'
+          when 'Social Studio' then 'social_studio'
+          when 'Sound Lab' then 'sound_lab'
+          when '3D Studio' then 'studio_3d'
+          when 'AI Creative Director' then 'creative_director'
+          when 'Creative Director' then 'creative_director'
+          else ''
+        end
+    )
+$$;
+
+revoke all on function public.customer_studio_plan_allowed(uuid,text)
+  from public,anon,authenticated;
+revoke all on function public.customer_studio_allowed(uuid,text)
+  from public,anon,authenticated;
+grant execute on function public.customer_studio_plan_allowed(uuid,text)
+  to service_role;
+grant execute on function public.customer_studio_allowed(uuid,text)
+  to service_role;
+
+-- Remove the legacy four-argument RPC so no server caller can bypass the
+-- current catalogue price and contracted service-unit reservation.
+drop function if exists public.prepare_cinema_scene_render(uuid,uuid,integer,integer);
+
+-- Live catalogue pricing is read and checked inside the same transaction as
+-- the job, service-unit reservation and credit reservation.
+create or replace function public.prepare_cinema_scene_render(
+  p_user uuid,
+  p_bible uuid,
+  p_scene integer,
+  p_revision integer,
+  p_expected integer default 5
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=public,pg_temp
+as $$
+declare
+  b public.video_production_bibles%rowtype;
+  s jsonb;
+  j uuid;
+  shot_prompt text;
+  v_snapshot jsonb;
+  v_cost integer;
+  v_plan_allowed boolean;
+  v_usage jsonb;
+begin
+  v_plan_allowed:=public.customer_studio_plan_allowed(p_user,'Cinema Studio');
+  if not v_plan_allowed and not exists(
+    select 1 from public.customer_service_entitlements e
+    where e.user_id=p_user
+      and e.service_key='cinema_studio'
+      and e.status='active'
+      and (e.expires_at is null or e.expires_at>now())
+  ) then
+    raise exception 'cinema_access_required';
+  end if;
+
+  select *
+    into b
+    from public.video_production_bibles
+    where id=p_bible and user_id=p_user
+    for update;
+  if not found or b.revision<>p_revision then
+    raise exception 'plan_changed';
+  end if;
+  if b.aspect_ratio not in ('16:9','9:16','1:1') then
+    raise exception 'invalid_aspect_ratio';
+  end if;
+
+  select value
+    into s
+    from jsonb_array_elements(b.scenes)
+    where (value->>'sceneNumber')::integer=p_scene;
+  if not found
+    or s->>'status' is distinct from 'approved'
+    or coalesce(length(s->>'prompt'),0) not between 1 and 8000
+  then
+    raise exception 'scene_not_approved';
+  end if;
+
+  v_snapshot:=jsonb_build_object(
+    'prompt',s->>'prompt',
+    'durationSec',s->'durationSec',
+    'aspectRatio',b.aspect_ratio
+  );
+  if exists(
+    select 1
+    from public.studio_jobs
+    where cinema_bible_id=b.id
+      and cinema_scene_number=p_scene
+      and (
+        cinema_plan_revision=p_revision
+        or cinema_render_snapshot=v_snapshot
+        or (cinema_render_snapshot is null and prompt=s->>'prompt')
+      )
+  ) then
+    raise exception 'scene_already_submitted';
+  end if;
+
+  select credits
+    into strict v_cost
+    from public.studio_credit_prices
+    where operation='Cinema Scene Render'
+    for share;
+  if p_expected is distinct from v_cost then
+    raise exception 'credit_price_changed';
+  end if;
+
+  shot_prompt:=s->>'prompt';
+  insert into public.studio_jobs(
+    user_id,brand_id,studio,prompt,model,provider,estimated_credits,status,
+    cinema_bible_id,cinema_scene_number,cinema_plan_revision,cinema_render_snapshot
+  ) values(
+    p_user,b.brand_id,'Cinema Studio',shot_prompt,'ltx-video','ltx_studio',
+    v_cost,'running',b.id,p_scene,p_revision,v_snapshot
+  ) returning id into j;
+
+  if not v_plan_allowed then
+    v_usage:=public.reserve_customer_service_usage(
+      p_user,
+      'cinema_studio',
+      1,
+      'cinema-render:'||j::text,
+      null,
+      j
+    );
+    if coalesce((v_usage->>'allowed')::boolean,false) is distinct from true
+      or coalesce((v_usage->>'tracked')::boolean,false) is distinct from true
+    then
+      raise exception 'service_allowance_exhausted';
+    end if;
+  end if;
+
+  if not public.reserve_studio_credits(p_user,j,v_cost) then
+    raise exception 'insufficient_credits';
+  end if;
+
+  return jsonb_build_object(
+    'jobId',j,
+    'prompt',shot_prompt,
+    'aspectRatio',b.aspect_ratio,
+    'durationSec',s->'durationSec'
+  );
+end
+$$;
+
+revoke all on function public.prepare_cinema_scene_render(uuid,uuid,integer,integer,integer)
+  from public,anon,authenticated;
+grant execute on function public.prepare_cinema_scene_render(uuid,uuid,integer,integer,integer)
+  to service_role;
+
+-- Reusable reservations remain idempotent after expiry/release. This prevents a
+-- retry of the same job from colliding with the unique idempotency key.
+create or replace function public.reserve_customer_service_usage(
+  p_user uuid,
+  p_service text,
+  p_units integer,
+  p_idempotency text,
+  p_project uuid default null,
+  p_job uuid default null
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=public,pg_temp
+as $$
+declare
+  e public.customer_service_entitlements%rowtype;
+  existing public.customer_service_usage%rowtype;
+  used_units bigint;
+  has_grant boolean:=false;
+  remaining_units bigint;
+begin
+  if p_user is null or p_service is null or p_service !~ '^[a-z][a-z0-9_]{1,79}$'
+    or p_units is null or p_units not between 1 and 1000
+    or p_idempotency is null or length(p_idempotency) not between 1 and 200
+  then
+    raise exception 'invalid_service_usage';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended('service-usage:'||p_user::text||':'||p_service,0)
+  );
+
+  select *
+    into existing
+    from public.customer_service_usage
+    where user_id=p_user and idempotency_key=p_idempotency
+    for update;
+
+  if found then
+    if existing.service_key<>p_service or existing.units<>p_units then
+      raise exception 'service_usage_idempotency_conflict';
+    end if;
+    if existing.status='consumed'
+      or (existing.status='reserved' and existing.reservation_expires_at>now())
+    then
+      return jsonb_build_object(
+        'allowed',true,'tracked',true,'usageId',existing.id,
+        'status',existing.status,'idempotent',true
+      );
+    end if;
+    if existing.status='reserved' then
+      update public.customer_service_usage
+        set status='released',updated_at=now()
+        where id=existing.id;
+    end if;
+  end if;
+
+  for e in
+    select *
+      from public.customer_service_entitlements
+      where user_id=p_user
+        and service_key=p_service
+        and status='active'
+        and (expires_at is null or expires_at>now())
+      order by created_at,id
+      for update
+  loop
+    has_grant:=true;
+    if e.period_unit='monthly' then
+      select coalesce(sum(u.units),0)
+        into used_units
+        from public.customer_service_usage u
+        where u.entitlement_id=e.id
+          and (
+            u.status='consumed'
+            or (
+              u.status='reserved'
+              and (
+                u.reservation_expires_at>now()
+                or exists(
+                  select 1 from public.studio_jobs j
+                  where j.id=u.studio_job_id and j.status='running'
+                )
+              )
+            )
+          )
+          and u.created_at>=(date_trunc('month',now() at time zone 'UTC') at time zone 'UTC');
+    else
+      select coalesce(sum(u.units),0)
+        into used_units
+        from public.customer_service_usage u
+        where u.entitlement_id=e.id
+          and (
+            u.status='consumed'
+            or (
+              u.status='reserved'
+              and (
+                u.reservation_expires_at>now()
+                or exists(
+                  select 1 from public.studio_jobs j
+                  where j.id=u.studio_job_id and j.status='running'
+                )
+              )
+            )
+          );
+    end if;
+
+    if used_units+p_units<=e.allowance_units then
+      remaining_units:=e.allowance_units-used_units-p_units;
+      if existing.id is not null then
+        update public.customer_service_usage
+          set entitlement_id=e.id,
+              project_id=p_project,
+              studio_job_id=p_job,
+              status='reserved',
+              reservation_expires_at=now()+interval '2 hours',
+              created_at=now(),
+              updated_at=now()
+          where id=existing.id
+          returning id into existing.id;
+      else
+        insert into public.customer_service_usage(
+          entitlement_id,user_id,service_key,idempotency_key,units,
+          project_id,studio_job_id
+        ) values(
+          e.id,p_user,p_service,p_idempotency,p_units,p_project,p_job
+        ) returning id into existing.id;
+      end if;
+      return jsonb_build_object(
+        'allowed',true,'tracked',true,'usageId',existing.id,
+        'remaining',remaining_units,'periodUnit',e.period_unit,'idempotent',false
+      );
+    end if;
+  end loop;
+
+  if not has_grant then
+    return jsonb_build_object(
+      'allowed',true,'tracked',false,'reason','plan_entitlement_applies'
+    );
+  end if;
+  return jsonb_build_object(
+    'allowed',false,'tracked',true,'reason','service_allowance_exhausted'
+  );
+end
+$$;
+
+create or replace function public.release_customer_service_usage(
+  p_user uuid,
+  p_idempotency text
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path=public,pg_temp
+as $$
+begin
+  update public.customer_service_usage
+    set status='released',updated_at=now()
+    where user_id=p_user
+      and idempotency_key=p_idempotency
+      and status='reserved';
+  if found then return true; end if;
+  return exists(
+    select 1
+      from public.customer_service_usage
+      where user_id=p_user
+        and idempotency_key=p_idempotency
+        and status='released'
+  );
+end
+$$;
+
+-- Repair reservation state from durable deliverable/job records. This makes
+-- transient confirmation/release RPC failures self-healing on workspace reads.
+create or replace function public.reconcile_customer_service_usage(p_user uuid)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=public,pg_temp
+as $$
+declare
+  v_consumed integer:=0;
+  v_released integer:=0;
+  v_extended integer:=0;
+begin
+  update public.customer_service_usage u
+    set reservation_expires_at=now()+interval '2 hours',updated_at=now()
+    where u.user_id=p_user
+      and u.status='reserved'
+      and u.reservation_expires_at<=now()
+      and exists(
+        select 1 from public.studio_jobs j
+        where j.id=u.studio_job_id
+          and j.user_id=u.user_id
+          and j.status='running'
+      );
+  get diagnostics v_extended=row_count;
+
+  update public.customer_service_usage u
+    set status='consumed',updated_at=now()
+    where u.user_id=p_user
+      and u.status='reserved'
+      and u.studio_job_id is not null
+      and exists(
+        select 1
+          from public.studio_assets a
+          where a.job_id=u.studio_job_id
+            and a.user_id=u.user_id
+      );
+  get diagnostics v_consumed=row_count;
+
+  update public.customer_service_usage u
+    set status='released',updated_at=now()
+    where u.user_id=p_user
+      and u.status='reserved'
+      and u.studio_job_id is not null
+      and exists(
+        select 1
+          from public.studio_jobs j
+          where j.id=u.studio_job_id
+            and j.user_id=u.user_id
+            and (
+              j.status='failed'
+              or (j.status='succeeded' and u.reservation_expires_at<=now())
+            )
+      )
+      and not exists(
+        select 1
+          from public.studio_assets a
+          where a.job_id=u.studio_job_id
+            and a.user_id=u.user_id
+      );
+  get diagnostics v_released=row_count;
+
+  return jsonb_build_object('consumed',v_consumed,'released',v_released,'extended',v_extended);
+end
+$$;
+
+revoke all on function public.reconcile_customer_service_usage(uuid)
+  from public,anon,authenticated;
+grant execute on function public.reconcile_customer_service_usage(uuid)
+  to service_role;
+
+-- Server-side aggregation keeps the customer workspace from loading the entire
+-- service-usage ledger just to display each active grant's remaining units.
+create or replace function public.customer_service_entitlement_summary(p_user uuid)
+returns table(
+  id uuid,
+  service_key text,
+  allowance_units integer,
+  used_units bigint,
+  remaining_units bigint,
+  period_unit text,
+  expires_at timestamptz,
+  reason text
+)
+language sql
+stable
+security invoker
+set search_path=public,pg_temp
+as $$
+  select
+    e.id,
+    e.service_key,
+    e.allowance_units,
+    usage_totals.used_units,
+    greatest(0,e.allowance_units::bigint-usage_totals.used_units)::bigint as remaining_units,
+    e.period_unit,
+    e.expires_at,
+    e.reason
+  from public.customer_service_entitlements e
+  cross join lateral (
+    select coalesce(sum(u.units),0)::bigint as used_units
+    from public.customer_service_usage u
+    where u.entitlement_id=e.id
+      and (
+        u.status='consumed'
+        or (u.status='reserved' and u.reservation_expires_at>now())
+      )
+      and (
+        e.period_unit='lifetime'
+        or u.created_at>=(date_trunc('month',now() at time zone 'UTC') at time zone 'UTC')
+      )
+  ) usage_totals
+  where e.user_id=p_user
+    and e.status='active'
+    and (e.expires_at is null or e.expires_at>now())
+  order by e.created_at desc,e.id
+$$;
+revoke all on function public.customer_service_entitlement_summary(uuid)
+  from public,anon,authenticated;
+grant execute on function public.customer_service_entitlement_summary(uuid)
+  to service_role;
+
+commit;
+
+
+-- Migration 0047: Customer Business OS
+begin;
+
+-- Customer-facing Business OS. Every row is user-scoped; server functions authenticate
+-- the session and apply user_id filters before using the service-role client.
+create table if not exists public.customer_business_profiles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  business_name text not null check (length(trim(business_name)) between 1 and 160),
+  website_url text not null default '' check (website_url = '' or website_url ~ '^https?://'),
+  industry text not null check (length(trim(industry)) between 1 and 120),
+  description text not null default '',
+  target_customer text not null default '',
+  primary_goal text not null default '',
+  company_size text not null default '',
+  currency text not null default 'USD' check (currency ~ '^[A-Z]{3}$'),
+  timezone text not null default 'America/Bogota',
+  onboarding_completed boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists customer_business_profiles_updated_idx
+  on public.customer_business_profiles(updated_at desc);
+
+create table if not exists public.customer_business_goals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (length(trim(title)) between 1 and 180),
+  description text not null default '',
+  metric text not null default '',
+  target_value numeric check (target_value is null or target_value >= 0),
+  current_value numeric check (current_value is null or current_value >= 0),
+  due_date date,
+  priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
+  status text not null default 'active' check (status in ('active','paused','completed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, user_id)
+);
+create index if not exists customer_business_goals_user_idx
+  on public.customer_business_goals(user_id,status,created_at desc);
+
+create table if not exists public.customer_business_tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  goal_id uuid,
+  title text not null check (length(trim(title)) between 1 and 180),
+  description text not null default '',
+  department text not null check (department in (
+    'strategy','sales','marketing','customer_success','finance','operations','research'
+  )),
+  priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
+  status text not null default 'open' check (status in (
+    'open','in_progress','awaiting_approval','blocked','completed','cancelled'
+  )),
+  action_type text not null default 'internal_task' check (action_type in (
+    'internal_task','external_message','crm_update','publish_content',
+    'financial_transaction','research','creative_generation','integration_setup'
+  )),
+  capability_id text check (capability_id is null or capability_id in (
+    'deterministic_engine','neokens_inference','ltx_video','fal_image',
+    'apify_research','framer_web','ghl_crm','gmail_inbox','stripe_billing','n8n_workflows'
+  )),
+  connector_key text check (connector_key is null or connector_key in (
+    'google_workspace','shopify','stripe','hubspot','gohighlevel','slack',
+    'quickbooks','xero','clickup','meta','mailchimp','apify','fal_ai','ltx_studio','framer'
+  )),
+  assigned_agent text not null default 'operations_agent',
+  requires_approval boolean not null default false,
+  approval_status text not null default 'not_required' check (approval_status in (
+    'not_required','needs_connection','pending','approved','rejected','executed','failed'
+  )),
+  blocked_reason text,
+  due_at timestamptz,
+  idempotency_key text not null,
+  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata)='object'),
+  completed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id,idempotency_key),
+  unique (id,user_id),
+  foreign key (goal_id,user_id)
+    references public.customer_business_goals(id,user_id) on delete restrict
+);
+create index if not exists customer_business_tasks_queue_idx
+  on public.customer_business_tasks(user_id,status,priority,created_at desc);
+create index if not exists customer_business_tasks_due_idx
+  on public.customer_business_tasks(user_id,due_at) where due_at is not null;
+
+create table if not exists public.customer_business_approvals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  task_id uuid not null,
+  title text not null check (length(trim(title)) between 1 and 180),
+  summary text not null default '',
+  action_type text not null check (action_type in (
+    'external_message','crm_update','publish_content','financial_transaction',
+    'research','creative_generation'
+  )),
+  connector_key text check (connector_key is null or connector_key in (
+    'google_workspace','shopify','stripe','hubspot','gohighlevel','slack',
+    'quickbooks','xero','clickup','meta','mailchimp','apify','fal_ai','ltx_studio','framer'
+  )),
+  payload jsonb not null default '{}'::jsonb check (jsonb_typeof(payload)='object'),
+  status text not null default 'pending' check (status in (
+    'needs_connection','pending','approved','rejected','executed','failed'
+  )),
+  execution_status text not null default 'not_started',
+  decision_note text,
+  reviewed_by uuid references auth.users(id),
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key (task_id,user_id)
+    references public.customer_business_tasks(id,user_id) on delete cascade
+);
+create index if not exists customer_business_approvals_queue_idx
+  on public.customer_business_approvals(user_id,status,created_at desc);
+
+create table if not exists public.customer_business_connections (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider_key text not null check (provider_key in (
+    'google_workspace','shopify','stripe','hubspot','gohighlevel','slack',
+    'quickbooks','xero','clickup','meta','mailchimp','apify','fal_ai','ltx_studio','framer'
+  )),
+  status text not null default 'requested' check (status in (
+    'requested','connected','degraded','failed','revoked'
+  )),
+  external_account_name text,
+  scopes text[] not null default '{}',
+  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata)='object'),
+  requested_at timestamptz,
+  connected_at timestamptz,
+  last_synced_at timestamptz,
+  last_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id,provider_key)
+);
+create index if not exists customer_business_connections_user_idx
+  on public.customer_business_connections(user_id,status);
+
+create table if not exists public.customer_business_conversations (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null default 'Business conversation',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id,user_id)
+);
+create index if not exists customer_business_conversations_recent_idx
+  on public.customer_business_conversations(user_id,updated_at desc);
+
+create table if not exists public.customer_business_messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('user','assistant','system')),
+  content text not null check (length(content) between 1 and 8000),
+  created_at timestamptz not null default now(),
+  foreign key (conversation_id,user_id)
+    references public.customer_business_conversations(id,user_id) on delete cascade
+);
+create index if not exists customer_business_messages_conversation_idx
+  on public.customer_business_messages(conversation_id,created_at);
+
+create table if not exists public.customer_business_activity (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_type text not null check (length(trim(event_type)) between 1 and 80),
+  title text not null check (length(trim(title)) between 1 and 180),
+  summary text not null default '',
+  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata)='object'),
+  created_at timestamptz not null default now()
+);
+create index if not exists customer_business_activity_recent_idx
+  on public.customer_business_activity(user_id,created_at desc);
+
+-- Confirmed facts, observed signals and AI hypotheses remain distinguishable.
+create table if not exists public.customer_business_memory (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  fact_key text not null check (fact_key ~ '^[a-z][a-z0-9_]{1,79}$'),
+  category text not null check (category in (
+    'business','audience','product','commercial','operations','marketing','preference'
+  )),
+  fact_value text not null check (length(trim(fact_value)) between 1 and 4000),
+  provenance text not null check (provenance in ('customer_confirmed','system_observed','ai_inferred')),
+  confidence numeric(4,3) check (confidence between 0 and 1),
+  source text not null default 'customer_input',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id,fact_key)
+);
+create index if not exists customer_business_memory_context_idx
+  on public.customer_business_memory(user_id,is_active,provenance,category);
+
+create table if not exists public.customer_business_ai_usage (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  conversation_id uuid not null,
+  request_id text not null unique,
+  provider text not null,
+  model_id text not null,
+  input_tokens integer not null default 0 check (input_tokens >= 0),
+  output_tokens integer not null default 0 check (output_tokens >= 0),
+  estimated_cost_cents integer check (estimated_cost_cents is null or estimated_cost_cents >= 0),
+  latency_ms integer not null default 0 check (latency_ms >= 0),
+  status text not null check (status in ('succeeded','failed','budget_blocked')),
+  created_at timestamptz not null default now(),
+  foreign key (conversation_id,user_id)
+    references public.customer_business_conversations(id,user_id) on delete cascade
+);
+create index if not exists customer_business_ai_usage_user_idx
+  on public.customer_business_ai_usage(user_id,created_at desc);
+
+-- Service-role access only. Customer server functions verify the bearer token and
+-- constrain every read/write by the authenticated user ID.
+alter table public.customer_business_profiles enable row level security;
+alter table public.customer_business_goals enable row level security;
+alter table public.customer_business_tasks enable row level security;
+alter table public.customer_business_approvals enable row level security;
+alter table public.customer_business_connections enable row level security;
+alter table public.customer_business_conversations enable row level security;
+alter table public.customer_business_messages enable row level security;
+alter table public.customer_business_activity enable row level security;
+alter table public.customer_business_memory enable row level security;
+alter table public.customer_business_ai_usage enable row level security;
+
+revoke all on public.customer_business_profiles, public.customer_business_goals,
+  public.customer_business_tasks, public.customer_business_approvals,
+  public.customer_business_connections, public.customer_business_conversations,
+  public.customer_business_messages, public.customer_business_activity,
+  public.customer_business_memory, public.customer_business_ai_usage
+  from public, anon, authenticated;
+grant select, insert, update, delete on public.customer_business_profiles,
+  public.customer_business_goals, public.customer_business_tasks,
+  public.customer_business_approvals, public.customer_business_connections,
+  public.customer_business_conversations, public.customer_business_messages,
+  public.customer_business_activity, public.customer_business_memory,
+  public.customer_business_ai_usage to service_role;
+
+commit;
+
+-- Source: 0047_customer_business_os.sql
+begin;
+
+-- Customer-facing Business OS. Every row is user-scoped; server functions authenticate
+-- the session and apply user_id filters before using the service-role client.
+create table if not exists public.customer_business_profiles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  business_name text not null check (length(trim(business_name)) between 1 and 160),
+  website_url text not null default '' check (website_url = '' or website_url ~ '^https?://'),
+  industry text not null check (length(trim(industry)) between 1 and 120),
+  description text not null default '',
+  target_customer text not null default '',
+  primary_goal text not null default '',
+  company_size text not null default '',
+  currency text not null default 'USD' check (currency ~ '^[A-Z]{3}$'),
+  timezone text not null default 'America/Bogota',
+  onboarding_completed boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists customer_business_profiles_updated_idx
+  on public.customer_business_profiles(updated_at desc);
+
+create table if not exists public.customer_business_goals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check (length(trim(title)) between 1 and 180),
+  description text not null default '',
+  metric text not null default '',
+  target_value numeric check (target_value is null or target_value >= 0),
+  current_value numeric check (current_value is null or current_value >= 0),
+  due_date date,
+  priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
+  status text not null default 'active' check (status in ('active','paused','completed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, user_id)
+);
+create index if not exists customer_business_goals_user_idx
+  on public.customer_business_goals(user_id,status,created_at desc);
+
+create table if not exists public.customer_business_tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  goal_id uuid,
+  title text not null check (length(trim(title)) between 1 and 180),
+  description text not null default '',
+  department text not null check (department in (
+    'strategy','sales','marketing','customer_success','finance','operations','research'
+  )),
+  priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
+  status text not null default 'open' check (status in (
+    'open','in_progress','awaiting_approval','blocked','completed','cancelled'
+  )),
+  action_type text not null default 'internal_task' check (action_type in (
+    'internal_task','external_message','crm_update','publish_content',
+    'financial_transaction','research','creative_generation','integration_setup'
+  )),
+  capability_id text check (capability_id is null or capability_id in (
+    'deterministic_engine','neokens_inference','ltx_video','fal_image',
+    'apify_research','framer_web','ghl_crm','gmail_inbox','stripe_billing','n8n_workflows'
+  )),
+  connector_key text check (connector_key is null or connector_key in (
+    'google_workspace','shopify','stripe','hubspot','gohighlevel','slack',
+    'quickbooks','xero','clickup','meta','mailchimp','apify','fal_ai','ltx_studio','framer'
+  )),
+  assigned_agent text not null default 'operations_agent',
+  requires_approval boolean not null default false,
+  approval_status text not null default 'not_required' check (approval_status in (
+    'not_required','needs_connection','pending','approved','rejected','executed','failed'
+  )),
+  blocked_reason text,
+  due_at timestamptz,
+  idempotency_key text not null,
+  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata)='object'),
+  completed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id,idempotency_key),
+  unique (id,user_id),
+  foreign key (goal_id,user_id)
+    references public.customer_business_goals(id,user_id) on delete restrict
+);
+create index if not exists customer_business_tasks_queue_idx
+  on public.customer_business_tasks(user_id,status,priority,created_at desc);
+create index if not exists customer_business_tasks_due_idx
+  on public.customer_business_tasks(user_id,due_at) where due_at is not null;
+
+create table if not exists public.customer_business_approvals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  task_id uuid not null,
+  title text not null check (length(trim(title)) between 1 and 180),
+  summary text not null default '',
+  action_type text not null check (action_type in (
+    'external_message','crm_update','publish_content','financial_transaction',
+    'research','creative_generation'
+  )),
+  connector_key text check (connector_key is null or connector_key in (
+    'google_workspace','shopify','stripe','hubspot','gohighlevel','slack',
+    'quickbooks','xero','clickup','meta','mailchimp','apify','fal_ai','ltx_studio','framer'
+  )),
+  payload jsonb not null default '{}'::jsonb check (jsonb_typeof(payload)='object'),
+  status text not null default 'pending' check (status in (
+    'needs_connection','pending','approved','rejected','executed','failed'
+  )),
+  execution_status text not null default 'not_started',
+  decision_note text,
+  reviewed_by uuid references auth.users(id),
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key (task_id,user_id)
+    references public.customer_business_tasks(id,user_id) on delete cascade
+);
+create index if not exists customer_business_approvals_queue_idx
+  on public.customer_business_approvals(user_id,status,created_at desc);
+
+create table if not exists public.customer_business_connections (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  provider_key text not null check (provider_key in (
+    'google_workspace','shopify','stripe','hubspot','gohighlevel','slack',
+    'quickbooks','xero','clickup','meta','mailchimp','apify','fal_ai','ltx_studio','framer'
+  )),
+  status text not null default 'requested' check (status in (
+    'requested','connected','degraded','failed','revoked'
+  )),
+  external_account_name text,
+  scopes text[] not null default '{}',
+  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata)='object'),
+  requested_at timestamptz,
+  connected_at timestamptz,
+  last_synced_at timestamptz,
+  last_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id,provider_key)
+);
+create index if not exists customer_business_connections_user_idx
+  on public.customer_business_connections(user_id,status);
+
+create table if not exists public.customer_business_conversations (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null default 'Business conversation',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id,user_id)
+);
+create index if not exists customer_business_conversations_recent_idx
+  on public.customer_business_conversations(user_id,updated_at desc);
+
+create table if not exists public.customer_business_messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('user','assistant','system')),
+  content text not null check (length(content) between 1 and 8000),
+  created_at timestamptz not null default now(),
+  foreign key (conversation_id,user_id)
+    references public.customer_business_conversations(id,user_id) on delete cascade
+);
+create index if not exists customer_business_messages_conversation_idx
+  on public.customer_business_messages(conversation_id,created_at);
+
+create table if not exists public.customer_business_activity (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  event_type text not null check (length(trim(event_type)) between 1 and 80),
+  title text not null check (length(trim(title)) between 1 and 180),
+  summary text not null default '',
+  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata)='object'),
+  created_at timestamptz not null default now()
+);
+create index if not exists customer_business_activity_recent_idx
+  on public.customer_business_activity(user_id,created_at desc);
+
+-- Confirmed facts, observed signals and AI hypotheses remain distinguishable.
+create table if not exists public.customer_business_memory (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  fact_key text not null check (fact_key ~ '^[a-z][a-z0-9_]{1,79}$'),
+  category text not null check (category in (
+    'business','audience','product','commercial','operations','marketing','preference'
+  )),
+  fact_value text not null check (length(trim(fact_value)) between 1 and 4000),
+  provenance text not null check (provenance in ('customer_confirmed','system_observed','ai_inferred')),
+  confidence numeric(4,3) check (confidence between 0 and 1),
+  source text not null default 'customer_input',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id,fact_key)
+);
+create index if not exists customer_business_memory_context_idx
+  on public.customer_business_memory(user_id,is_active,provenance,category);
+
+create table if not exists public.customer_business_ai_usage (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  conversation_id uuid not null,
+  request_id text not null unique,
+  provider text not null,
+  model_id text not null,
+  input_tokens integer not null default 0 check (input_tokens >= 0),
+  output_tokens integer not null default 0 check (output_tokens >= 0),
+  estimated_cost_cents integer check (estimated_cost_cents is null or estimated_cost_cents >= 0),
+  latency_ms integer not null default 0 check (latency_ms >= 0),
+  status text not null check (status in ('succeeded','failed','budget_blocked')),
+  created_at timestamptz not null default now(),
+  foreign key (conversation_id,user_id)
+    references public.customer_business_conversations(id,user_id) on delete cascade
+);
+create index if not exists customer_business_ai_usage_user_idx
+  on public.customer_business_ai_usage(user_id,created_at desc);
+
+-- Service-role access only. Customer server functions verify the bearer token and
+-- constrain every read/write by the authenticated user ID.
+alter table public.customer_business_profiles enable row level security;
+alter table public.customer_business_goals enable row level security;
+alter table public.customer_business_tasks enable row level security;
+alter table public.customer_business_approvals enable row level security;
+alter table public.customer_business_connections enable row level security;
+alter table public.customer_business_conversations enable row level security;
+alter table public.customer_business_messages enable row level security;
+alter table public.customer_business_activity enable row level security;
+alter table public.customer_business_memory enable row level security;
+alter table public.customer_business_ai_usage enable row level security;
+
+revoke all on public.customer_business_profiles, public.customer_business_goals,
+  public.customer_business_tasks, public.customer_business_approvals,
+  public.customer_business_connections, public.customer_business_conversations,
+  public.customer_business_messages, public.customer_business_activity,
+  public.customer_business_memory, public.customer_business_ai_usage
+  from public, anon, authenticated;
+grant select, insert, update, delete on public.customer_business_profiles,
+  public.customer_business_goals, public.customer_business_tasks,
+  public.customer_business_approvals, public.customer_business_connections,
+  public.customer_business_conversations, public.customer_business_messages,
+  public.customer_business_activity, public.customer_business_memory,
+  public.customer_business_ai_usage to service_role;
+
+commit;
+
+-- Source: 0048_paid_research_acquisition.sql
+-- Paid public research acquisition and durable run idempotency.
+begin;
+
+alter table public.prospects
+  drop constraint if exists prospects_source_check;
+alter table public.prospects
+  add constraint prospects_source_check
+  check (source in (
+    'google_places',
+    'meta_ad_library',
+    'kickstarter',
+    'indiegogo',
+    'product_hunt',
+    'manual',
+    'apify_research'
+  ));
+
+alter table public.research_runs
+  add column if not exists country_code text;
+alter table public.research_runs
+  drop constraint if exists research_runs_country_code_check;
+alter table public.research_runs
+  add constraint research_runs_country_code_check
+  check (country_code is null or country_code in ('us','co','mx','ca','gb','au'));
+
+do $$
+begin
+  if exists (
+    select 1
+    from public.research_runs
+    where status in ('queued','running')
+      and cache_fingerprint is not null
+    group by workspace_id,cache_fingerprint
+    having count(*)>1
+  ) then
+    raise exception 'Duplicate active research fingerprints exist; reconcile active Apify runs before migration 0048.';
+  end if;
+end $$;
+
+create unique index if not exists research_runs_active_fingerprint_unique
+  on public.research_runs(workspace_id,cache_fingerprint)
+  where status in ('queued','running') and cache_fingerprint is not null;
+
+create index if not exists research_records_review_created_idx
+  on public.research_records(workspace_id,status,created_at desc);
+
+commit;
+
+
+-- Source: 0049_session_inactivity_tombstones.sql
+-- Prevent expired Supabase sessions from being resurrected after their activity row is purged.
+-- Expired session rows are retained as tombstones: a new login receives a new session_id.
+
+create or replace function public.touch_user_session_activity(
+  p_user uuid,
+  p_session_key text,
+  p_idle_seconds integer default 604800
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_row public.user_session_activity%rowtype;
+  v_now timestamptz := now();
+  v_expires timestamptz;
+begin
+  if p_user is null
+     or length(trim(coalesce(p_session_key, ''))) < 16
+     or p_idle_seconds is null
+     or p_idle_seconds <= 0
+     or p_idle_seconds > 604800 then
+    return false;
+  end if;
+
+  v_expires := v_now + make_interval(secs => p_idle_seconds);
+
+  select *
+    into v_row
+    from public.user_session_activity
+    where session_key = p_session_key
+    for update;
+
+  if found then
+    if v_row.user_id <> p_user
+       or v_row.last_active_at < (v_now - make_interval(secs => p_idle_seconds))
+       or v_row.expires_at <= v_now then
+      -- Keep this expired row as a tombstone. Deleting it would allow the same
+      -- still-valid Supabase refresh session to insert itself again.
+      return false;
+    end if;
+
+    update public.user_session_activity
+      set last_active_at = v_now,
+          expires_at = v_expires
+      where session_key = p_session_key;
+
+    return true;
+  end if;
+
+  insert into public.user_session_activity (
+    session_key,
+    user_id,
+    last_active_at,
+    expires_at
+  )
+  values (
+    p_session_key,
+    p_user,
+    v_now,
+    v_expires
+  )
+  on conflict (session_key) do nothing;
+
+  if found then
+    return true;
+  end if;
+
+  -- A concurrent request may have inserted the key after the initial read.
+  select *
+    into v_row
+    from public.user_session_activity
+    where session_key = p_session_key
+    for update;
+
+  if not found
+     or v_row.user_id <> p_user
+     or v_row.last_active_at < (v_now - make_interval(secs => p_idle_seconds))
+     or v_row.expires_at <= v_now then
+    return false;
+  end if;
+
+  update public.user_session_activity
+    set last_active_at = v_now,
+        expires_at = v_expires
+    where session_key = p_session_key;
+
+  return true;
+end;
+$$;
+
+revoke all on function public.touch_user_session_activity(uuid, text, integer)
+  from public, anon, authenticated;
+grant execute on function public.touch_user_session_activity(uuid, text, integer)
+  to service_role;
+

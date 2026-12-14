@@ -12,10 +12,12 @@ export function CinemaRenderPanel({
   bibleId,
   revision,
   scenes,
+  serviceAllowanceRemaining = null,
 }: {
   bibleId: string;
   revision: number;
   scenes: CinemaScene[];
+  serviceAllowanceRemaining?: number | null;
 }) {
   const qc = useQueryClient(),
     key = ["cinema-renders", bibleId];
@@ -60,9 +62,15 @@ export function CinemaRenderPanel({
     <section className="rounded-xl border border-border bg-background p-4 space-y-3">
       <h3 className="font-semibold">Render approved scenes</h3>
       <p className="text-xs text-muted-foreground">
+        {serviceAllowanceRemaining === null
+          ? "Your subscription includes Cinema Studio access. "
+          : serviceAllowanceRemaining > 0
+            ? serviceAllowanceRemaining + " contracted Cinema scene renders remain. "
+            : "Your contracted Cinema render allowance is exhausted. You can still edit and review your storyboard. "}
         Each submitted scene version costs {query.data?.renderCredits ?? "—"} credits. The provider
         receives the saved shot prompt and aspect ratio; planned duration and continuity are not
-        guaranteed. Checking a saved result does not submit another generation.
+        guaranteed. Completed clips are copied into private Trinity storage. Checking a saved result
+        does not submit another generation.
       </p>
       {pending && (
         <label className="flex items-center gap-2 text-xs">
@@ -107,14 +115,26 @@ export function CinemaRenderPanel({
                 </p>
                 {j.error && <p className="text-destructive">{j.error}</p>}
                 {j.url && (
-                  <a
-                    href={j.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary underline"
-                  >
-                    Open rendered clip (provider link may expire)
-                  </a>
+                  <div className="space-y-2">
+                    <video
+                      controls
+                      preload="metadata"
+                      src={j.url}
+                      className="max-h-72 w-full rounded-lg border border-border"
+                    />
+                    <a
+                      href={j.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline"
+                    >
+                      Open private rendered clip
+                    </a>
+                    <p className="text-[10px] text-muted-foreground">
+                      Private preview links expire after one hour and are refreshed when you reopen
+                      render history.
+                    </p>
+                  </div>
                 )}
                 {j.canPoll && (
                   <button
@@ -132,7 +152,7 @@ export function CinemaRenderPanel({
               <>
                 <button
                   type="button"
-                  disabled={submit.isPending}
+                  disabled={submit.isPending || serviceAllowanceRemaining === 0}
                   onClick={() => setConfirm(scene.sceneNumber)}
                   className="rounded-full border border-primary px-3 py-1.5 text-xs text-primary"
                 >
@@ -146,7 +166,7 @@ export function CinemaRenderPanel({
                     </p>
                     <button
                       type="button"
-                      disabled={submit.isPending}
+                      disabled={submit.isPending || serviceAllowanceRemaining === 0}
                       onClick={() => submit.mutate(scene.sceneNumber)}
                       className="rounded-full bg-primary px-3 py-1.5 text-primary-foreground"
                     >
@@ -179,7 +199,10 @@ export function CinemaRenderPanel({
       )}
       {poll.data && (
         <p role="status" className="text-xs">
-          Provider status: {poll.data.providerStatus}
+          Provider status:{" "}
+          {"providerStatus" in poll.data
+            ? poll.data.providerStatus
+            : "completed media saved privately"}
         </p>
       )}
     </section>

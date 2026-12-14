@@ -38,6 +38,7 @@ describe("NEXUS Capability Registry, Task Planning & Security Policies", () => {
 
   it("E/F/H. enforces approval gates on LTX video, Framer publishing, and GoHighLevel outreach", () => {
     expect(getCapability("ltx_video")?.requiresApproval).toBe(true);
+    expect(getCapability("fal_image")?.requiresApproval).toBe(true);
     expect(getCapability("framer_web")?.requiresApproval).toBe(true);
     expect(getCapability("ghl_crm")?.requiresApproval).toBe(true);
     expect(getCapability("stripe_billing")?.requiresApproval).toBe(true);
@@ -49,6 +50,27 @@ describe("NEXUS Capability Registry, Task Planning & Security Policies", () => {
     const webPlan = buildNexusTaskPlan("Build a Framer landing website");
     expect(webPlan.requiresApproval).toBe(true);
     expect(webPlan.steps.some((s) => s.capabilityId === "framer_web")).toBe(true);
+    const multiStudio = buildNexusTaskPlan(
+      "Create a luxury hotel advertising campaign with images, cinematic video and a landing page",
+    );
+    expect(multiStudio.steps.map((s) => s.capabilityId)).toEqual([
+      "deterministic_engine",
+      "neokens_inference",
+      "fal_image",
+      "ltx_video",
+      "framer_web",
+    ]);
+    expect(multiStudio.requiresApproval).toBe(true);
+    expect(
+      buildNexusTaskPlan("Reconcile Stripe billing").steps.some(
+        (s) => s.capabilityId === "stripe_billing",
+      ),
+    ).toBe(true);
+    expect(
+      buildNexusTaskPlan("Run an automation workflow").steps.some(
+        (s) => s.capabilityId === "n8n_workflows",
+      ),
+    ).toBe(true);
   });
 
   it("G/L. isolates Gmail from prospect outreach and redacts untrusted/secret strings", () => {

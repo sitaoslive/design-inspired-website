@@ -7,8 +7,14 @@ import {
 } from "@/services/external-adapters.server";
 import { sendTelegramAlert } from "@/services/telegram.server";
 import { requireCustomerUserId } from "./customer-auth.server";
+import { normalizeProviderObservation } from "@/domain/provider-observation";
 import { requireCinemaAccess } from "./cinema.server";
 import type { BrandDnaRow } from "./studios.server";
+import { recordCustomerIntelligenceEvent } from "./customer-intelligence.server";
+import {
+  getPrivateStudioMediaUrl,
+  persistStudioProviderMedia,
+} from "./studio-media-storage.server";
 
 export async function regenerateCustomerBibleScene(input: {
   bibleId: string;
@@ -18,18 +24,57 @@ export async function regenerateCustomerBibleScene(input: {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
   await requireCinemaAccess(db, userId);
-  return regenerateSingleBibleScene({
+  const { data: bible, error: bibleError } = await db
+    .from("video_production_bibles")
+    .select("brand_id")
+    .eq("id", input.bibleId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (bibleError || !bible) throw new Error("Production plan unavailable");
+  const result = await regenerateSingleBibleScene({
     db,
     userId,
     bibleId: input.bibleId,
     sceneNumber: input.sceneNumber,
     feedback: input.feedback,
   });
+  try {
+    await recordCustomerIntelligenceEvent({
+      userId,
+      brandId: typeof bible.brand_id === "string" ? bible.brand_id : null,
+      signalType: "revision_requested",
+      dimension: "creative",
+      signal: {
+        sceneNumber: input.sceneNumber,
+        feedback: input.feedback.slice(0, 1500),
+        scope: bible.brand_id ? "brand" : "none",
+        bibleId: input.bibleId,
+      },
+      provenance: "customer_confirmed",
+      confidence: 1,
+    });
+  } catch (signalError) {
+    console.error("Cinema revision intelligence event could not be recorded", signalError);
+  }
+  return result;
 }
 
 export async function deleteCustomerAsset(assetId: string): Promise<{ ok: boolean }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
+  const { data: asset, error: readError } = await db
+    .from("studio_assets")
+    .select("storage_path")
+    .eq("id", assetId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (readError || !asset) throw new Error("Asset unavailable");
+  if (typeof asset.storage_path === "string" && asset.storage_path) {
+    const { error: storageError } = await db.storage
+      .from("customer-assets")
+      .remove([asset.storage_path]);
+    if (storageError) throw new Error("Private media could not be removed");
+  }
   const { error } = await db.from("studio_assets").delete().eq("id", assetId).eq("user_id", userId);
   if (error) throw new Error(error.message);
   return { ok: true };
@@ -123,7 +168,7 @@ export async function pollStudioMediaJob(input: {
   const db = getConsoleAdminClient();
   const { data: ownedJob, error: ownershipError } = await db
     .from("studio_media_jobs")
-    .select("provider_job_id,studio_job_id")
+    .select("provider_job_id,studio_job_id,storage_path,status")
     .eq("user_id", userId)
     .eq("provider", input.provider)
     .eq("provider_job_id", input.jobId)
@@ -131,57 +176,213 @@ export async function pollStudioMediaJob(input: {
     .maybeSingle();
   if (ownershipError || !ownedJob) throw new Error("Media job unavailable");
 
-  async function persistMedia(status: string, url: string | null) {
-    if (!url) return { status, mediaUrl: null };
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password)
-      throw new Error("Invalid provider media URL");
-    const { data, error } = await db
+  if (typeof ownedJob.storage_path === "string" && ownedJob.storage_path) {
+    const { data: sourceJob, error: sourceError } = await db
       .from("studio_jobs")
-      .update({ output_url: url, updated_at: new Date().toISOString() })
-      .eq("id", ownedJob!.studio_job_id)
+      .select("cinema_bible_id")
+      .eq("id", ownedJob.studio_job_id)
       .eq("user_id", userId)
-      .select("id")
       .maybeSingle();
-    if (error || !data) throw new Error("Unable to save provider output");
-    return { status, mediaUrl: url };
+    if (sourceError || !sourceJob) throw new Error("Private media source job unavailable");
+    if (sourceJob.cinema_bible_id) {
+      const [{ error: jobError }, { error: usageError }] = await Promise.all([
+        db
+          .from("studio_jobs")
+          .update({
+            status: "succeeded",
+            error: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", ownedJob.studio_job_id)
+          .eq("user_id", userId),
+        db.rpc("confirm_customer_service_usage", {
+          p_user: userId,
+          p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
+        }),
+      ]);
+      if (jobError || usageError)
+        throw new Error("Completed Cinema media requires usage reconciliation");
+    }
+    return {
+      status: "completed",
+      mediaUrl: await getPrivateStudioMediaUrl(db, ownedJob.storage_path),
+    };
   }
+  if (ownedJob.status === "failed") {
+    const { data: sourceJob, error: sourceError } = await db
+      .from("studio_jobs")
+      .select("cinema_bible_id,status")
+      .eq("id", ownedJob.studio_job_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (sourceError) throw new Error("Failed Cinema source job could not be checked");
+    let sourceJobStatus = sourceJob?.status;
+    if (sourceJob?.cinema_bible_id && sourceJobStatus === "running") {
+      const { data: failedJob, error: updateError } = await db
+        .from("studio_jobs")
+        .update({
+          status: "failed",
+          error:
+            "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ownedJob.studio_job_id)
+        .eq("user_id", userId)
+        .eq("status", "running")
+        .select("id")
+        .maybeSingle();
+      if (updateError || !failedJob)
+        throw new Error("Failed Cinema job status requires reconciliation");
+      sourceJobStatus = "failed";
+    }
+    if (sourceJob?.cinema_bible_id && sourceJobStatus === "failed") {
+      const [usageResult, refundResult] = await Promise.all([
+        db.rpc("release_customer_service_usage", {
+          p_user: userId,
+          p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
+        }),
+        db.rpc("refund_studio_credits", {
+          p_user: userId,
+          p_job: String(ownedJob.studio_job_id),
+        }),
+      ]);
+      if (usageResult.error || refundResult.error || refundResult.data !== true)
+        throw new Error("Failed Cinema media requires credit/usage reconciliation");
+    }
+    return { status: "failed", mediaUrl: null };
+  }
+
+  let status: "completed" | "failed" | "processing" = "processing";
+  let providerUrl: string | null = null;
 
   if (input.provider === "ltx_studio") {
     const raw: unknown = await getLtxGenerationStatus(input.jobId);
-    const status =
-      typeof raw === "object" && raw !== null && "status" in raw && typeof raw.status === "string"
-        ? raw.status
-        : "processing";
-    const mediaUrl =
-      typeof raw === "object" &&
-      raw !== null &&
-      "video_url" in raw &&
-      typeof raw.video_url === "string"
-        ? raw.video_url
-        : null;
-    return persistMedia(status, mediaUrl);
-  }
-
-  const st: unknown = await getFalRequestStatus(input.modelId, input.jobId);
-  const status =
-    typeof st === "object" && st !== null && "status" in st && typeof st.status === "string"
-      ? st.status
-      : "IN_PROGRESS";
-  if (status === "COMPLETED") {
-    const res: unknown = await getFalRequestResult(input.modelId, input.jobId);
-    if (
-      typeof res === "object" &&
-      res !== null &&
-      "images" in res &&
-      Array.isArray(res.images) &&
-      res.images[0] &&
-      typeof res.images[0] === "object" &&
-      "url" in res.images[0] &&
-      typeof res.images[0].url === "string"
-    ) {
-      return persistMedia("COMPLETED", res.images[0].url);
+    const observation = normalizeProviderObservation(raw);
+    status =
+      observation.state === "provider_failed"
+        ? "failed"
+        : observation.state === "result_available"
+          ? "completed"
+          : "processing";
+    providerUrl = observation.resultUrl;
+  } else {
+    const rawStatus: unknown = await getFalRequestStatus(input.modelId, input.jobId);
+    const initial = normalizeProviderObservation(rawStatus);
+    if (initial.state === "provider_failed") {
+      status = "failed";
+    } else if (initial.state === "result_available") {
+      status = "completed";
+      providerUrl = initial.resultUrl;
+    } else if (["COMPLETED", "SUCCEEDED", "READY"].includes(initial.providerStatus)) {
+      const rawResult: unknown = await getFalRequestResult(input.modelId, input.jobId);
+      const finalObservation = normalizeProviderObservation(rawStatus, rawResult);
+      status = finalObservation.state === "result_available" ? "completed" : "processing";
+      providerUrl = finalObservation.resultUrl;
     }
   }
-  return { status, mediaUrl: null };
+
+  if (status === "failed") {
+    const { error } = await db
+      .from("studio_media_jobs")
+      .update({
+        status: "failed",
+        error_code: "provider_render_failed",
+      })
+      .eq("user_id", userId)
+      .eq("provider", input.provider)
+      .eq("provider_job_id", input.jobId)
+      .eq("model_id", input.modelId)
+      .neq("status", "completed");
+    if (error) throw new Error("Could not save provider failure state");
+    const { data: job } = await db
+      .from("studio_jobs")
+      .select("cinema_bible_id")
+      .eq("id", ownedJob.studio_job_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (job?.cinema_bible_id) {
+      const { data: failedJob, error: jobError } = await db
+        .from("studio_jobs")
+        .update({
+          status: "failed",
+          error:
+            "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ownedJob.studio_job_id)
+        .eq("user_id", userId)
+        .eq("status", "running")
+        .select("id")
+        .maybeSingle();
+      if (jobError)
+        throw new Error("Provider failed but Cinema job status requires reconciliation");
+      if (failedJob) {
+        const [usageResult, refundResult] = await Promise.all([
+          db.rpc("release_customer_service_usage", {
+            p_user: userId,
+            p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
+          }),
+          db.rpc("refund_studio_credits", {
+            p_user: userId,
+            p_job: String(ownedJob.studio_job_id),
+          }),
+        ]);
+        if (usageResult.error || refundResult.error || refundResult.data !== true)
+          throw new Error("Provider failed but Cinema credit/usage reconciliation is incomplete");
+      }
+    }
+    return { status, mediaUrl: null };
+  }
+
+  if (status !== "completed" || !providerUrl) {
+    const { error } = await db
+      .from("studio_media_jobs")
+      .update({
+        status: "processing",
+      })
+      .eq("user_id", userId)
+      .eq("provider", input.provider)
+      .eq("provider_job_id", input.jobId)
+      .eq("model_id", input.modelId);
+    if (error) throw new Error("Could not update provider render status");
+    return { status: status === "completed" ? "result_unavailable" : status, mediaUrl: null };
+  }
+
+  const persisted = await persistStudioProviderMedia({
+    db,
+    userId,
+    provider: input.provider,
+    providerJobId: input.jobId,
+    modelId: input.modelId,
+    studioJobId: String(ownedJob.studio_job_id),
+    url: providerUrl,
+  });
+  const { data: job, error: jobReadError } = await db
+    .from("studio_jobs")
+    .select("cinema_bible_id")
+    .eq("id", ownedJob.studio_job_id)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (jobReadError || !job)
+    throw new Error("Private media saved but its source job is unavailable");
+  if (job.cinema_bible_id) {
+    const [{ error: jobError }, { error: usageError }] = await Promise.all([
+      db
+        .from("studio_jobs")
+        .update({
+          status: "succeeded",
+          error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ownedJob.studio_job_id)
+        .eq("user_id", userId),
+      db.rpc("confirm_customer_service_usage", {
+        p_user: userId,
+        p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
+      }),
+    ]);
+    if (jobError || usageError)
+      throw new Error("Private media saved but Cinema completion requires reconciliation");
+  }
+  return { status: persisted.status, mediaUrl: persisted.mediaUrl };
 }

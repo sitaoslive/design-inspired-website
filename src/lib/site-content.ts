@@ -1,9 +1,9 @@
 export const navLinks = [
-  { to: "/studios", label: "AI Studios" },
-  { to: "/industries", label: "Industries" },
+  { to: "/ai", label: "Trinity AI" },
+  { to: "/ad", label: "Trinity Ad" },
+  { to: "/agents", label: "AI Agents" },
+  { to: "/studios", label: "Creative Studios" },
   { to: "/pricing", label: "Pricing" },
-  { to: "/about", label: "About" },
-  { to: "/faq", label: "FAQ" },
 ] as const;
 
 export const studioMatchCopy = {
@@ -133,28 +133,36 @@ export const plans = [
 
 export const faqs = [
   {
-    q: "What is Trinity AI?",
-    a: "Trinity AI is the creative production platform from Trinity AD. It combines the thinking of an advertising agency with AI production studios, so you can create ads, cinematic videos, images, websites and complete campaigns in one place.",
+    q: "What is Trinity?",
+    a: "Trinity is one connected company with two complementary divisions. Trinity AI builds business-specific agents and intelligent systems. Trinity Ad brings strategy, branding, advertising, websites and creative production.",
   },
   {
-    q: "What is Trinity DNA?",
-    a: "Trinity DNA is your brand profile: audience, tone, colours, visual references and goals. Every studio reads it, so everything you create stays on-brand.",
+    q: "What is the difference between Trinity AI and Trinity Ad?",
+    a: "Trinity AI is the technology division: AI agents, automation, integrations and intelligent systems. Trinity Ad is the human-led creative intelligence studio: brand strategy, product reinvention, advertising, websites and campaigns.",
   },
   {
-    q: "Do I need any design or video experience?",
-    a: "No. You describe what you want and the AI Creative Director turns it into a plan. Experienced teams can take full control of every scene and setting.",
+    q: "Can I work with only one division?",
+    a: "Yes. You can subscribe to or commission a Trinity AI solution independently, hire Trinity Ad for a creative project, or combine both for a complete brand-to-agent transformation.",
   },
   {
-    q: "Who owns what I create?",
-    a: "You do. Everything produced for your organisation belongs to your organisation.",
+    q: "How are your AI agents different from generic chatbots?",
+    a: "We define each agent around your business, knowledge, audience, workflows, permissions and brand voice. Agents have clear roles, approved actions, human handoffs and test scenarios.",
   },
   {
-    q: "Can Trinity AD's agency team work with us directly?",
-    a: "Yes. Enterprise customers can work with the Trinity AD team, who use the same platform to run full-service productions.",
+    q: "How do AI agent subscriptions work?",
+    a: "Subscriptions are scoped around the number of agents, channels, monthly usage, integrations and support required. We confirm the included limits and price before activation rather than promising unlimited usage.",
   },
   {
-    q: "How does pricing work?",
-    a: "Plans are billed monthly or annually and include creative credits. Extra credit packages are available whenever you need more. Spark is $49, Director $99 and Studio $199 a month; Enterprise is custom.",
+    q: "What are the creative production subscriptions?",
+    a: "Trinity's creative production plans provide access to AI studios, monthly credits and brand context for creating imagery, video, websites and campaigns. These are separate from business AI agent subscriptions.",
+  },
+  {
+    q: "Who owns the creative work and business data?",
+    a: "Ownership, licensing, data handling and retention are defined in the applicable agreement and service terms. We agree the scope and permissions before work begins.",
+  },
+  {
+    q: "Does an AI agent replace my team?",
+    a: "Agents can handle approved routine work and help your team respond faster. They should escalate exceptions, sensitive decisions and situations requiring human judgement.",
   },
 ] as const;
 

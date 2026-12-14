@@ -31,6 +31,7 @@ describe("Server 7-day idle session policy", () => {
     expect(k1).toBe(k2);
     expect(k1).not.toBe(k3);
     expect(await readJwtSessionKey("malformed")).toBeNull();
+    expect(await readJwtSessionKey(makeJwt({ iat: 300 }))).toBeNull();
   });
 
   it("permits active sessions and rejects sessions idle past 7 days", async () => {

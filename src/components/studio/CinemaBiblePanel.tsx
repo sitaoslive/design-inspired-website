@@ -96,7 +96,13 @@ function SceneEditor({
     </div>
   );
 }
-export function CinemaBiblePanel({ brandId }: { brandId?: string | undefined }) {
+export function CinemaBiblePanel({
+  brandId,
+  serviceAllowanceRemaining = null,
+}: {
+  brandId?: string | undefined;
+  serviceAllowanceRemaining?: number | null;
+}) {
   const qc = useQueryClient(),
     data = brandId ? { brandId } : {},
     key = ["cinema-plans", brandId ?? "primary"];
@@ -291,6 +297,7 @@ export function CinemaBiblePanel({ brandId }: { brandId?: string | undefined }) 
             bibleId={active.id}
             revision={active.revision}
             scenes={active.scenes}
+            serviceAllowanceRemaining={serviceAllowanceRemaining}
           />
           <CinemaAssemblyPanel
             key={active.id + ":" + active.revision}
