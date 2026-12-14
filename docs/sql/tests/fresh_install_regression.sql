@@ -208,3 +208,23 @@ begin
  if has_function_privilege('authenticated','public.claim_nexus_remaining(uuid,uuid,uuid)','execute') then raise exception 'unsafe resume privilege'; end if;
 end $$;
 select 'Nexus provider reconciliation and continuation regression checks passed' as result;
+
+do $$
+declare u uuid:='00000000-0000-4000-8000-000000000022'; a uuid:='00000000-0000-4000-8000-000000000021'; r uuid; j uuid;
+begin
+ insert into public.brand_reference_profiles(user_id,storage_path,file_name,width,height,palette,brightness) values(u,u::text||'/primary/fixture.png','fixture.png',10,10,array['#112233'],45) returning id into r;
+ begin
+  perform public.prepare_visual_reference_analysis(a,r);
+  raise exception 'expected reference isolation';
+ exception when others then if sqlerrm<>'reference_unavailable_or_already_analyzed' then raise; end if; end;
+ j:=public.prepare_visual_reference_analysis(u,r);
+ if public.customer_credit_balance(u)<>4 then raise exception 'visual analysis credit debit failed'; end if;
+ if not public.finish_visual_reference_analysis(u,r,j,'{"subjects":["bottle"],"materials":["glass"],"lighting":"soft","composition":"centered","creativeDirection":"product close-up","limitations":["fixture"]}') then raise exception 'analysis result not persisted'; end if;
+ if not exists(select 1 from public.brand_reference_profiles where id=r and analysis_status='completed' and semantic_analysis->'subjects'='["bottle"]' and use_in_context=false) then raise exception 'analysis or consent missing'; end if;
+ begin
+  perform public.prepare_visual_reference_analysis(u,r);
+  raise exception 'expected repeat prevention';
+ exception when others then if sqlerrm<>'reference_unavailable_or_already_analyzed' then raise; end if; end;
+ if public.customer_credit_balance(u)<>4 then raise exception 'repeated analysis debit'; end if;
+end $$;
+select 'Visual reference semantic analysis regression checks passed' as result;

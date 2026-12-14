@@ -17,3 +17,10 @@ export function sampleVisualProfile(pixels:Uint8ClampedArray,width:number,height
  const hex=(x:number)=>Math.round(x).toString(16).padStart(2,"0");
  return visualProfileSchema.parse({width,height,brightness:Math.round(luminance/total),palette:[...counts.values()].sort((a,b)=>b.count-a.count).slice(0,6).map(c=>"#"+hex(c.r/c.count)+hex(c.g/c.count)+hex(c.b/c.count))});
 }
+
+export const semanticReferenceSchema=z.object({subjects:z.array(z.string().trim().min(1).max(200)).max(12),materials:z.array(z.string().trim().min(1).max(200)).max(12),lighting:z.string().trim().max(500),composition:z.string().trim().max(500),creativeDirection:z.string().trim().max(1000),limitations:z.array(z.string().trim().min(1).max(300)).max(10)}).strict();
+export type SemanticReference=z.infer<typeof semanticReferenceSchema>;
+export const semanticReferenceJsonSchema={
+ type:"object",additionalProperties:false,required:["subjects","materials","lighting","composition","creativeDirection","limitations"],
+ properties:{subjects:{type:"array",items:{type:"string"}},materials:{type:"array",items:{type:"string"}},lighting:{type:"string"},composition:{type:"string"},creativeDirection:{type:"string"},limitations:{type:"array",items:{type:"string"}}}
+} as const;
