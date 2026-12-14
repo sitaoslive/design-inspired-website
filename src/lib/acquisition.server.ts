@@ -18,7 +18,7 @@ export async function listAcquisition(){
  const ctx=await owner();
  const [offers,demos]=await Promise.all([ctx.db.from("offers").select("code,name,segment,estimated_internal_cost_cents,price_usd_cents").eq("active",true),ctx.db.from("demos").select("id,prospect_id,prospects(company_name),generation_input").eq("workspace_id",ctx.workspaceId).eq("status","queued").order("created_at").limit(50)]);
  if(offers.error||demos.error)throw new Error("Acquisition queue unavailable");
- return {offers:(offers.data??[]).map(o=>({code:String(o.code),name:String(o.name),segment:String(o.segment),profitable:o.estimated_internal_cost_cents!=null&&o.estimated_internal_cost_cents<o.price_usd_cents})),demos:(demos.data??[]).filter(d=>d.generation_input?.source==="internal_acquisition").map(d=>({id:String(d.id),company:String((d.prospects as unknown as {company_name?:string})?.company_name??d.prospect_id)}))};
+ return {offers:(offers.data??[]).map(o=>({code:String(o.code),name:String(o.name),segment:String(o.segment),profitable:o.estimated_internal_cost_cents!=null&&o.estimated_internal_cost_cents<o.price_usd_cents})),demos:(demos.data??[]).filter(d=>d.generation_input?.source==="internal_acquisition").map(d=>{const prospect=d.prospects;const companyName=prospect&&typeof prospect==="object"&&"company_name" in prospect&&typeof prospect.company_name==="string"?prospect.company_name:String(d.prospect_id);return {id:String(d.id),company:companyName};})};
 }
 export async function uploadAcquisitionDemo(input:{demoId:string;mime:"image/png"|"image/jpeg"|"image/webp"|"video/mp4";base64:string;score:number}){
  const ctx=await owner();
