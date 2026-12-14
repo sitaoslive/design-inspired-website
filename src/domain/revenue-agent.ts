@@ -1,7 +1,12 @@
 // Autonomous Revenue Agent — deterministic $40,000/mo gap & recovery engine (zero I/O).
 
 import { MONTHLY_REVENUE_TARGET_CENTS } from "./pricing";
-import { calculateServiceMarginPct, UNIVERSAL_SERVICE_CATALOGUE } from "./service-catalogue";
+import { UNIVERSAL_SERVICE_CATALOGUE } from "./service-catalogue";
+
+export interface RevenueOffer { code:string; name:string; priceUsdCents:number; estimatedInternalCostCents:number|null }
+export function revenueOfferMargin(offer:RevenueOffer):number|null {
+ return offer.estimatedInternalCostCents===null || offer.priceUsdCents<=0 ? null : Math.round((offer.priceUsdCents-offer.estimatedInternalCostCents)*100/offer.priceUsdCents);
+}
 
 export interface RevenueGapSnapshot {
   targetCents: number;
@@ -13,7 +18,7 @@ export interface RevenueGapSnapshot {
     code: string;
     name: string;
     unitsNeeded: number;
-    marginPct: number;
+    marginPct: number | null;
   }>;
   recoveryActions: string[];
 }
@@ -23,18 +28,21 @@ export function analyzeRevenueGap(input: {
   activeMrrCents: number;
   repliesWaiting: number;
   wowUpgradeEligibleCount: number;
+  targetCents?:number;
+  catalogue?:readonly RevenueOffer[];
 }): RevenueGapSnapshot {
-  const targetCents = MONTHLY_REVENUE_TARGET_CENTS;
+  const targetCents = input.targetCents ?? MONTHLY_REVENUE_TARGET_CENTS;
+  if (!Number.isSafeInteger(targetCents)||targetCents<=0) throw new Error("Invalid revenue target");
   const collectedCents = Math.max(0, input.collectedMonthCents);
   const gapCents = Math.max(0, targetCents - collectedCents);
   const attainmentPct =
     targetCents > 0 ? Math.min(100, Math.round((collectedCents / targetCents) * 100)) : 0;
 
-  const recommendedMix = UNIVERSAL_SERVICE_CATALOGUE.map((svc) => ({
+  const recommendedMix = (input.catalogue ?? UNIVERSAL_SERVICE_CATALOGUE).filter(s=>s.priceUsdCents>0).map((svc) => ({
     code: svc.code,
     name: svc.name,
     unitsNeeded: gapCents === 0 ? 0 : Math.ceil(gapCents / svc.priceUsdCents),
-    marginPct: calculateServiceMarginPct(svc),
+    marginPct: revenueOfferMargin(svc),
   }));
 
   const recoveryActions: string[] = [];
@@ -53,7 +61,7 @@ export function analyzeRevenueGap(input: {
       `Review catalogue offers against available delivery capacity and verified conversion rates to address the ${(gapCents / 100).toFixed(0)} gap. Do not treat estimated margins as realized profit.`,
     );
   } else {
-    recoveryActions.push("Monthly $40,000 target achieved — prioritize retention and high-margin retainers.");
+    recoveryActions.push("Monthly revenue target achieved — prioritize retention and high-margin services.");
   }
 
   return {
@@ -72,12 +80,13 @@ export function planRevenueRecovery(input: {
   gapCents: number;
   availableUnits: Readonly<Record<string, number>>;
   minimumMarginPct?: number;
+  catalogue?:readonly RevenueOffer[];
 }) {
   if (!Number.isSafeInteger(input.gapCents) || input.gapCents < 0) throw new Error("Invalid revenue gap");
   let remaining = input.gapCents;
   const allocations: Array<{ code: string; units: number; potentialRevenueCents: number; estimatedCostCents: number }> = [];
-  const offers = [...UNIVERSAL_SERVICE_CATALOGUE].filter(s => s.priceUsdCents > 0 && calculateServiceMarginPct(s) >= (input.minimumMarginPct ?? 65))
-    .sort((a,b) => calculateServiceMarginPct(b)-calculateServiceMarginPct(a) || b.priceUsdCents-a.priceUsdCents);
+  const offers = [...(input.catalogue ?? UNIVERSAL_SERVICE_CATALOGUE)].filter((s):s is RevenueOffer & {estimatedInternalCostCents:number} => s.priceUsdCents>0 && s.estimatedInternalCostCents!==null && (revenueOfferMargin(s) ?? -Infinity)>=(input.minimumMarginPct ?? 65))
+    .sort((a,b)=>(revenueOfferMargin(b)??0)-(revenueOfferMargin(a)??0)||b.priceUsdCents-a.priceUsdCents);
   for (const offer of offers) {
     const capacity = input.availableUnits[offer.code] ?? 0;
     if (!Number.isSafeInteger(capacity) || capacity < 0) throw new Error("Invalid delivery capacity");
