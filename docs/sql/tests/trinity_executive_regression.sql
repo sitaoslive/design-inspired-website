@@ -321,3 +321,20 @@ begin
  if not public.set_trinity_agent_state(a,agent,'paused') then raise exception 'pause failed'; end if;
 end $$;
 select 'TRINITY hosted agent isolation and allowance regression passed' as result;
+
+\ir ../migrations/20260101000066_trinity_semantic_memory.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; i uuid; h text; v double precision[]:=array_fill(0.0625::double precision,array[256]); r jsonb;
+begin
+ insert into public.company_brain_entries(workspace_id,category,title,content) values(w,'playbook','Semantic fixture','Approved semantic content') returning id,md5(title||chr(10)||content) into i,h;
+ if not public.save_trinity_memory_vector(w,a,i,h,v) then raise exception 'vector save failed'; end if;
+ r:=public.match_trinity_memory(w,a,v);
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'id'=i::text) then raise exception 'semantic recall missing'; end if;
+ begin
+ perform public.match_trinity_memory(w,other_a,v);
+ raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ update public.company_brain_entries set content='Changed content' where id=i;
+ if exists(select 1 from jsonb_array_elements(public.match_trinity_memory(w,a,v)) x where x->>'id'=i::text) then raise exception 'stale embedding returned'; end if;
+end $$;
+select 'TRINITY semantic memory isolation and stale-source regression passed' as result;

@@ -1,3 +1,4 @@
+import { SemanticMemoryPanel } from "@/components/console/SemanticMemoryPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -158,6 +159,7 @@ function BrainAndCeoPage() {
     );
   return (
     <div className="space-y-6">
+      <SemanticMemoryPanel />
       <div className="grid gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-5">
           <p className="eyebrow">— Recent Model Router Spend</p>
