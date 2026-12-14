@@ -387,3 +387,19 @@ begin
  exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
 end $$;
 select 'TRINITY operational health regression passed' as result;
+
+\ir ../migrations/20260101000070_trinity_inference_reconciliation.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; i uuid; r uuid;
+begin
+ select id,reservation_id into i,r from public.trinity_inference_attempts where workspace_id=w and request_id='inference-uncertain';
+ begin
+ perform public.reconcile_trinity_inference(w,other_a,i,5,'Fixture provider statement');
+ raise exception 'expected owner_required';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ if not public.reconcile_trinity_inference(w,a,i,5,'Fixture provider statement') then raise exception 'reconciliation failed'; end if;
+ if public.reconcile_trinity_inference(w,a,i,5,'Fixture provider statement') then raise exception 'duplicate reconciliation'; end if;
+ if not exists(select 1 from public.budget_reservations where id=r and status='reconciled' and actual_cents=5) then raise exception 'actual cost missing'; end if;
+ if not exists(select 1 from public.ai_execution_logs where workspace_id=w and request_id='inference-uncertain' and actual_cost_usd_cents=5) then raise exception 'billing log missing'; end if;
+end $$;
+select 'TRINITY verified inference reconciliation regression passed' as result;

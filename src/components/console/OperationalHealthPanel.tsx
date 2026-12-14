@@ -1,3 +1,4 @@
+import { InferenceReconciliationPanel } from "./InferenceReconciliationPanel";
 import { useQuery } from "@tanstack/react-query";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { getOperationalHealthFn } from "@/lib/operational-health.functions";
@@ -14,6 +15,7 @@ export function OperationalHealthPanel(){
  {q.data.workers.map(w=><p key={w.name} className="flex justify-between gap-2 text-xs"><span>{w.name}</span><span>{!w.enabled?"Disabled":w.healthyTick?"Recent tick completed":"No recent successful tick"}{w.lastFinished?" · "+new Date(w.lastFinished).toLocaleTimeString():""}</span></p>)}
  <p className="text-xs">{q.data.pendingMessages} messages pending · {q.data.reviewMessages} messages require review</p>
  <p className="text-xs">{q.data.uncertainAttempts} uncertain inference attempts · ${(q.data.uncertainCents/100).toFixed(2)} reserved for reconciliation</p>
+ <InferenceReconciliationPanel />
  </>}
  </section>;
 }
