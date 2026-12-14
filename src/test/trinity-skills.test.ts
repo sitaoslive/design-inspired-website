@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { validateSkillPlan } from "@/domain/trinity-skills";
+
+const proposal = (skillId: string, capabilityId: string) =>
+  JSON.stringify({ skillId, summary: "A proposal", steps: [{ capabilityId, description: "Prepare the requested deliverable" }] });
+
+describe("TRINITY skill policy", () => {
+  it("derives cost, identity, order and approvals from server policy", () => {
+    const result = validateSkillPlan(proposal("image_production", "fal_image"));
+    expect(result?.steps.map((step) => step.capabilityId)).toEqual(["deterministic_engine", "fal_image"]);
+    expect(result?.steps[1]?.requiresApproval).toBe(true);
+    expect(result?.steps[1]?.assignedAgent).toBe("image_director");
+    expect(result?.totalEstimatedCostCents).toBe(35);
+  });
+  it("rejects unknown skills, unimplemented operations and cross-skill capabilities", () => {
+    expect(validateSkillPlan(proposal("admin", "fal_image"))).toBeNull();
+    expect(validateSkillPlan(proposal("growth_strategy", "ghl_crm"))).toBeNull();
+    expect(validateSkillPlan(proposal("financial_review", "ltx_video"))).toBeNull();
+    expect(validateSkillPlan("invalid output")).toBeNull();
+  });
+});
