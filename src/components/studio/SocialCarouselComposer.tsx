@@ -51,6 +51,7 @@ export function SocialCarouselComposer({ asset }: { asset: Carousel }) {
   const [files, setFiles] = useState<Record<number, File>>({});
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [accent, setAccent] = useState("#FF6A00");
+  const [jpeg, setJpeg] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function exportSlide(slide: Carousel["slides"][number]) {
@@ -123,15 +124,16 @@ export function SocialCarouselComposer({ asset }: { asset: Carousel }) {
       ctx.fillText(slide.number < asset.slides.length ? "SWIPE  →" : "END", 1008, 1270);
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error("PNG export failed"))),
-          "image/png",
+          (b) => (b ? resolve(b) : reject(new Error("Image export failed"))),
+          jpeg ? "image/jpeg" : "image/png",
+          0.95,
         ),
       );
-      download(blob, "trinity-slide-" + String(slide.number).padStart(2, "0") + ".png");
+      download(blob, "trinity-slide-" + String(slide.number).padStart(2, "0") + (jpeg ? ".jpg" : ".png"));
       setNotes((n) => ({
         ...n,
         [slide.number]:
-          "Exported 1080×1350 PNG. " +
+          "Exported 1080×1350 " + (jpeg ? "JPEG. " : "PNG. ") +
           (quality.passed ? "Dimensions passed." : quality.issues.join("; ")) +
           " Review subject, crop, rights and typography before publishing.",
       }));
@@ -142,7 +144,7 @@ export function SocialCarouselComposer({ asset }: { asset: Carousel }) {
   return (
     <details className="rounded-xl border border-border p-4 text-sm">
       <summary className="cursor-pointer font-semibold">
-        Compose actual carousel PNGs · no AI token cost
+        Compose publish-ready carousel images · no AI token cost
       </summary>
       <p className="mt-2 text-muted-foreground">
         Upload the approved visual for each slide. This local composer applies a high-contrast
@@ -152,6 +154,7 @@ export function SocialCarouselComposer({ asset }: { asset: Carousel }) {
       <label className="mt-3 flex items-center gap-2">
         Accent <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} />
       </label>
+      <label className="block text-xs"><input type="checkbox" checked={jpeg} disabled={busy} onChange={e => setJpeg(e.target.checked)} /> JPEG for Instagram (otherwise PNG)</label>
       {asset.slides.map((slide) => (
         <div className="mt-3 rounded-lg border border-border p-3 space-y-2" key={slide.number}>
           <p className="font-semibold">
@@ -183,7 +186,7 @@ export function SocialCarouselComposer({ asset }: { asset: Carousel }) {
               }
             }}
           >
-            Export slide PNG
+            Export slide {jpeg ? "JPEG" : "PNG"}
           </button>
           {notes[slide.number] && (
             <p className="text-xs text-muted-foreground">{notes[slide.number]}</p>
