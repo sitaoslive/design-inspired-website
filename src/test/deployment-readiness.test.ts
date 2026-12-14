@@ -28,6 +28,7 @@ describe("deployment target and worker truthfulness", () => {
       { pollFailed: true },
       { delivered: false },
       { reason: "partial_or_unavailable" },
+      { reason: "configuration_required" },
       { status: "review" },
       { drafted: false },
       { ready: false },

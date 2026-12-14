@@ -21,16 +21,18 @@ export async function runAuthorizedReplyTick() {
     process.env["TRINITY_AUTO_REPLY_ENABLED"] !== "true" ||
     process.env["TRINITY_META_REPLY_ENABLED"] !== "true"
   )
-    return false;
+    return { attempted: false, accepted: false };
   const owner = process.env["TRINITY_PLATFORM_OWNER_USER_ID"];
   if (!owner) throw new Error("HQ owner missing");
   const db = getConsoleAdminClient();
+  const accounts = authorizedReplyAccounts();
+  if (Object.keys(accounts).length === 0) throw new Error("No authorized reply account configured");
   const claim = await db.rpc("claim_trinity_auto_reply", {
     p_owner: owner,
-    p_accounts: authorizedReplyAccounts(),
+    p_accounts: accounts,
   });
   if (claim.error) throw new Error("Authorized reply queue unavailable");
-  if (!claim.data) return false;
+  if (!claim.data) return { attempted: false, accepted: false };
   const job = z
     .object({
       id: z.string().uuid(),
@@ -61,5 +63,5 @@ export async function runAuthorizedReplyTick() {
   });
   if (finish.error || finish.data !== true)
     throw new Error("Automatic reply requires reconciliation");
-  return true;
+  return { attempted: true, accepted: reply !== null };
 }

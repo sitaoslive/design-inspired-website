@@ -58,7 +58,7 @@ export function workerTickCompleted(result: PromiseSettledResult<unknown> | unde
   if (typeof value !== "object" || value === null) return true;
   if ("pollFailed" in value && value.pollFailed === true) return false;
   if ("delivered" in value && value.delivered === false) return false;
-  if ("reason" in value && value.reason === "partial_or_unavailable") return false;
+  if ("reason" in value && ["partial_or_unavailable", "configuration_required"].includes(String(value.reason))) return false;
   if ("status" in value && value.status === "review") return false;
   if ("drafted" in value && value.drafted === false) return false;
   if ("ready" in value && value.ready === false) return false;

@@ -3,6 +3,7 @@ import { getConsoleAdminClient } from "./supabase-console.server";
 import { readGrowthOffers } from "./trinity-growth.server";
 import { executeIntelligentTask } from "./trinity-intelligence.server";
 import { SALES_POLICY, salesProposalSchema } from "@/domain/channel-sales";
+import { buildSalesConversation } from "@/domain/sales-conversation";
 import { runAuthorizedReplyTick } from "./auto-channel-reply.server";
 
 export async function prepareChannelDraft(id: string | null = null) {
@@ -34,6 +35,27 @@ export async function prepareChannelDraft(id: string | null = null) {
         description,
         deliverables,
       }));
+    const { data: current, error: currentError } = await db
+      .from("trinity_channel_inbox")
+      .select("account_id,sender_id,received_at")
+      .eq("id", job.id)
+      .eq("workspace_id", job.workspaceId)
+      .eq("channel", job.channel)
+      .eq("claim_token", job.token)
+      .single();
+    if (currentError || !current) throw new Error("Current conversation unavailable");
+    const { data: history, error: historyError } = await db
+      .from("trinity_channel_inbox")
+      .select("body,draft,status,received_at")
+      .eq("workspace_id", job.workspaceId)
+      .eq("channel", job.channel)
+      .eq("account_id", current.account_id)
+      .eq("sender_id", current.sender_id)
+      .lt("received_at", current.received_at)
+      .gte("received_at", new Date(Date.parse(current.received_at) - 7 * 86400000).toISOString())
+      .order("received_at", { ascending: false })
+      .limit(8);
+    if (historyError) throw new Error("Conversation history unavailable");
     const result = await executeIntelligentTask({
       db,
       workspaceId: job.workspaceId,
@@ -46,6 +68,7 @@ export async function prepareChannelDraft(id: string | null = null) {
         currentInboundMessage: job.body,
         channel: job.channel,
         activeCatalogue: catalogue,
+        priorConversation: buildSalesConversation(history ?? []),
       }),
       skipCache: true,
     });
@@ -78,7 +101,8 @@ export async function prepareChannelDraft(id: string | null = null) {
 }
 
 export async function runChannelSalesTick() {
-  if (await runAuthorizedReplyTick()) return { processed: true, autoReplyAttempted: true };
+  const auto = await runAuthorizedReplyTick();
+  if (auto.attempted) return { processed: true, autoReplyAttempted: true, status: auto.accepted ? "accepted" : "review" };
   if (process.env["TRINITY_CHANNEL_DRAFT_WORKER_ENABLED"] !== "true") return { processed: false };
   return prepareChannelDraft();
 }
