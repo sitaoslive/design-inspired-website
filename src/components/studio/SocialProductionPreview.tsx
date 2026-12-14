@@ -143,7 +143,16 @@ export function SocialProductionPreview({
             >
               Export production manifest
             </button>
-            {approvedAsset && <SocialBatchPanel asset={asset} assetId={approvedAsset.id} revision={approvedAsset.revision} assetIndex={index} imageCredits={approvedAsset.imageCredits} videoCredits={approvedAsset.videoCredits} />}
+            {approvedAsset && (
+              <SocialBatchPanel
+                asset={asset}
+                assetId={approvedAsset.id}
+                revision={approvedAsset.revision}
+                assetIndex={index}
+                imageCredits={approvedAsset.imageCredits}
+                videoCredits={approvedAsset.videoCredits}
+              />
+            )}
             {approvedAsset && (
               <SocialImageRenderPanel
                 asset={asset}
@@ -153,8 +162,21 @@ export function SocialProductionPreview({
                 credits={approvedAsset.imageCredits}
               />
             )}
-            {approvedAsset && asset.format !== "instagram_carousel" && <SocialMotionPanel asset={asset} assetId={approvedAsset.id} revision={approvedAsset.revision} index={index} credits={approvedAsset.videoCredits} />}
-            {approvedAsset && asset.format !== "instagram_carousel" && <SocialVideoAssemblyPanel key={approvedAsset.id + ":" + approvedAsset.revision + ":" + index} scenes={asset.scenes} />}
+            {approvedAsset && asset.format !== "instagram_carousel" && (
+              <SocialMotionPanel
+                asset={asset}
+                assetId={approvedAsset.id}
+                revision={approvedAsset.revision}
+                index={index}
+                credits={approvedAsset.videoCredits}
+              />
+            )}
+            {approvedAsset && asset.format !== "instagram_carousel" && (
+              <SocialVideoAssemblyPanel
+                key={approvedAsset.id + ":" + approvedAsset.revision + ":" + index}
+                scenes={asset.scenes}
+              />
+            )}
             {asset.format === "instagram_carousel" && <SocialCarouselComposer asset={asset} />}
             <details className="text-sm">
               <summary className="cursor-pointer font-semibold">

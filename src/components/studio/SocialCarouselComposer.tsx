@@ -129,11 +129,15 @@ export function SocialCarouselComposer({ asset }: { asset: Carousel }) {
           0.95,
         ),
       );
-      download(blob, "trinity-slide-" + String(slide.number).padStart(2, "0") + (jpeg ? ".jpg" : ".png"));
+      download(
+        blob,
+        "trinity-slide-" + String(slide.number).padStart(2, "0") + (jpeg ? ".jpg" : ".png"),
+      );
       setNotes((n) => ({
         ...n,
         [slide.number]:
-          "Exported 1080×1350 " + (jpeg ? "JPEG. " : "PNG. ") +
+          "Exported 1080×1350 " +
+          (jpeg ? "JPEG. " : "PNG. ") +
           (quality.passed ? "Dimensions passed." : quality.issues.join("; ")) +
           " Review subject, crop, rights and typography before publishing.",
       }));
@@ -154,7 +158,15 @@ export function SocialCarouselComposer({ asset }: { asset: Carousel }) {
       <label className="mt-3 flex items-center gap-2">
         Accent <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} />
       </label>
-      <label className="block text-xs"><input type="checkbox" checked={jpeg} disabled={busy} onChange={e => setJpeg(e.target.checked)} /> JPEG for Instagram (otherwise PNG)</label>
+      <label className="block text-xs">
+        <input
+          type="checkbox"
+          checked={jpeg}
+          disabled={busy}
+          onChange={(e) => setJpeg(e.target.checked)}
+        />{" "}
+        JPEG for Instagram (otherwise PNG)
+      </label>
       {asset.slides.map((slide) => (
         <div className="mt-3 rounded-lg border border-border p-3 space-y-2" key={slide.number}>
           <p className="font-semibold">

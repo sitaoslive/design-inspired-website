@@ -22,7 +22,9 @@ export function SocialImageRenderPanel({
   const [jobs, setJobs] = useState<Record<string, Job>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [reviews, setReviews] = useState<Record<string, Awaited<ReturnType<typeof inspectOwnedRenderedImageFn>>>>({});
+  const [reviews, setReviews] = useState<
+    Record<string, Awaited<ReturnType<typeof inspectOwnedRenderedImageFn>>>
+  >({});
   return (
     <details className="rounded-xl border border-border p-4 text-sm">
       <summary className="cursor-pointer font-semibold">
@@ -81,15 +83,43 @@ export function SocialImageRenderPanel({
             </button>
             {job && <p className="mt-1 text-xs">{job.status}</p>}
             {job?.mediaUrl && (
-              <button type="button" className="mt-2 rounded-lg border border-border px-3 py-2" disabled={busy !== null} onClick={async () => {
-                setBusy(unit.key); setError("");
-                try {
-                  const result = await inspectOwnedRenderedImageFn({ data: { renderId: job.id }, headers: await getConsoleAuthHeaders() });
-                  setReviews(prev => ({ ...prev, [unit.key]: result }));
-                } catch (e) { setError(e instanceof Error ? e.message : "Inspection failed"); } finally { setBusy(null); }
-              }}>Inspect actual image · AI quality review</button>
+              <button
+                type="button"
+                className="mt-2 rounded-lg border border-border px-3 py-2"
+                disabled={busy !== null}
+                onClick={async () => {
+                  setBusy(unit.key);
+                  setError("");
+                  try {
+                    const result = await inspectOwnedRenderedImageFn({
+                      data: { renderId: job.id },
+                      headers: await getConsoleAuthHeaders(),
+                    });
+                    setReviews((prev) => ({ ...prev, [unit.key]: result }));
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : "Inspection failed");
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+              >
+                Inspect actual image · AI quality review
+              </button>
             )}
-            {reviews[unit.key] && <div className="mt-2 rounded-lg border border-border p-3"><p>{reviews[unit.key]?.score}/100 · {reviews[unit.key]?.disposition}</p><p>{reviews[unit.key]?.report.correction}</p><details><summary>Full observations</summary><pre className="whitespace-pre-wrap text-xs">{JSON.stringify(reviews[unit.key]?.report, null, 2)}</pre></details></div>}
+            {reviews[unit.key] && (
+              <div className="mt-2 rounded-lg border border-border p-3">
+                <p>
+                  {reviews[unit.key]?.score}/100 · {reviews[unit.key]?.disposition}
+                </p>
+                <p>{reviews[unit.key]?.report.correction}</p>
+                <details>
+                  <summary>Full observations</summary>
+                  <pre className="whitespace-pre-wrap text-xs">
+                    {JSON.stringify(reviews[unit.key]?.report, null, 2)}
+                  </pre>
+                </details>
+              </div>
+            )}
             {job?.mediaUrl && (
               <a
                 className="mt-1 block text-primary underline"
