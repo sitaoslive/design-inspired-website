@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 // Stripe REST adapter using Web Crypto & fetch (Cloudflare Workers + Node compatible).
 
 const encoder = new TextEncoder();
@@ -257,4 +258,43 @@ export async function retrieveStripeCheckout(sessionId: string): Promise<Record<
   const data = toRecord(await res.json());
   if (!data || data["id"] !== sessionId) throw new Error("Checkout identity mismatch");
   return data;
+}
+
+/** Reconcile only existing, saved checkout sessions for one workspace. Never creates a charge or refund. */
+export async function reconcileWorkspaceStripeCheckouts(
+  db: SupabaseClient,
+  workspaceId: string,
+): Promise<{ checked: number; inserted: number; needsReview: number }> {
+  const { data, error } = await db
+    .from("deals")
+    .select("id,stripe_checkout_session_id")
+    .eq("workspace_id", workspaceId)
+    .in("stage", ["checkout_sent", "proposal_sent"])
+    .not("stripe_checkout_session_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) throw new Error("Could not retrieve pending Stripe checkouts");
+  let inserted = 0;
+  let needsReview = 0;
+  for (const deal of data ?? []) {
+    try {
+      const session = await retrieveStripeCheckout(String(deal.stripe_checkout_session_id));
+      if (session["payment_status"] !== "paid") continue;
+      if (typeof session["created"] !== "number" || typeof session["id"] !== "string") {
+        needsReview++;
+        continue;
+      }
+      const { data: result, error: applyError } = await db.rpc("apply_stripe_event", {
+        p_event: "reconcile:" + session["id"],
+        p_kind: "checkout.session.completed",
+        p_created: new Date(session["created"] * 1000).toISOString(),
+        p_object: session,
+      });
+      if (applyError || !result || result.status === "awaiting_invoice") needsReview++;
+      else if (result.status === "fulfilled") inserted++;
+    } catch {
+      needsReview++;
+    }
+  }
+  return { checked: data?.length ?? 0, inserted, needsReview };
 }

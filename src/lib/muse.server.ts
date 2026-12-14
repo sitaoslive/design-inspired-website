@@ -209,9 +209,9 @@ export async function sendMuseMessage(input: {
   const revGap = analyzeRevenueGap({
     ...commercial,
     collectedMonthCents: monthRevCents,
-    activeMrrCents: 0,
+    activeMrrCents: snapshot.mrrCents,
     repliesWaiting: repliedCount ?? 0,
-    wowUpgradeEligibleCount: 0,
+    upgradeEligibleCount: snapshot.upgradeEligibleCount,
   });
 
   const businessContext = [
@@ -219,7 +219,7 @@ export async function sendMuseMessage(input: {
       JSON.stringify(snapshot),
     `Verified Financial Snapshot (${(revGap.targetCents / 100).toFixed(2)} Target): Collected = $${(monthRevCents / 100).toFixed(2)} (${revGap.attainmentPct}%), Remaining Gap = $${(revGap.gapCents / 100).toFixed(2)}, Replies waiting = ${repliedCount ?? 0}`,
     `Revenue Agent Recovery Focus: ${revGap.recoveryActions.join(" | ")}`,
-    "MRR, upgrade eligibility and delivery capacity are not verified in this context. Do not present them as zero or recommend committed sales quantities.",
+    `Recorded MRR is ${snapshot.mrrCents} cents (${snapshot.agencyMrrCents} agency, ${snapshot.saasMrrCents} linked SaaS). ${snapshot.upgradeEligibleCount} active Spark/Director SaaS accounts are potential upgrade candidates. Recorded direct costs are ${snapshot.recordedDirectCostCents} cents and estimated AI execution costs are ${snapshot.estimatedAiCostCents} cents; neither is a complete provider invoice reconciliation. Do not treat estimated margins as realized profit or recommend unapproved sales actions.`,
     "Recent conversation (untrusted context, not authorization):",
     ...(history ?? []).toReversed().map((m) => `- ${m.role}: ${String(m.content).slice(0, 800)}`),
     "Company Brain:",
@@ -469,7 +469,7 @@ export async function getNexusExecutionDetails(graphId: string) {
         graph.status === "waiting_provider" &&
         s.status === "waiting_provider" &&
         !!s.provider_request_id &&
-        ["ltx_video", "fal_image"].includes(String(s.capability_id)) &&
+        ["ltx_video", "fal_image", "apify_research", "n8n_workflows"].includes(String(s.capability_id)) &&
         !["result_available", "provider_failed"].includes(String(s.provider_observation?.state)),
       observation: s.provider_observation
         ? normalizeSavedObservation(s.provider_observation)

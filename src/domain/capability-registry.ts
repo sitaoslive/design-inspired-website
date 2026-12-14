@@ -73,7 +73,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     description: "High-resolution product, brand, and start/end-frame image generation.",
     supportedOperations: ["text_to_image", "image_to_image", "upscale"],
     excludedResponsibilities: ["video_assembly", "crm_management"],
-    requiresApproval: false,
+    requiresApproval: true,
     cacheEligible: true,
     dataSensitivity: "internal",
     maxRetries: 1,
@@ -109,9 +109,9 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
   {
     toolId: "ghl_crm",
     provider: "gohighlevel",
-    description: "Approved prospect email outreach, reply detection, and opt-out handling.",
-    supportedOperations: ["send_approved_email", "process_reply_webhook", "apply_opt_out"],
-    excludedResponsibilities: ["unapproved_cold_send"],
+    description: "Prepare owner-reviewed prospect drafts, process verified replies, and apply opt-outs.",
+    supportedOperations: ["prepare_review_drafts", "process_reply_webhook", "apply_opt_out"],
+    excludedResponsibilities: ["unapproved_cold_send", "direct_send"],
     requiresApproval: true,
     cacheEligible: false,
     dataSensitivity: "confidential",
@@ -135,8 +135,8 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
   {
     toolId: "stripe_billing",
     provider: "stripe",
-    description: "Checkout sessions, subscriptions, payments, and 48h reconciliation.",
-    supportedOperations: ["create_checkout", "reconcile_payments", "process_webhook"],
+    description: "Reconcile saved checkout sessions, verify payment events, and inspect subscription state.",
+    supportedOperations: ["reconcile_payments", "process_webhook", "inspect_subscription"],
     excludedResponsibilities: ["unauthorized_refunds"],
     requiresApproval: true,
     cacheEligible: false,
@@ -148,7 +148,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
   {
     toolId: "n8n_workflows",
     provider: "n8n",
-    description: "Event-driven background workflow orchestration with HMAC-signed webhooks.",
+    description: "Allowlisted, idempotent background jobs with HMAC-signed dispatch and completion callbacks.",
     supportedOperations: ["dispatch_job", "receive_result"],
     excludedResponsibilities: ["direct_email_send", "deal_stage_mutation"],
     requiresApproval: false,
@@ -182,85 +182,147 @@ export function buildNexusTaskPlan(objective: string): {
   const lower = objective.toLowerCase();
   const steps: PlannedTaskStep[] = [];
   let order = 1;
-
-  // Step 1: Always check internal memory / deterministic metrics first (Tier 0)
-  steps.push({
-    stepOrder: order++,
-    capabilityId: "deterministic_engine",
-    assignedAgent: "trinity_ceo",
-    tier: 0,
-    requiresApproval: false,
-    estimatedCostCents: 0,
-    description:
-      "Query Company Brain, active goals, and live database state before external calls.",
-  });
-
-  if (lower.includes("research") || lower.includes("prospect") || lower.includes("competitor")) {
+  const add = (
+    capabilityId: string,
+    assignedAgent: string,
+    tier: IntelligenceTier,
+    estimatedCostCents: number,
+    description: string,
+    requiresApproval?: boolean,
+  ) => {
+    const descriptor = getCapability(capabilityId);
+    if (!descriptor) throw new Error("Unknown capability: " + capabilityId);
     steps.push({
       stepOrder: order++,
-      capabilityId: "apify_research",
-      assignedAgent: "research_director",
-      tier: 1,
-      requiresApproval: false,
-      estimatedCostCents: 15,
-      description:
-        "Check research cache and run incremental Apify discovery only for missing records.",
+      capabilityId,
+      assignedAgent,
+      tier,
+      requiresApproval: requiresApproval ?? descriptor.requiresApproval,
+      estimatedCostCents,
+      description,
     });
+  };
+
+  add(
+    "deterministic_engine",
+    "trinity_ceo",
+    0,
+    0,
+    "Read Company Brain, customer context, active goals, permissions and live database state before external work.",
+    false,
+  );
+
+  const wantsResearch = /research|prospect|competitor|market|discover businesses|lead list/.test(lower);
+  const wantsVideo = /video|commercial|reel|cinematic|film|motion/.test(lower);
+  const wantsImage = /image|photo|photography|visual|campaign|advert|product shot/.test(lower);
+  const wantsWebsite = /website|framer|landing page|web page|site redesign/.test(lower);
+  const wantsOutreach = /email|outreach|follow.?up|reply|prospect sequence/.test(lower);
+  const wantsBilling = /billing|payment|stripe|checkout|reconcil/.test(lower);
+  const wantsAutomation = /automation|workflow|background job|n8n|orchestrat/.test(lower);
+
+  if (wantsResearch) {
+    add(
+      "apify_research",
+      "research_director",
+      1,
+      15,
+      "Check live research cache, run permitted Apify discovery, ingest the finished dataset and preserve source evidence.",
+      false,
+    );
   }
 
-  if (lower.includes("video") || lower.includes("commercial") || lower.includes("reel")) {
-    steps.push({
-      stepOrder: order++,
-      capabilityId: "neokens_inference",
-      assignedAgent: "video_director",
-      tier: 3,
-      requiresApproval: false,
-      estimatedCostCents: 8,
-      description: "Draft commercial concept, storyboard, and continuity bible.",
-    });
-    steps.push({
-      stepOrder: order++,
-      capabilityId: "ltx_video",
-      assignedAgent: "video_director",
-      tier: 3,
-      requiresApproval: true,
-      estimatedCostCents: 150,
-      description: "Render approved storyboard scenes via LTX API.",
-    });
-  } else if (lower.includes("website") || lower.includes("framer") || lower.includes("landing")) {
-    steps.push({
-      stepOrder: order++,
-      capabilityId: "framer_web",
-      assignedAgent: "website_director",
-      tier: 2,
-      requiresApproval: true,
-      estimatedCostCents: 10,
-      description:
-        "Generate sitemap/copy spec and execute supported Framer CMS sync (approval gated).",
-    });
-  } else if (lower.includes("email") || lower.includes("outreach") || lower.includes("follow")) {
-    steps.push({
-      stepOrder: order++,
-      capabilityId: "ghl_crm",
-      assignedAgent: "sales_director",
-      tier: 0,
-      requiresApproval: true,
-      estimatedCostCents: 0,
-      description: "Queue approved outreach through GoHighLevel guardrails.",
-    });
-  } else {
-    steps.push({
-      stepOrder: order++,
-      capabilityId: "neokens_inference",
-      assignedAgent: "trinity_ceo",
-      tier: 2,
-      requiresApproval: false,
-      estimatedCostCents: 5,
-      description: "Synthesize executive recommendation via Neokens V2 / Trinity Intelligence.",
-    });
+  if (wantsVideo || wantsImage || wantsWebsite) {
+    add(
+      "neokens_inference",
+      wantsVideo ? "video_director" : wantsWebsite ? "website_director" : "creative_director",
+      3,
+      8,
+      "Build a brand-aware strategy, creative brief, production plan and verifiable acceptance criteria.",
+      false,
+    );
   }
 
-  const totalEstimatedCostCents = steps.reduce((sum, s) => sum + s.estimatedCostCents, 0);
-  const requiresApproval = steps.some((s) => s.requiresApproval);
-  return { steps, totalEstimatedCostCents, requiresApproval };
+  if (wantsImage) {
+    add(
+      "fal_image",
+      "creative_director",
+      2,
+      35,
+      "Generate approved brand-aware image assets; persist results in the private customer asset library.",
+      true,
+    );
+  }
+
+  if (wantsVideo) {
+    add(
+      "ltx_video",
+      "video_director",
+      3,
+      150,
+      "Render approved storyboard scenes, persist the completed video and retain provider cost evidence.",
+      true,
+    );
+  }
+
+  if (wantsWebsite) {
+    add(
+      "framer_web",
+      "website_director",
+      2,
+      10,
+      "Prepare a complete sitemap/content handoff and perform only the supported, approval-gated Framer CMS operation.",
+      true,
+    );
+  }
+
+  if (wantsOutreach) {
+    add(
+      "ghl_crm",
+      "sales_director",
+      0,
+      0,
+      "Prepare eligible, evidence-backed outreach drafts in the owner review queue. Sending remains a separate approved action.",
+      true,
+    );
+  }
+
+  if (wantsBilling) {
+    add(
+      "stripe_billing",
+      "finance_director",
+      0,
+      0,
+      "Reconcile saved Stripe checkouts and verified payment events. Do not create new charges or issue refunds.",
+      true,
+    );
+  }
+
+  if (wantsAutomation) {
+    add(
+      "n8n_workflows",
+      "operations_director",
+      0,
+      0,
+      "Dispatch an allowlisted, idempotent background job and wait for its signed completion callback.",
+      false,
+    );
+  }
+
+  if (steps.length === 1) {
+    add(
+      "neokens_inference",
+      "trinity_ceo",
+      2,
+      5,
+      "Synthesize an executive recommendation grounded in retrieved business evidence.",
+      false,
+    );
+  }
+
+  const totalEstimatedCostCents = steps.reduce((sum, step) => sum + step.estimatedCostCents, 0);
+  return {
+    steps,
+    totalEstimatedCostCents,
+    requiresApproval: steps.some((step) => step.requiresApproval),
+  };
 }
