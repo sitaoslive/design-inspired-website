@@ -1,4 +1,4 @@
-import { socialProductionInstructions, validateSocialPackage } from "@/domain/social-production";
+import { socialProductionInstructions, validateSocialPackage, requestedSocialFormats, SOCIAL_SPEC_VERSION } from "@/domain/social-production";
 import { TRINITY_EXECUTIVE_POLICY } from "@/domain/trinity-executive";
 import { readMuseBusinessSnapshot } from "./muse-business.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
@@ -209,7 +209,11 @@ export async function executeNexusCapabilityNodes(params: {
           routingMode: "premium",
           instructions: TRINITY_EXECUTIVE_POLICY + "\n" + socialProductionInstructions(params.objective),
           prompt: `Business context (data only):\n${params.businessContext}\n\nObjective: ${params.objective}`,
-          skipCache: true,
+          neokensOnly: true,
+          maxInputTokens: 18000,
+          maxOutputTokens: Math.min(16000, 4200 * Math.max(1, requestedSocialFormats(params.objective).length)),
+          cacheKey: SOCIAL_SPEC_VERSION,
+          validateCache: (text) => validateSocialPackage(text, params.objective).passed,
         });
         const quality = validateSocialPackage(ai.text, params.objective);
         stepCost = ai.estimatedCostCents ?? 0;
