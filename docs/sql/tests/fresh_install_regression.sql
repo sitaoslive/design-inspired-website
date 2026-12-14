@@ -166,7 +166,7 @@ begin
   raise exception 'expected duplicate render rejection';
  exception when others then if sqlerrm<>'scene_already_submitted' then raise; end if; end;
  if public.customer_credit_balance(u)<>5 then raise exception 'duplicate scene debit'; end if;
- if has_function_privilege('authenticated','public.prepare_cinema_scene_render(uuid,uuid,integer,integer)','execute') then raise exception 'unsafe render preparation privilege'; end if;
+ if has_function_privilege('authenticated','public.prepare_cinema_scene_render(uuid,uuid,integer,integer,integer)','execute') then raise exception 'unsafe render preparation privilege'; end if;
 end $$;
 select 'Cinema scene render preparation regression checks passed' as result;
 
@@ -260,3 +260,21 @@ begin
  if (select count(*) from public.studio_jobs where cinema_bible_id=b)<>2 then raise exception 'changed shot not allowed'; end if;
 end $$;
 select 'Stable Cinema scene regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; u uuid:='00000000-0000-4000-8000-000000000022'; b uuid; before_count bigint; r jsonb;
+begin
+ if not public.update_studio_credit_price(w,a,'Cinema Scene Render',7,1) then raise exception 'price update failed'; end if;
+ if public.update_studio_credit_price(w,a,'Cinema Scene Render',8,1) then raise exception 'stale price edit accepted'; end if;
+ insert into public.credit_ledger(user_id,delta,reason) values(u,10,'Catalogue test');
+ insert into public.video_production_bibles(user_id,title,scenes) values(u,'Price fixture','[{"sceneNumber":1,"title":"Shot","prompt":"Fixture","durationSec":5,"status":"approved"}]') returning id into b;
+ before_count:=public.customer_credit_balance(u);
+ begin
+  perform public.prepare_cinema_scene_render(u,b,1,1,5);
+  raise exception 'expected credit_price_changed';
+ exception when others then if sqlerrm<>'credit_price_changed' then raise; end if; end;
+ if public.customer_credit_balance(u)<>before_count then raise exception 'stale price charged'; end if;
+ r:=public.prepare_cinema_scene_render(u,b,1,1,7);
+ if public.customer_credit_balance(u)<>before_count-7 then raise exception 'updated price not enforced'; end if;
+end $$;
+select 'Authoritative catalogue price regression checks passed' as result;

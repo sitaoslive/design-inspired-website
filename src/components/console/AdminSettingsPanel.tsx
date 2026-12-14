@@ -1,7 +1,7 @@
 import {useState,type FormEvent} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {getConsoleAuthHeaders} from "@/lib/console-client";
-import {getAdminSettingsFn,saveAdminOfferFn,saveAdminPlanFn,saveAdminWorkspaceFn,saveCustomerAccessFn,listAdminCustomersFn,getAdminCustomerFn,adjustAdminCustomerCreditsFn} from "@/lib/admin-settings.functions";
+import {getAdminSettingsFn,saveAdminOfferFn,saveAdminPlanFn,saveAdminWorkspaceFn,saveCustomerAccessFn,listAdminCustomersFn,getAdminCustomerFn,adjustAdminCustomerCreditsFn,saveStudioCreditPriceFn} from "@/lib/admin-settings.functions";
 
 type Settings=Awaited<ReturnType<typeof getAdminSettingsFn>>;
 type Offer=Settings["offers"][number];
@@ -14,7 +14,7 @@ function TextField({name,label,initial,type="text",required=true}:{name:string;l
  return <label className="block text-xs">{label}<input name={name} type={type} defaultValue={initial} required={required} className={field}/></label>;
 }
 function OfferEditor({offer,enabled,onSaved}:{offer?:Offer;enabled:boolean;onSaved:()=>void}){
- const save=useMutation({mutationFn:async(f:FormData)=>saveAdminOfferFn({headers:await getConsoleAuthHeaders(),data:{code:offer?.code??value(f,"code"),name:value(f,"name"),segment:value(f,"segment") as "ecommerce"|"local_premium"|"launch_startup"|"any",priceCents:cents(value(f,"price")),costCents:value(f,"cost")?cents(value(f,"cost")):null,billing:value(f,"billing") as "one_time"|"monthly",deliveryDays:value(f,"days")?Number(value(f,"days")):null,revisions:Number(value(f,"revisions")),stripePriceId:value(f,"stripe"),active:f.has("active"),create:!offer,description:value(f,"description"),deliverables:value(f,"deliverables").split("\n").map(s=>s.trim()).filter(Boolean),intakeRequirements:value(f,"intake").split("\n").map(s=>s.trim()).filter(Boolean)}}),onSuccess:onSaved});
+ const save=useMutation({mutationFn:async(f:FormData)=>saveAdminOfferFn({headers:await getConsoleAuthHeaders(),data:{revision:offer?.revision??0,code:offer?.code??value(f,"code"),name:value(f,"name"),segment:value(f,"segment") as "ecommerce"|"local_premium"|"launch_startup"|"any",priceCents:cents(value(f,"price")),costCents:value(f,"cost")?cents(value(f,"cost")):null,billing:value(f,"billing") as "one_time"|"monthly",deliveryDays:value(f,"days")?Number(value(f,"days")):null,revisions:Number(value(f,"revisions")),stripePriceId:value(f,"stripe"),active:f.has("active"),create:!offer,description:value(f,"description"),deliverables:value(f,"deliverables").split("\n").map(s=>s.trim()).filter(Boolean),intakeRequirements:value(f,"intake").split("\n").map(s=>s.trim()).filter(Boolean)}}),onSuccess:onSaved});
  return <details className="rounded-xl border border-border bg-background p-3">
   <summary className="cursor-pointer font-medium text-sm">{offer?offer.name+" · $"+(offer.priceCents/100).toFixed(2)+(offer.active?"":" · Inactive"):"＋ Create a service"}</summary>
   <form onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="mt-3 space-y-3">
@@ -39,8 +39,12 @@ function OfferEditor({offer,enabled,onSaved}:{offer?:Offer;enabled:boolean;onSav
   </form>
  </details>;
 }
+function StudioCreditEditor({price,enabled,onSaved}:{price:Settings["studioPrices"][number];enabled:boolean;onSaved:()=>void}){
+ const save=useMutation({mutationFn:async(credits:number)=>saveStudioCreditPriceFn({headers:await getConsoleAuthHeaders(),data:{operation:price.operation,credits,revision:price.revision}}),onSuccess:onSaved});
+ return <form onSubmit={e=>{e.preventDefault();save.mutate(Number(new FormData(e.currentTarget).get("credits")));}} className="rounded-lg border border-border p-3 space-y-2"><label className="block text-xs">{price.operation}<input name="credits" type="number" required min={1} max={1000} defaultValue={price.credits} disabled={!enabled||save.isPending} className={field}/></label><button disabled={!enabled||save.isPending} className={action}>Save credits</button>{save.isError&&<p role="alert" className="text-xs text-destructive">{save.error.message}</p>}{save.isSuccess&&<p role="status" className="text-xs">Saved</p>}</form>;
+}
 function PlanEditor({plan,enabled,onSaved}:{plan:Plan;enabled:boolean;onSaved:()=>void}){
- const save=useMutation({mutationFn:async(f:FormData)=>saveAdminPlanFn({headers:await getConsoleAuthHeaders(),data:{slug:plan.slug as "spark"|"director"|"studio",name:value(f,"name"),priceCents:value(f,"price")?cents(value(f,"price")):null,tagline:value(f,"tagline"),features:value(f,"features").split("\n").map(s=>s.trim()).filter(Boolean),featured:f.has("featured"),sortOrder:Number(value(f,"order"))}}),onSuccess:onSaved});
+ const save=useMutation({mutationFn:async(f:FormData)=>saveAdminPlanFn({headers:await getConsoleAuthHeaders(),data:{revision:plan.revision,slug:plan.slug as "spark"|"director"|"studio",name:value(f,"name"),priceCents:value(f,"price")?cents(value(f,"price")):null,tagline:value(f,"tagline"),features:value(f,"features").split("\n").map(s=>s.trim()).filter(Boolean),featured:f.has("featured"),sortOrder:Number(value(f,"order"))}}),onSuccess:onSaved});
  return <details className="rounded-xl border border-border bg-background p-3"><summary className="cursor-pointer font-medium text-sm">{plan.name} · {plan.priceCents===null?"Custom":"$"+(plan.priceCents/100).toFixed(2)+"/mo"}</summary>
   <form onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="mt-3 space-y-3"><fieldset disabled={!enabled||save.isPending} className="grid gap-3 sm:grid-cols-2 disabled:opacity-70">
    <TextField name="name" label="Public plan name" initial={plan.name}/><TextField name="price" label="Monthly USD (blank for custom)" initial={plan.priceCents===null?"":(plan.priceCents/100).toFixed(2)} required={false}/>
@@ -96,6 +100,7 @@ export function AdminSettingsPanel(){
   {!d.canEditCatalogue&&<p className="rounded-lg border border-border p-3 text-sm">The catalogue is shared across the platform. Set TRINITY_PLATFORM_OWNER_USER_ID to your authenticated owner user ID in server secrets to enable global pricing edits.</p>}
   {d.canEditCatalogue&&<CustomerAccessEditor/>}
   <h4 className="font-semibold">Agency services</h4><OfferEditor enabled={d.canEditCatalogue} onSaved={refresh}/>{d.offers.map(o=><OfferEditor key={JSON.stringify(o)} offer={o} enabled={d.canEditCatalogue} onSaved={refresh}/>)}
+  <h4 className="font-semibold">Studio credit prices</h4><p className="text-xs text-muted-foreground">New requests use these prices. Existing jobs and their recorded charges are unchanged.</p><div className="grid gap-2 sm:grid-cols-2">{d.studioPrices.map(p=><StudioCreditEditor key={p.operation+":"+p.revision} price={p} enabled={d.canEditCatalogue} onSaved={refresh}/>)}</div>
   <h4 className="font-semibold">Customer plans</h4><p className="text-xs text-muted-foreground">These edits update published pricing and descriptions, not Stripe subscription billing or entitlement policy.</p>{d.plans.map(p=><PlanEditor key={JSON.stringify(p)} plan={p} enabled={d.canEditCatalogue} onSaved={refresh}/>)}
  </>}</>}
  </section>;

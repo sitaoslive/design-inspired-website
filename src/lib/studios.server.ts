@@ -28,7 +28,7 @@ import {
 } from "@/services/external-adapters.server";
 import { sendTelegramAlert } from "@/services/telegram.server";
 import { sanitizeUntrustedScrapedText } from "@/services/research.server";
-import { getStudioCreditCost } from "./studio-pricing";
+import {getStudioPrice,getStudioPrices} from "./studio-prices.server";
 
 export interface BrandDnaRow {
   brand_name: string;
@@ -70,6 +70,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   assets: StudioAssetRow[];
   entitlement: CustomerEntitlement;
   mediaJobs: ExternalMediaJobRef[];
+  studioPrices:Record<string,number>;
 }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
@@ -88,11 +89,12 @@ export async function getCustomerWorkspaceExtras(): Promise<{
       db.from("studio_media_jobs").select("provider,provider_job_id,model_id").eq("user_id", userId).order("created_at", { ascending: false }).limit(25),
     ]);
 
+  const studioPrices=Object.fromEntries((await getStudioPrices(db)).map(p=>[p.operation,p.credits]));
   const planSlug = typeof planSel?.plan_slug === "string" ? planSel.plan_slug : "spark";
   const entitlement = resolvePlanEntitlement(planSlug);
 
   if (dnaErr && isMissingTableError(dnaErr)) {
-    return { brandDna: null, creditsBalance: 0, assets: [], entitlement, mediaJobs: [] };
+    return { brandDna: null, creditsBalance: 0, assets: [], entitlement, mediaJobs: [],studioPrices };
   }
 
   if (ledgerErr || planErr || dnaErr) throw new Error("Unable to verify customer credits, brand or access grant");
@@ -129,7 +131,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
 
   if (mediaJobsError && !isMissingTableError(mediaJobsError)) throw new Error("Unable to retrieve media jobs");
   const savedMediaJobs: ExternalMediaJobRef[] = (mediaJobs ?? []).flatMap(row => row.provider === "ltx_studio" || row.provider === "fal_ai" ? [{ provider: row.provider as ExternalMediaJobRef["provider"], jobId: String(row.provider_job_id), modelId: String(row.model_id), status: "saved" }] : []);
-  return { brandDna, creditsBalance, assets: mappedAssets, entitlement, mediaJobs: savedMediaJobs };
+  return { brandDna, creditsBalance, assets: mappedAssets, entitlement, mediaJobs: savedMediaJobs,studioPrices };
 }
 
 export async function saveBrandDna(input: BrandDnaRow): Promise<{ ok: boolean }> {
@@ -174,6 +176,7 @@ export async function runCustomerStudioJob(input: {
   studio: string;
   title: string;
   prompt: string;
+  expectedCredits:number;
   qualityMode?: CustomerQualityMode;
   projectId?: string;
   brandId?: string;
@@ -190,7 +193,8 @@ export async function runCustomerStudioJob(input: {
 }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
-  const creditsCost = getStudioCreditCost(input.studio);
+  const creditsCost = await getStudioPrice(db,input.studio);
+  if(input.expectedCredits!==creditsCost)throw new Error('Credit price changed. Refresh your workspace before confirming.');
 
   const extras = await getCustomerWorkspaceExtras();
   const entitlementCheck = assertStudioEntitlement(extras.entitlement, input.studio);
@@ -759,18 +763,18 @@ export async function listCinemaRenders(bibleId:string){
  const ids=(jobs??[]).map(j=>String(j.id));
  const media=ids.length?await db.from("studio_media_jobs").select("studio_job_id").eq("user_id",userId).eq("provider","ltx_studio").in("studio_job_id",ids):{data:[],error:null};
  if(media.error)throw new Error("Scene request history unavailable");
- return {configured:!!process.env["LTX_STUDIO_API_KEY"]&&!!process.env["LTX_STUDIO_ENDPOINT"],jobs:(jobs??[]).map(j=>{
+ return {renderCredits:await getStudioPrice(db,"Cinema Scene Render"),configured:!!process.env["LTX_STUDIO_API_KEY"]&&!!process.env["LTX_STUDIO_ENDPOINT"],jobs:(jobs??[]).map(j=>{
  const scene=cinemaSceneSchema.array().parse(b.scenes).find(x=>x.sceneNumber===Number(j.cinema_scene_number));
  const snap=j.cinema_render_snapshot;
  const matchesCurrent=!!scene&&(Number(j.cinema_plan_revision)===Number(b.revision)||(snap?snap.prompt===scene.prompt&&Number(snap.durationSec)===scene.durationSec&&snap.aspectRatio===b.aspect_ratio:j.prompt===scene.prompt));
  return {matchesCurrent,id:String(j.id),sceneNumber:Number(j.cinema_scene_number),revision:Number(j.cinema_plan_revision),status:String(j.status),error:j.error?String(j.error):null,url:typeof j.output_url==="string"&&j.output_url.startsWith("https://")?j.output_url:null,canPoll:j.status==="running"&&(media.data??[]).some(m=>m.studio_job_id===j.id),credits:Number(j.estimated_credits)};})};
 }
-export async function submitCinemaRender(input:{bibleId:string;sceneNumber:number;revision:number}){
+export async function submitCinemaRender(input:{bibleId:string;sceneNumber:number;revision:number;expectedCredits:number}){
  const userId=await requireCustomerUserId(),db=getConsoleAdminClient();
  await requireCinemaAccess(db,userId);
  if(!process.env["LTX_STUDIO_API_KEY"]||!process.env["LTX_STUDIO_ENDPOINT"])throw new Error("Cinema render provider is not configured. Ask your studio administrator.");
  if(!(await checkRateLimitEdge(db,"cinema-submit:"+userId,3)).allowed)throw new Error("Please wait before submitting another scene");
- const {data:p,error}=await db.rpc("prepare_cinema_scene_render",{p_user:userId,p_bible:input.bibleId,p_scene:input.sceneNumber,p_revision:input.revision});
+ const {data:p,error}=await db.rpc("prepare_cinema_scene_render",{p_user:userId,p_bible:input.bibleId,p_scene:input.sceneNumber,p_revision:input.revision,p_expected:input.expectedCredits});
  if(error||!p||typeof p.jobId!=="string")throw new Error(error?.message.includes("insufficient_credits")?"Not enough credits for this scene.":error?.message.includes("scene_already_submitted")?"This scene version already has a render. Open its history.":"Scene not ready. Save and approve the latest storyboard.");
  const jobId=String(p.jobId);
  try{

@@ -13,7 +13,7 @@ import {
 } from "@/lib/studios.functions";
 import { listCustomerProjectsFn } from "@/lib/customer-projects.functions";
 import { studios } from "@/lib/site-content";
-import { getStudioCreditCost } from "@/lib/studio-pricing";
+
 import { getRecipesForStudio } from "@/domain/creative-recipes";
 import { CinemaBiblePanel } from "@/components/studio/CinemaBiblePanel";
 
@@ -71,6 +71,7 @@ function InteractiveStudioPage() {
       return runCustomerStudioJobFn({
         data: {
           studio: selectedStudio,
+          expectedCredits:estCredits,
           title: title.trim() || `${selectedStudio} Deliverable`,
           prompt,
           qualityMode,
@@ -117,7 +118,7 @@ function InteractiveStudioPage() {
   const project=projectsQuery.data?.projects.find(p=>p.id===selectedProjectId);
   const selectedBrand=selectedProjectId?project?.brand_id:standaloneBrandId;
   const dna=selectedBrand?brandsQuery.data?.find(b=>b.id===selectedBrand):selectedProjectId&&project?.brand_name.trim().toLowerCase()!==extras?.brandDna?.brand_name.trim().toLowerCase()?null:extras?.brandDna;
-  const estCredits = getStudioCreditCost(selectedStudio);
+  const estCredits = extras?.studioPrices[selectedStudio]??0;
   const studioMeta = studios.find((s) => s.name === selectedStudio);
   const studioRecipes = getRecipesForStudio(selectedStudio);
 
@@ -270,7 +271,7 @@ function InteractiveStudioPage() {
 
           <button
             type="submit"
-            disabled={runMut.isPending || !extras || extras.creditsBalance < estCredits || !extras.entitlement.allowedStudios.includes(selectedStudio) || extras.entitlement.deliveryModel === "managed"}
+            disabled={runMut.isPending || !extras || estCredits<=0 || extras.creditsBalance < estCredits || !extras.entitlement.allowedStudios.includes(selectedStudio) || extras.entitlement.deliveryModel === "managed"}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-xs font-bold uppercase tracking-widest text-primary-foreground shadow-glow hover:bg-primary-glow disabled:opacity-60"
           >
             <Sparkles className="size-4" />
