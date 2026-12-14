@@ -204,7 +204,10 @@ export async function executeNexusCapabilityNodes(params: {
         if (error || !data || !Number.isSafeInteger(data.created)) {
           throw new Error("configuration_required: commercial draft queue unavailable");
         }
-        summary = "Prepared " + String(data.created) + " reviewable sales drafts. No outreach sent. Open Studio Console Queue to review.";
+        summary =
+          "Prepared " +
+          String(data.created) +
+          " reviewable sales drafts. No outreach sent. Open Studio Console Queue to review.";
       } else if (step.capabilityId === "deterministic_engine") {
         const evidence = await readMuseBusinessSnapshot(
           params.db,

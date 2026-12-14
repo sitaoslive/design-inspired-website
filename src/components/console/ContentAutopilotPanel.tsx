@@ -133,13 +133,13 @@ export function ContentAutopilotPanel() {
               )}
               {item.graph_id && (
                 <>
-                <p>
-                  Render request recorded.{" "}
-                  <Link to="/console/trinity" className="text-primary underline">
-                    Review NEXUS
-                  </Link>
-                </p>
-                <ContentPublicationHandoff planId={item.id} />
+                  <p>
+                    Render request recorded.{" "}
+                    <Link to="/console/trinity" className="text-primary underline">
+                      Review NEXUS
+                    </Link>
+                  </p>
+                  <ContentPublicationHandoff planId={item.id} />
                 </>
               )}
             </div>

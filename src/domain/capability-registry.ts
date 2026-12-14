@@ -109,8 +109,14 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
   {
     toolId: "ghl_crm",
     provider: "gohighlevel",
-    description: "Prepare guarded commercial drafts for the existing review queue; separately authorized CRM sending and reply handling.",
-    supportedOperations: ["prepare_reviewable_drafts", "send_approved_email", "process_reply_webhook", "apply_opt_out"],
+    description:
+      "Prepare guarded commercial drafts for the existing review queue; separately authorized CRM sending and reply handling.",
+    supportedOperations: [
+      "prepare_reviewable_drafts",
+      "send_approved_email",
+      "process_reply_webhook",
+      "apply_opt_out",
+    ],
     excludedResponsibilities: ["unapproved_cold_send"],
     requiresApproval: true,
     cacheEligible: false,

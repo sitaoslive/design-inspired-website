@@ -28,11 +28,18 @@ describe("TRINITY skill policy", () => {
     expect(draft?.steps[1]?.estimatedCostCents).toBe(0);
   });
   it("rejects research synthesis before research evidence", () => {
-    expect(validateSkillPlan(JSON.stringify({
-      skillId: "market_research",
-      summary: "Research proposal",
-      steps: [{ capabilityId: "neokens_inference", description: "Summarize" }, { capabilityId: "apify_research", description: "Research" }],
-    }))).toBeNull();
+    expect(
+      validateSkillPlan(
+        JSON.stringify({
+          skillId: "market_research",
+          summary: "Research proposal",
+          steps: [
+            { capabilityId: "neokens_inference", description: "Summarize" },
+            { capabilityId: "apify_research", description: "Research" },
+          ],
+        }),
+      ),
+    ).toBeNull();
   });
   it("rejects unknown skills, unimplemented operations and cross-skill capabilities", () => {
     expect(validateSkillPlan(proposal("admin", "fal_image"))).toBeNull();
