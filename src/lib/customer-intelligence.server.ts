@@ -66,7 +66,7 @@ async function readProfileRow(db: SupabaseClient, userId: string, brandId?: stri
     .eq("user_id", userId);
   query = brandId ? query.eq("brand_id", brandId) : query.is("brand_id", null);
   const { data, error } = await query.maybeSingle();
-  if (error) throw new Error("Customer intelligence profile unavailable. Apply migration 0044.");
+  if (error) throw new Error("Customer intelligence profile unavailable. Apply migrations 0045 and 0046.");
   return data;
 }
 async function readRecentEvents(

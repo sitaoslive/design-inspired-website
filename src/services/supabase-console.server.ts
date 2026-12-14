@@ -38,7 +38,16 @@ export function isMissingTableError(error: { code?: string; message?: string } |
   );
 }
 
-export function readJwtAssuranceLevel(token: string): string | null {
+export const SEVEN_DAYS_IDLE_SECONDS = 7 * 24 * 60 * 60;
+
+interface SessionActivityRpcClient {
+  rpc: (
+    fn: string,
+    params: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>;
+}
+
+function decodeJwtClaims(token: string): Record<string, unknown> | null {
   const payloadSegment = token.split(".")[1];
   if (!payloadSegment) return null;
 
@@ -48,10 +57,58 @@ export function readJwtAssuranceLevel(token: string): string | null {
     const binary = atob(padded);
     const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
     const claims: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    if (typeof claims !== "object" || claims === null || !("aal" in claims)) return null;
-    return typeof claims.aal === "string" ? claims.aal : null;
+    if (typeof claims !== "object" || claims === null || Array.isArray(claims)) return null;
+    return Object.fromEntries(Object.entries(claims));
   } catch {
     return null;
+  }
+}
+
+export function readJwtAssuranceLevel(token: string): string | null {
+  const claims = decodeJwtClaims(token);
+  if (!claims) return null;
+  return typeof claims["aal"] === "string" ? claims["aal"] : null;
+}
+
+export async function readJwtSessionKey(token: string): Promise<string | null> {
+  if (!token || token.split(".").length !== 3) return null;
+  const claims = decodeJwtClaims(token);
+  if (!claims) return null;
+  const seed =
+    typeof claims["session_id"] === "string" && claims["session_id"].trim()
+      ? `sid:${claims["session_id"].trim()}`
+      : `tok:${token}`;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function enforceSessionInactivity(
+  db: SupabaseClient | SessionActivityRpcClient,
+  userId: string,
+  token: string,
+): Promise<void> {
+  if (process.env["ENFORCE_IDLE_SESSION_TIMEOUT"] === "false") return;
+  const sessionKey = await readJwtSessionKey(token);
+  if (!sessionKey) {
+    throw new Error("Unauthorized: invalid session");
+  }
+  const { data, error } = await db.rpc("touch_user_session_activity", {
+    p_user: userId,
+    p_session_key: sessionKey,
+    p_idle_seconds: SEVEN_DAYS_IDLE_SECONDS,
+  });
+  if (error) {
+    const missingFn =
+      error.code === "42883" ||
+      error.code === "PGRST202" ||
+      Boolean(error.message && /does not exist|Could not find the function/i.test(error.message));
+    if (missingFn && process.env["ENFORCE_IDLE_SESSION_TIMEOUT"] !== "true") {
+      return;
+    }
+    throw new Error("Unable to verify session activity. Apply migration 0044 and retry.");
+  }
+  if (data !== true) {
+    throw new Error("Session expired due to 7 days of inactivity. Please sign in again.");
   }
 }
 
@@ -71,6 +128,8 @@ export async function requireWorkspaceMember(): Promise<AuthenticatedWorkspaceCo
   if (userErr || !userData.user) {
     throw new Error("Unauthorized: invalid session");
   }
+
+  await enforceSessionInactivity(db, userData.user.id, token);
 
   const { data: member, error: memberErr } = await db
     .from("workspace_members")

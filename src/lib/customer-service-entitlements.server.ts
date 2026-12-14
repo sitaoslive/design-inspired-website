@@ -18,7 +18,7 @@ async function readEntitlements(db: EntitlementDb, userId: string): Promise<Cont
   const { data, error } = await db.rpc("customer_service_entitlement_summary", {
     p_user: userId,
   });
-  if (error) throw new Error("Customer service entitlements unavailable. Apply migration 0045.");
+  if (error) throw new Error("Customer service entitlements unavailable. Apply migration 0046.");
   return (data ?? []).map((row) => ({
     id: String(row.id),
     serviceKey: String(row.service_key),

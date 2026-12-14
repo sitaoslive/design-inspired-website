@@ -4,12 +4,13 @@
 
 Apply Supabase migrations in order through:
 
-1. `20260101000044_trinity_operating_system.sql`
-2. `20260101000045_trinity_completion.sql`
+1. `20260101000044_session_inactivity_policy.sql` (mainline)
+2. `20260101000045_trinity_operating_system.sql`
+3. `20260101000046_trinity_completion.sql`
 
 For an existing environment, apply only migrations that have not already run. Back up the database and run the SQL regression checks in staging first. `docs/sql/ALL_MIGRATIONS_COMBINED.sql` is a fresh-install bundle, not an incremental production patch.
 
-Migration 0045:
+Migration 0045 creates the Trinity operating-system tables and supporting service/creative-memory infrastructure. Migration 0046:
 - Adds the ninth Trinity DNA dimension (`brand`) to the intelligence event constraint.
 - Adds query indexes used by project-scoped intelligence and private media retrieval.
 - Reasserts that customer media is stored in the private `customer-assets` bucket.

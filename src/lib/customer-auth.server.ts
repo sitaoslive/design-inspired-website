@@ -1,5 +1,8 @@
 import { getRequest } from "@tanstack/react-start/server";
-import { getConsoleAdminClient } from "@/services/supabase-console.server";
+import {
+  enforceSessionInactivity,
+  getConsoleAdminClient,
+} from "@/services/supabase-console.server";
 
 export async function requireCustomerUserId(): Promise<string> {
   const request = getRequest();
@@ -13,5 +16,6 @@ export async function requireCustomerUserId(): Promise<string> {
   if (error || !data.user) {
     throw new Error("Invalid session");
   }
+  await enforceSessionInactivity(db, data.user.id, token);
   return data.user.id;
 }

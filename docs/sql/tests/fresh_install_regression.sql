@@ -541,3 +541,40 @@ begin
  if public.customer_credit_balance(u)<>20 then raise exception 'duplicate cumulative refund reversed again'; end if;
 end $$;
 select 'Customer refund credit reversal regression checks passed' as result;
+
+reset role;
+grant select, insert, update, delete on public.studio_media_jobs, public.user_session_activity to service_role;
+set role service_role;
+do $$
+declare
+ u1 uuid := '00000000-0000-4000-8000-000000000021';
+ u2 uuid := '00000000-0000-4000-8000-000000000022';
+ sk text := repeat('a', 64);
+begin
+ if to_regclass('public.studio_media_jobs') is null or to_regclass('public.user_session_activity') is null then
+  raise exception 'missing 0043/0044 hardening tables';
+ end if;
+ if has_function_privilege('authenticated', 'public.touch_user_session_activity(uuid,text,integer)', 'execute') then
+  raise exception 'unsafe authenticated privilege on touch_user_session_activity';
+ end if;
+ if has_table_privilege('authenticated', 'public.user_session_activity', 'select') then
+  raise exception 'unsafe authenticated privilege on user_session_activity';
+ end if;
+ if not public.touch_user_session_activity(u1, sk, 604800) then
+  raise exception 'initial session activity touch failed';
+ end if;
+ if public.touch_user_session_activity(u2, sk, 604800) then
+  raise exception 'cross-user session key hijack was not rejected';
+ end if;
+ if not public.touch_user_session_activity(u1, repeat('b', 64), 604800) then
+  raise exception 'second valid session touch failed';
+ end if;
+ update public.user_session_activity set last_active_at = now() - interval '8 days' where session_key = repeat('b', 64);
+ if public.touch_user_session_activity(u1, repeat('b', 64), 604800) then
+  raise exception '8-day idle session was not expired';
+ end if;
+ if exists (select 1 from public.user_session_activity where session_key = repeat('b', 64)) then
+  raise exception 'expired session row was not pruned';
+ end if;
+end $$;
+select 'Media job ownership and 7-day idle session regression checks passed' as result;

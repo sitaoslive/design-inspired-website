@@ -11,6 +11,14 @@ export interface IncrementalResearchResult {
   datasetId?: string;
 }
 
+export interface ResearchReuseCheck {
+  reused: boolean;
+  source: "existing_db" | "cache" | "miss";
+  existingMatches: number;
+  cacheFingerprint: string;
+  message: string;
+}
+
 type JsonRecord = Record<string, unknown>;
 
 function asRecord(value: unknown): JsonRecord {
@@ -40,6 +48,64 @@ function readRunReferences(value: unknown): { runId: string | null; datasetId: s
 export function sanitizeUntrustedScrapedText(raw: string): string {
   const withoutScripts = raw.replace(new RegExp("<script[^>]*>.*?</script>", "gis"), "");
   return redactSensitiveContext(withoutScripts).slice(0, 4000);
+}
+
+/**
+ * Shared reuse check for prospect acquisition workflows. This keeps the existing
+ * console prospect flow compatible with the richer persisted Apify-run pipeline.
+ */
+export async function findReusableResearch(params: {
+  db: SupabaseClient;
+  workspaceId: string;
+  segment: string;
+  query: string;
+  city?: string | undefined;
+  limit: number;
+}): Promise<ResearchReuseCheck> {
+  const { data: existing, error: existingError } = await params.db
+    .from("prospects")
+    .select("id")
+    .eq("workspace_id", params.workspaceId)
+    .eq("segment", params.segment)
+    .limit(params.limit);
+  if (existingError) throw new Error("Could not verify existing prospect coverage");
+
+  const count = existing?.length ?? 0;
+  const cacheFingerprint = `research:${params.segment}:${params.query.trim().toLowerCase()}:${(params.city ?? "").toLowerCase()}`;
+  if (count >= params.limit) {
+    return {
+      reused: true,
+      source: "existing_db",
+      existingMatches: count,
+      cacheFingerprint,
+      message: `Skipped external research: ${count} matching ${params.segment} prospects already in database.`,
+    };
+  }
+
+  const { data: cacheHit, error: cacheError } = await params.db
+    .from("ai_cache_metadata")
+    .select("expires_at")
+    .eq("workspace_id", params.workspaceId)
+    .eq("fingerprint", cacheFingerprint)
+    .maybeSingle();
+  if (cacheError) throw new Error("Research cache unavailable");
+  if (cacheHit && new Date(String(cacheHit.expires_at)).getTime() > Date.now()) {
+    return {
+      reused: true,
+      source: "cache",
+      existingMatches: count,
+      cacheFingerprint,
+      message: "Skipped external research: fresh 24h research cache entry exists.",
+    };
+  }
+
+  return {
+    reused: false,
+    source: "miss",
+    existingMatches: count,
+    cacheFingerprint,
+    message: "No fresh cached research found.",
+  };
 }
 
 function collectSearchRows(value: unknown, output: JsonRecord[] = [], depth = 0): JsonRecord[] {

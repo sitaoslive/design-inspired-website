@@ -89,7 +89,7 @@ function Index() {
         </div>
         <div className="relative mx-auto w-full max-w-7xl px-5">
           <p className="eyebrow animate-rise">— AI creative production by Trinity AD</p>
-          <h1 className="mt-5 font-display text-[clamp(3rem,9vw,8.5rem)] leading-[0.9]">
+          <h1 className="mt-5 max-w-full break-words font-display text-[clamp(2.15rem,8.4vw,8.5rem)] leading-[0.9]">
             <span className="block animate-rise" style={{ animationDelay: "120ms" }}>
               Your imagination.
             </span>
