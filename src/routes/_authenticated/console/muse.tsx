@@ -187,9 +187,11 @@ function MuseAssistantPage() {
                 <div key={g.id} className="rounded-xl border border-border bg-background p-3 text-xs space-y-2">
                   <p className="font-medium">{g.objective}</p>
                   <p className="text-muted-foreground">
-                    Status: <strong className="text-primary">{g.status}</strong> · Est.{" "}
+                    Status: <strong className="text-primary">{g.status==="waiting_provider"?"Waiting for provider result":g.status.replaceAll("_"," ")}</strong> · Est.{" "}
                     {formatUsdFromCents(g.estimated_cost_cents)}
                   </p>
+                  {g.result_summary && <details><summary className="cursor-pointer text-primary">Execution details</summary><p className="mt-2 whitespace-pre-wrap break-words text-muted-foreground">{g.result_summary}</p></details>}
+                  {g.status==="waiting_provider"&&<p className="text-muted-foreground">Submitted, not completed. Budget remains reserved until reconciliation. Do not submit again.</p>}
                   {g.status === "awaiting_approval" && (
                     <div className="flex gap-2">
                       <button
@@ -202,6 +204,7 @@ function MuseAssistantPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={decideMut.isPending}
                         onClick={() => decideMut.mutate({ graphId: g.id, decision: "cancel" })}
                         className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-[11px]"
                       >
