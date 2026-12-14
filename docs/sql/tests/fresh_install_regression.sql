@@ -336,3 +336,24 @@ begin
  if public.customer_studio_allowed(u,'Cinema Studio') or not public.customer_studio_allowed(u,'Image Studio') then raise exception 'editable studio permissions ignored'; end if;
 end $$;
 select 'Editable plan entitlement regression checks passed' as result;
+
+do $$
+declare u uuid:='00000000-0000-4000-8000-000000000022'; a uuid:='00000000-0000-4000-8000-000000000021'; b uuid; asset uuid; v integer;
+begin
+ insert into public.customer_brands(user_id,brand_name) values(u,'Creative feedback fixture') returning id into b;
+ insert into public.studio_assets(user_id,brand_id,studio,title,asset_type,content_text) values(u,b,'Image Studio','Draft','text','Generated content') returning id into asset;
+ begin
+  perform public.review_studio_asset(a,asset,0,'approved','brand','Foreign review');
+  raise exception 'expected asset isolation';
+ exception when others then if sqlerrm<>'asset_unavailable' then raise; end if; end;
+ v:=public.review_studio_asset(u,asset,0,'approved','brand','Natural light');
+ if v<>1 or not exists(select 1 from public.studio_assets where id=asset and reuse_scope='brand' and creative_feedback='Natural light') then raise exception 'creative preference not saved'; end if;
+ begin
+  perform public.review_studio_asset(u,asset,0,'rejected','none','Stale');
+  raise exception 'expected stale review';
+ exception when others then if sqlerrm<>'review_changed' then raise; end if; end;
+ v:=public.review_studio_asset(u,asset,1,'rejected','none','Do not reuse');
+ if v<>2 or (select count(*) from public.studio_asset_review_history where asset_id=asset)<>2 then raise exception 'creative feedback history missing'; end if;
+ if has_table_privilege('authenticated','public.studio_asset_review_history','insert') then raise exception 'unsafe memory write'; end if;
+end $$;
+select 'Confirmed creative memory regression checks passed' as result;

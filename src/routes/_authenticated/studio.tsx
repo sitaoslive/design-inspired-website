@@ -1,3 +1,4 @@
+import {CreativeFeedbackPanel} from "@/components/studio/CreativeFeedbackPanel";
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -419,6 +420,7 @@ function InteractiveStudioPage() {
                   </button>
                 </div>
               </div>
+              <CreativeFeedbackPanel key={asset.id+":"+asset.reviewRevision} asset={asset}/>
               {asset.content_text && (
                 <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 font-sans text-xs text-muted-foreground">
                   {asset.content_text}
