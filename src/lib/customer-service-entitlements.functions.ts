@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { customerServiceKeys } from "@/domain/customer-service-entitlements";
 import {
-  customerServiceKeys,
   listAdminCustomerServiceEntitlements,
   listCustomerServiceEntitlements,
   saveCustomerServiceEntitlement,

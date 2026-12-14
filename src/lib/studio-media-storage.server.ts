@@ -127,10 +127,8 @@ export async function persistStudioProviderMedia(params: {
   });
   if (!response.ok) throw new Error("Provider media download failed");
 
-  const contentType = (response.headers.get("content-type") ?? "")
-    .split(";")[0]
-    .trim()
-    .toLowerCase();
+  const rawContentType = (response.headers.get("content-type") ?? "").split(";")[0] ?? "";
+  const contentType = rawContentType.trim().toLowerCase();
   const format = mediaFormats[contentType];
   if (!format) throw new Error("Provider returned an unsupported media type");
   if (params.provider === "ltx_studio" && format.type !== "video")

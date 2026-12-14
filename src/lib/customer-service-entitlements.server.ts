@@ -14,6 +14,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+type ServiceEntitlementSummaryRow = {
+  id: string;
+  service_key: string;
+  allowance_units: number;
+  used_units: number;
+  remaining_units: number;
+  period_unit: string;
+  expires_at: string | null;
+  reason: string;
+};
+
 async function readEntitlements(
   db: EntitlementDb,
   userId: string,
@@ -27,7 +38,7 @@ async function readEntitlements(
     p_user: userId,
   });
   if (error) throw new Error("Customer service entitlements unavailable. Apply migration 0046.");
-  return (data ?? []).map((row) => ({
+  return (data ?? []).map((row: ServiceEntitlementSummaryRow) => ({
     id: String(row.id),
     serviceKey: String(row.service_key),
     allowanceUnits: Number(row.allowance_units),

@@ -28,6 +28,17 @@ const intelligenceDimensions: IntelligenceDimension[] = [
   "commercial",
   "experience",
 ];
+export type CustomerIntelligenceJsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | CustomerIntelligenceJsonValue[]
+  | { [key: string]: CustomerIntelligenceJsonValue };
+export type CustomerIntelligenceJsonObject = {
+  [key: string]: CustomerIntelligenceJsonValue;
+};
+
 type IntelligenceEvent = {
   signal_type: string;
   dimension: string;
@@ -38,10 +49,33 @@ type IntelligenceEvent = {
   created_at: string;
 };
 
-function parseObject(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? Object.fromEntries(Object.entries(value))
-    : {};
+function toJsonValue(value: unknown): CustomerIntelligenceJsonValue | undefined {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (Array.isArray(value)) {
+    return value
+      .map(toJsonValue)
+      .filter((entry): entry is CustomerIntelligenceJsonValue => entry !== undefined);
+  }
+  if (value !== null && typeof value === "object") {
+    const result: CustomerIntelligenceJsonObject = {};
+    for (const [key, entry] of Object.entries(value)) {
+      const parsed = toJsonValue(entry);
+      if (parsed !== undefined) result[key] = parsed;
+    }
+    return result;
+  }
+  return undefined;
+}
+
+function parseObject(value: unknown): CustomerIntelligenceJsonObject {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return {};
+  const result: CustomerIntelligenceJsonObject = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const parsed = toJsonValue(entry);
+    if (parsed !== undefined) result[key] = parsed;
+  }
+  return result;
 }
 function readProfile(value: unknown): CustomerIntelligenceProfile {
   return customerIntelligenceProfileSchema.parse(parseObject(value));
@@ -154,6 +188,10 @@ export async function getCustomerIntelligenceProfile(brandId?: string) {
     updatedAt: typeof row?.updated_at === "string" ? row.updated_at : null,
   };
 }
+
+export type CustomerIntelligenceProfileResult = Awaited<
+  ReturnType<typeof getCustomerIntelligenceProfile>
+>;
 
 export async function saveCustomerIntelligenceProfile(input: {
   brandId?: string;

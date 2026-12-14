@@ -23,7 +23,13 @@ export const saveCustomerIntelligenceProfileFn = createServerFn({ method: "POST"
       })
       .parse(d),
   )
-  .handler(({ data }) => saveCustomerIntelligenceProfile(data));
+  .handler(({ data }) =>
+    saveCustomerIntelligenceProfile({
+      expectedRevision: data.expectedRevision,
+      profile: data.profile,
+      ...(data.brandId ? { brandId: data.brandId } : {}),
+    }),
+  );
 
 export const resetCustomerIntelligenceProfileFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
@@ -34,4 +40,9 @@ export const resetCustomerIntelligenceProfileFn = createServerFn({ method: "POST
       })
       .parse(d),
   )
-  .handler(({ data }) => resetCustomerIntelligenceProfile(data));
+  .handler(({ data }) =>
+    resetCustomerIntelligenceProfile({
+      expectedRevision: data.expectedRevision,
+      ...(data.brandId ? { brandId: data.brandId } : {}),
+    }),
+  );

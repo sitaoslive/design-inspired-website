@@ -291,7 +291,7 @@ export async function syncApifyResearchRun(params: {
 }> {
   const { data: run, error } = await params.db
     .from("research_runs")
-    .select("id,provider_run_id,dataset_id,cache_fingerprint,status")
+    .select("id,provider_run_id,dataset_id,cache_fingerprint,status,records_ingested")
     .eq("workspace_id", params.workspaceId)
     .eq("provider_run_id", params.runId)
     .maybeSingle();

@@ -6,7 +6,10 @@ import {
   resetCustomerIntelligenceProfileFn,
   saveCustomerIntelligenceProfileFn,
 } from "@/lib/customer-intelligence.functions";
-import type { CustomerIntelligenceProfile } from "@/lib/customer-intelligence.server";
+import type {
+  CustomerIntelligenceProfile,
+  CustomerIntelligenceProfileResult,
+} from "@/lib/customer-intelligence.server";
 
 const fields: Array<{ key: keyof CustomerIntelligenceProfile; title: string; hint: string }> = [
   {
@@ -77,7 +80,7 @@ export function CustomerIntelligencePanel({
 }) {
   const queryClient = useQueryClient();
   const queryKey = ["customer-intelligence", brandId ?? "primary"];
-  const query = useQuery({
+  const query = useQuery<CustomerIntelligenceProfileResult>({
     queryKey,
     queryFn: async () =>
       getCustomerIntelligenceProfileFn({
