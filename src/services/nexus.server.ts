@@ -3,6 +3,7 @@ import { TRINITY_EXECUTIVE_POLICY } from "@/domain/trinity-executive";
 import { readMuseBusinessSnapshot } from "./muse-business.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import {
   buildNexusTaskPlan,
   getCapability,
@@ -201,12 +202,13 @@ export async function executeNexusCapabilityNodes(params: {
           p_actor: params.userId,
           p_limit: 5,
         });
-        if (error || !data || !Number.isSafeInteger(data.created)) {
+        const drafts = z.object({ created: z.number().int().min(0).max(5) }).safeParse(data);
+        if (error || !drafts.success) {
           throw new Error("configuration_required: commercial draft queue unavailable");
         }
         summary =
           "Prepared " +
-          String(data.created) +
+          String(drafts.data.created) +
           " reviewable sales drafts. No outreach sent. Open Studio Console Queue to review.";
       } else if (step.capabilityId === "deterministic_engine") {
         const evidence = await readMuseBusinessSnapshot(
