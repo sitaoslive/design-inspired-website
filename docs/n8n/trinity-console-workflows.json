@@ -1,5 +1,5 @@
 {
-  "name": "Trinity Studio Console — Master Webhook Router",
+  "name": "Trinity Studio Console — Unconfigured Workflow Scaffold",
   "nodes": [
     {
       "parameters": {
@@ -12,7 +12,10 @@
       "name": "Webhook: research.run",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [220, 180]
+      "position": [
+        220,
+        180
+      ]
     },
     {
       "parameters": {
@@ -25,75 +28,55 @@
       "name": "Webhook: demo.generate",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [220, 380]
+      "position": [
+        220,
+        380
+      ]
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={\"accepted\": true}",
+        "responseBody": "={\"accepted\": false, \"error\": \"workflow_not_implemented\"}",
         "options": {
-          "responseCode": 202
+          "responseCode": 503
         }
       },
       "id": "respond-202",
-      "name": "Respond 202 Accepted",
+      "name": "Configuration Required",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [480, 280]
-    },
-    {
-      "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst secret = $env.N8N_HMAC_SECRET;\nconst item = $input.first().json;\nconst payload = JSON.stringify({\n  event_id: `n8n-${Date.now()}`,\n  job_id: item.job_id,\n  status: 'succeeded',\n  attempt: 1,\n  output: item.output || {}\n});\nconst t = Math.floor(Date.now() / 1000);\nconst v1 = crypto.createHmac('sha256', secret).update(`${t}.${payload}`).digest('hex');\nreturn [{ json: { payload, signature: `t=${t},v1=${v1}` } }];"
-      },
-      "id": "sign-callback",
-      "name": "Sign Callback (X-Trinity-Signature)",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [740, 280]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{$env.TRINITY_CONSOLE_URL}}/api/v1/webhooks/n8n",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-trinity-signature",
-              "value": "={{$json.signature}}"
-            },
-            {
-              "name": "content-type",
-              "value": "application/json"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "string",
-        "body": "={{$json.payload}}"
-      },
-      "id": "post-callback",
-      "name": "POST /api/v1/webhooks/n8n",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [1000, 280]
+      "position": [
+        480,
+        280
+      ]
     }
   ],
   "connections": {
     "Webhook: research.run": {
-      "main": [[{ "node": "Respond 202 Accepted", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Configuration Required",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     },
     "Webhook: demo.generate": {
-      "main": [[{ "node": "Respond 202 Accepted", "type": "main", "index": 0 }]]
-    },
-    "Respond 202 Accepted": {
-      "main": [[{ "node": "Sign Callback (X-Trinity-Signature)", "type": "main", "index": 0 }]]
-    },
-    "Sign Callback (X-Trinity-Signature)": {
-      "main": [[{ "node": "POST /api/v1/webhooks/n8n", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Configuration Required",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1"
-  }
+  },
+  "active": false
 }
