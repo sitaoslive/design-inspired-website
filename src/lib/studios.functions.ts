@@ -42,6 +42,7 @@ export const runCustomerStudioJobFn = createServerFn({ method: "POST" })
         prompt: z.string().trim().min(5).max(8000),
         qualityMode: z.enum(["FAST", "PRO", "CINEMA"]).default("PRO"),
         projectId: z.string().uuid().optional(),
+        brandId:z.string().uuid().optional(),
       })
       .parse(d),
   )
@@ -52,6 +53,7 @@ export const runCustomerStudioJobFn = createServerFn({ method: "POST" })
       prompt: data.prompt,
       qualityMode: data.qualityMode,
       ...(data.projectId ? { projectId: data.projectId } : {}),
+      ...(data.brandId?{brandId:data.brandId}:{}),
     }),
   );
 
