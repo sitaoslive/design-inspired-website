@@ -278,6 +278,14 @@ export async function runNexusOrchestration(params: {
   }
 
   const promise = (async (): Promise<NexusExecutionOutcome> => {
+    if (params.mode === "EXECUTE") {
+      const { error: recoveryError } = await params.db.rpc("recover_expired_nexus_work", {
+        p_workspace: params.workspaceId,
+        p_now: new Date().toISOString(),
+        p_limit: 25,
+      });
+      if (recoveryError) throw new Error("NEXUS recovery could not run. Apply migration 20260101000045 before executing tasks.");
+    }
     const plan = buildNexusTaskPlan(params.objective);
 
     // PLAN mode returns structured plan without initiating external actions.
