@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { verifyHmac } from "@/lib/hmac";
+import { readBoundedRequestText } from "@/lib/http.server";
 import { n8nWebhookSchema } from "@/lib/console-schemas";
 import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { logEvent, newRequestId } from "@/lib/logger";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
     handlers: {
       POST: async ({ request }: { request: Request }) => {
         const requestId = newRequestId();
-        const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+        const ip = (request.headers.get("cf-connecting-ip")?.trim() || "unknown").slice(0, 64);
         const db = getConsoleAdminClient();
         if (!(await checkRateLimitEdge(db, `n8n:${ip}`, 60)).allowed) {
           return Response.json(
@@ -27,7 +28,22 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
           );
         }
 
-        const raw = await request.text();
+        let raw: string;
+        try {
+          const body = await readBoundedRequestText(request, 1_048_576);
+          if (body === null) {
+            return Response.json(
+              { error: { code: "payload_too_large", request_id: requestId } },
+              { status: 413 },
+            );
+          }
+          raw = body;
+        } catch {
+          return Response.json(
+            { error: { code: "invalid_body", request_id: requestId } },
+            { status: 400 },
+          );
+        }
         const secret = process.env["N8N_HMAC_SECRET"] ?? "";
         const sig = request.headers.get("x-trinity-signature");
 

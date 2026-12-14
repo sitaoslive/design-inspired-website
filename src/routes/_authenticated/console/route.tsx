@@ -1,4 +1,5 @@
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, BarChart3, Brain, Cpu, Kanban, ListChecks, Sparkles, Users } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
@@ -6,6 +7,12 @@ import { fetchConsoleHeaderFn } from "@/lib/console.functions";
 import { ConsoleGlobalSearch } from "@/components/console/ConsoleGlobalSearch";
 
 export const Route = createFileRoute("/_authenticated/console")({
+  beforeLoad: async () => {
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (!error && data.nextLevel === "aal2" && data.currentLevel !== "aal2") {
+      throw redirect({ to: "/account" });
+    }
+  },
   component: ConsoleShell,
   head: () => ({
     meta: [
