@@ -109,7 +109,7 @@ export async function inspectRenderedSamples(input: {
   const inserted = await db.from("studio_jobs").insert({
     id,
     user_id: userId,
-    studio: "Image Studio",
+    studio: "Social Visual QA",
     prompt: "Rendered visual quality inspection: " + input.renderId,
     provider: "neokens",
     model,

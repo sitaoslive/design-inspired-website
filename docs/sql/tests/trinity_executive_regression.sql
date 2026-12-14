@@ -281,3 +281,15 @@ begin
  if not has_table_privilege('authenticated','public.studio_jobs','select') or not has_table_privilege('service_role','public.studio_assets','update') then raise exception 'studio evidence access broken'; end if;
 end $$;
 select 'TRINITY studio evidence authority regression passed' as result;
+
+\ir ../migrations/20260101000065_internal_studio_job_accounting.sql
+do $$
+declare u uuid:='00000000-0000-4000-8000-000000000021';
+begin
+ insert into public.studio_jobs(user_id,studio,prompt,model,provider,estimated_credits,status) values(u,'Social Production Batch','fixture','production-batch','internal',0,'queued'),(u,'Social Visual QA','fixture','vision-fixture','neokens',0,'running'),(u,'Social Picture Master','fixture','fal-ai/ffmpeg-api/compose','fal_ai',0,'running'),(u,'Instagram Publisher','fixture','instagram_graph','meta_instagram',0,'queued');
+ begin
+ insert into public.studio_jobs(user_id,studio,prompt,model,provider,estimated_credits,status) values(u,'Image Studio','fixture','fal-fixture','fal_ai',0,'running');
+ raise exception 'expected credit_price_changed';
+ exception when others then if sqlerrm<>'credit_price_changed' then raise; end if; end;
+end $$;
+select 'TRINITY internal workflow records and billable credit pricing regression passed' as result;

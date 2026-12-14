@@ -124,7 +124,7 @@ export async function queueSocialProduction(input: {
     output_text: JSON.stringify(state),
     model: "production-batch",
     provider: "internal",
-    estimated_credits: total,
+    estimated_credits: 0,
     status: "queued",
   });
   if (error && error.code !== "23505") throw new Error("Unable to queue production");
