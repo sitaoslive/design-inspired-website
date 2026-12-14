@@ -14,6 +14,7 @@ export interface CapabilityDescriptor {
   maxRetries: number;
   executionType: "sync" | "async_job" | "webhook";
   defaultTier: IntelligenceTier;
+  defaultEstimatedCostCents: number;
 }
 
 export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
@@ -35,6 +36,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 0,
     executionType: "sync",
     defaultTier: 0,
+    defaultEstimatedCostCents: 0,
   },
   {
     toolId: "neokens_inference",
@@ -53,6 +55,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 2,
     executionType: "sync",
     defaultTier: 2,
+    defaultEstimatedCostCents: 5,
   },
   {
     toolId: "ltx_video",
@@ -66,6 +69,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 1,
     executionType: "async_job",
     defaultTier: 3,
+    defaultEstimatedCostCents: 150,
   },
   {
     toolId: "fal_image",
@@ -79,6 +83,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 1,
     executionType: "async_job",
     defaultTier: 2,
+    defaultEstimatedCostCents: 35,
   },
   {
     toolId: "apify_research",
@@ -92,6 +97,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 1,
     executionType: "async_job",
     defaultTier: 1,
+    defaultEstimatedCostCents: 15,
   },
   {
     toolId: "framer_web",
@@ -105,6 +111,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 1,
     executionType: "webhook",
     defaultTier: 2,
+    defaultEstimatedCostCents: 10,
   },
   {
     toolId: "ghl_crm",
@@ -118,6 +125,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 3,
     executionType: "sync",
     defaultTier: 0,
+    defaultEstimatedCostCents: 0,
   },
   {
     toolId: "gmail_inbox",
@@ -131,6 +139,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 1,
     executionType: "sync",
     defaultTier: 2,
+    defaultEstimatedCostCents: 0,
   },
   {
     toolId: "stripe_billing",
@@ -144,6 +153,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 2,
     executionType: "sync",
     defaultTier: 0,
+    defaultEstimatedCostCents: 0,
   },
   {
     toolId: "n8n_workflows",
@@ -157,6 +167,7 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
     maxRetries: 3,
     executionType: "webhook",
     defaultTier: 0,
+    defaultEstimatedCostCents: 0,
   },
 ];
 

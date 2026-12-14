@@ -14,6 +14,7 @@ import {
   runLtxStudioRender,
 } from "./external-adapters.server";
 import { runIncrementalResearch } from "./research.server";
+import { planNexusObjective } from "./nexus-planner.server";
 import { dispatchN8nJob, type N8nJobKind } from "./n8n.server";
 import { reconcileWorkspaceStripeCheckouts } from "./stripe.server";
 
@@ -321,40 +322,27 @@ export async function runNexusOrchestration(params: {
   }
 
   const promise = (async (): Promise<NexusExecutionOutcome> => {
-    const plan = buildNexusTaskPlan(params.objective);
+    const planning = params.mode === "ASK" ? null : await planNexusObjective({
+      db: params.db,
+      workspaceId: params.workspaceId,
+      userId: params.userId,
+      objective: params.objective,
+    });
+    const plan = planning?.plan ?? buildNexusTaskPlan(params.objective);
 
-    // PLAN mode returns structured plan without initiating external actions.
+    // PLAN mode returns the model-validated allowlisted plan without executing it.
     if (params.mode === "PLAN") {
-      const ai = await executeIntelligentTask({
-        db: params.db,
-        workspaceId: params.workspaceId,
-        userId: params.userId,
-        agentId: "trinity_ceo",
-        taskCategory: "strategic_reasoning",
-        routingMode: "balanced",
-        instructions:
-          "You are MUSE, the personal executive assistant of Trinity AI. Develop a concise, structured execution plan using the provided Company Context and Proposed Steps. Do not execute external actions. Never invent numbers not in context.",
-        prompt: `Context:\n${params.businessContext}\n\nProposed Steps:\n${plan.steps.map((s) => `${s.stepOrder}. [${s.capabilityId}] ${s.description}`).join("\n")}\n\nObjective: ${params.objective}`,
-        cacheNamespace: "muse_plan",
-        cacheKey: JSON.stringify([
-          "plan-v2",
-          params.userId,
-          params.objective,
-          params.businessContext,
-        ]),
-      });
-
       return {
         graphId: null,
         mode: "PLAN",
         status: "planned",
-        answer: ai.text,
+        answer: planning?.summary ?? "NEXUS prepared a safe plan from the capability registry.",
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,
         requiresApproval: plan.requiresApproval,
-        modelId: ai.modelId,
-        provider: ai.provider,
-        cacheHit: ai.cacheHit,
+        modelId: planning?.modelId ?? "deterministic_fallback",
+        provider: planning?.provider ?? "nexus",
+        cacheHit: planning?.cacheHit ?? false,
       };
     }
 
@@ -420,9 +408,9 @@ export async function runNexusOrchestration(params: {
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,
         requiresApproval: true,
-        modelId: "deterministic_engine",
-        provider: "nexus",
-        cacheHit: false,
+        modelId: planning?.modelId ?? "deterministic_fallback",
+        provider: planning?.provider ?? "nexus",
+        cacheHit: planning?.cacheHit ?? false,
       };
     }
 
