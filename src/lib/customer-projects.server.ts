@@ -15,6 +15,7 @@ export interface CustomerProjectRow {
   user_id: string;
   title: string;
   brand_name: string;
+  brand_id: string | null;
   best_fit_studio: string;
   goals: string;
   plan_json: CustomerPlanJson;
@@ -110,6 +111,7 @@ export async function listCustomerProjects(): Promise<{
     user_id: String(row.user_id),
     title: String(row.title),
     brand_name: String(row.brand_name),
+    brand_id: typeof row.brand_id==="string"?row.brand_id:null,
     best_fit_studio: String(row.best_fit_studio),
     goals: String(row.goals ?? ""),
     plan_json: parsePlanJson(row.plan_json),
@@ -124,6 +126,7 @@ export async function listCustomerProjects(): Promise<{
 export async function createCustomerProject(input: {
   title: string;
   brandName: string;
+  brandId?: string | undefined;
   bestFitStudio: string;
   goals: string;
   recommendedStudios?: readonly string[] | undefined;
@@ -131,6 +134,12 @@ export async function createCustomerProject(input: {
 }): Promise<{ id: string }> {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
+  let brandName=input.brandName;
+  if(input.brandId){
+    const {data:brand,error}=await db.from("customer_brands").select("brand_name").eq("id",input.brandId).eq("user_id",userId).single();
+    if(error||!brand)throw new Error("Brand unavailable");
+    brandName=String(brand.brand_name);
+  }
   const progress = defaultStudioProgress(input.recommendedStudios);
 
   const { data, error } = await db
@@ -138,7 +147,8 @@ export async function createCustomerProject(input: {
     .insert({
       user_id: userId,
       title: input.title,
-      brand_name: input.brandName,
+      brand_name: brandName,
+      brand_id:input.brandId??null,
       best_fit_studio: input.bestFitStudio,
       goals: input.goals,
       plan_json: input.planJson ?? {},
