@@ -43,3 +43,4 @@ jobs:
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d trinity_fresh -v ON_ERROR_STOP=1 -f /tmp/trinity-sql/tests/business_assistant_access_regression.sql
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d trinity_fresh -v ON_ERROR_STOP=1 -f /tmp/trinity-sql/tests/customer_daily_intelligence_regression.sql
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d trinity_fresh -v ON_ERROR_STOP=1 -f /tmp/trinity-sql/tests/customer_specialist_drafts_regression.sql
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d trinity_fresh -v ON_ERROR_STOP=1 -f /tmp/trinity-sql/tests/owner_revenue_pilot_regression.sql

@@ -1,3 +1,4 @@
+import { OwnerRevenuePilotPanel } from "@/components/console/OwnerRevenuePilotPanel";
 import { MuseBusinessPanel } from "@/components/console/MuseBusinessPanel";
 import { NexusExecutionPanel } from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
@@ -102,6 +103,7 @@ function MuseAssistantPage() {
         </div>
       </div>
 
+      <OwnerRevenuePilotPanel />
       <MuseBusinessPanel
         conversationId={
           newThread ? undefined : (selectedConvId ?? state?.activeConversationId ?? undefined)

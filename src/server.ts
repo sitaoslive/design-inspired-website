@@ -90,6 +90,10 @@ export default {
         const { runCustomerDailyCron } = await import("./lib/customer-daily-cron.server");
         return withSecurityHeaders(await runCustomerDailyCron(request));
       }
+      if (new URL(request.url).pathname === "/api/v1/internal/owner-revenue") {
+        const { runOwnerRevenueCron } = await import("./lib/owner-revenue-cron.server");
+        return withSecurityHeaders(await runOwnerRevenueCron(request));
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
