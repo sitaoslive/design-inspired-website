@@ -54,6 +54,10 @@ import {
 } from "./console-brain.server";
 import {
   approvePortalDeliverable,
+  submitProjectIntake,
+  getOwnerProjectIntake,
+  acceptProjectIntake,
+  revokeProjectPortal,
   getPortalProjectByToken,
   submitPortalRevisionRequest,
 } from "./portal.server";
@@ -254,3 +258,8 @@ export const getIntegrationSetupFn = createServerFn({ method: "GET" }).handler(a
 
 export const getDailyOperationsReviewFn=createServerFn({method:"GET"}).handler(()=>getDailyOperationsReview());
 export const runDailyOperationsReviewFn=createServerFn({method:"POST"}).handler(()=>runDailyOperationsReview());
+
+export const submitProjectIntakeFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({token:z.string().regex(/^[a-f0-9]{64}$/),brief:z.string().trim().min(1).max(5000),answers:z.array(z.string().trim().min(1).max(2000)).max(30),expectedVersion:z.number().int().min(0)}).parse(d)).handler(({data})=>submitProjectIntake(data));
+export const getOwnerProjectIntakeFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({projectId:z.string().uuid()}).parse(d)).handler(({data})=>getOwnerProjectIntake(data.projectId));
+export const acceptProjectIntakeFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({projectId:z.string().uuid(),version:z.number().int().positive()}).parse(d)).handler(({data})=>acceptProjectIntake(data.projectId,data.version));
+export const revokeProjectPortalFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({projectId:z.string().uuid()}).parse(d)).handler(({data})=>revokeProjectPortal(data.projectId));
