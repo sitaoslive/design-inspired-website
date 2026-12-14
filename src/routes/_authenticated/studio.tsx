@@ -369,7 +369,7 @@ function InteractiveStudioPage() {
         </div>
       </div>
 
-      {selectedStudio === "Cinema Studio" && <CinemaBiblePanel />}
+      {selectedStudio === "Cinema Studio" && extras?.entitlement.allowedStudios.includes("Cinema Studio") && (!selectedProjectId||!!project) && <CinemaBiblePanel key={selectedBrand||"primary"} brandId={selectedBrand||undefined}/>}
 
       {!!extras?.mediaJobs.length && <section className="rounded-2xl border border-border bg-card p-5 space-y-3">
         <h2 className="font-display text-2xl">Saved render jobs</h2>

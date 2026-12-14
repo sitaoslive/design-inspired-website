@@ -1,7 +1,10 @@
+import {visualProfileSchema} from "@/domain/visual-reference";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   createCustomerProductionBible,
+  listCinemaPlans,
+  saveCinemaScene,
   deleteCustomerAsset,
   extractBrandDnaFromWebsite,
   getCustomerWorkspaceExtras,
@@ -69,6 +72,8 @@ export const createCustomerBibleFn = createServerFn({ method: "POST" })
         title: z.string().trim().min(1).max(200),
         aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
         brief: z.string().trim().min(5).max(4000),
+        brandId:z.string().uuid().optional(),
+        referenceIds:z.array(z.string().uuid()).max(6).optional(),
         visualIdentity: z.object({
           characterIdentity: z.string().max(500).default(""),
           productIdentity: z.string().max(500).default(""),
@@ -130,6 +135,7 @@ export const uploadBrandMaterialFn = createServerFn({ method: "POST" })
         fileName: z.string().min(1).max(120),
         mimeType: z.string().min(1).max(80),
         base64Data: z.string().min(1).max(6_990_508),
+        visualProfile:visualProfileSchema.optional(),
         brandId:z.string().uuid().optional(),
       })
       .parse(d),
@@ -144,3 +150,6 @@ export const saveBrandDiscoveryFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => saveBrandDiscovery(data));
 
 export const listBrandMaterialsFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({brandId:z.string().uuid().optional()}).parse(d)).handler(({data})=>listBrandMaterials(data.brandId));
+
+export const listCinemaPlansFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({brandId:z.string().uuid().optional()}).parse(d)).handler(({data})=>listCinemaPlans(data.brandId));
+export const saveCinemaSceneFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({bibleId:z.string().uuid(),sceneNumber:z.number().int().min(1).max(20),revision:z.number().int().positive(),prompt:z.string().trim().min(1).max(8000),durationSec:z.number().int().min(1).max(60),approved:z.boolean()}).parse(d)).handler(({data})=>saveCinemaScene(data));

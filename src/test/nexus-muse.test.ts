@@ -62,7 +62,8 @@ describe("NEXUS Capability Registry, Task Planning & Security Policies", () => {
       { sceneNumber: 1, title: "S1", prompt: "Opening", durationSec: 5, status: "planned" },
       { sceneNumber: 2, title: "S2", prompt: "Product", durationSec: 5, status: "planned" },
     ]);
-    expect(chained[1]?.startFrameRef).toBe(chained[0]?.endFrameRef);
+    expect(chained[1]?.startFrameRef).toBeUndefined();
+    expect(chained[0]?.endFrameRef).toBeUndefined();
 
     const bad = evaluateDeterministicAssetQuality({
       studio: "Cinema Studio",

@@ -1,244 +1,32 @@
-import { useMutation } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import { Film, RefreshCw } from "lucide-react";
-import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { createCustomerBibleFn, regenerateCustomerSceneFn } from "@/lib/studios.functions";
-
-interface SceneItem {
-  sceneNumber: number;
-  title: string;
-  prompt: string;
-  durationSec: number;
-  startFrameRef?: string | undefined;
-  endFrameRef?: string | undefined;
-  status: string;
-  rejectionReason?: string | undefined;
+import {useState} from "react";
+import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
+import {getConsoleAuthHeaders} from "@/lib/console-client";
+import {createCustomerBibleFn,listCinemaPlansFn,saveCinemaSceneFn,listBrandMaterialsFn} from "@/lib/studios.functions";
+import type {CinemaScene} from "@/domain/cinema-plan";
+const field="w-full rounded-xl border border-border bg-background p-3 text-sm";
+const button="rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50";
+function SceneEditor({scene,bibleId,revision,refresh}:{scene:CinemaScene;bibleId:string;revision:number;refresh:()=>Promise<void>}){
+ const [prompt,setPrompt]=useState(scene.prompt),[duration,setDuration]=useState(scene.durationSec);
+ const save=useMutation({mutationFn:async(approved:boolean)=>saveCinemaSceneFn({headers:await getConsoleAuthHeaders(),data:{bibleId,sceneNumber:scene.sceneNumber,revision,prompt,durationSec:duration,approved}}),onSuccess:refresh});
+ return <div className="rounded-xl border border-border bg-background p-4 space-y-2"><h4 className="font-semibold">{scene.sceneNumber}. {scene.title}</h4><p className="text-xs text-muted-foreground">{scene.status==="approved"?"Storyboard approved":"Storyboard needs review"} · Not a rendered scene</p><label className="block text-xs">Shot direction<textarea rows={5} value={prompt} onChange={e=>setPrompt(e.target.value)} className={field}/></label><label className="block text-xs">Duration (seconds)<input type="number" min={1} max={60} value={duration} onChange={e=>setDuration(Number(e.target.value))} className={field}/></label><div className="flex flex-wrap gap-2"><button type="button" className="rounded-full border px-3 py-2 text-xs" disabled={save.isPending} onClick={()=>save.mutate(false)}>Save draft</button><button type="button" className={button} disabled={save.isPending} onClick={()=>save.mutate(true)}>Approve storyboard scene</button></div>{save.isError&&<p role="alert" className="text-xs text-destructive">{save.error.message}</p>}</div>;
 }
-
-export function CinemaBiblePanel() {
-  const [title, setTitle] = useState("");
-  const [aspectRatio, setAspectRatio] = useState<"16:9" | "9:16" | "1:1">("16:9");
-  const [brief, setBrief] = useState("");
-  const [characterIdentity, setCharacterIdentity] = useState("");
-  const [productIdentity, setProductIdentity] = useState("");
-  const [environment, setEnvironment] = useState("");
-  const [lighting, setLighting] = useState("Anamorphic warm key light, deep shadows");
-  const [colorGrading, setColorGrading] = useState("Trinity dark obsidian & amber highlights");
-  const [cameraLanguage, setCameraLanguage] = useState("35mm slow dolly push-in");
-
-  const [bibleId, setBibleId] = useState<string | null>(null);
-  const [scenes, setScenes] = useState<SceneItem[]>([]);
-  const [regenUsed, setRegenUsed] = useState(0);
-  const [regenBudget, setRegenBudget] = useState(3);
-  const [feedbackByScene, setFeedbackByScene] = useState<Record<number, string>>({});
-
-  const createMut = useMutation({
-    mutationFn: async () => {
-      const headers = await getConsoleAuthHeaders();
-      return createCustomerBibleFn({
-        data: {
-          title: title.trim() || "Commercial Production Bible",
-          aspectRatio,
-          brief: brief.trim(),
-          visualIdentity: {
-            characterIdentity,
-            productIdentity,
-            environment,
-            lighting,
-            colorGrading,
-            cameraLanguage,
-          },
-        },
-        headers,
-      });
-    },
-    onSuccess: (res) => {
-      setBibleId(res.id);
-      setScenes(res.scenes);
-      setRegenUsed(0);
-    },
-  });
-
-  const regenMut = useMutation({
-    mutationFn: async (sceneNumber: number) => {
-      if (!bibleId) {
-        throw new Error("Create a production bible first.");
-      }
-      const headers = await getConsoleAuthHeaders();
-      return regenerateCustomerSceneFn({
-        data: {
-          bibleId,
-          sceneNumber,
-          feedback: feedbackByScene[sceneNumber] ?? "Tighten continuity and lighting match",
-        },
-        headers,
-      });
-    },
-    onSuccess: (res) => {
-      setScenes(res.scenes);
-      setRegenUsed(res.regenerationsUsed);
-      setRegenBudget(res.regenerationBudget);
-    },
-  });
-
-  function onCreate(e: FormEvent) {
-    e.preventDefault();
-    if (!brief.trim()) return;
-    createMut.mutate();
-  }
-
-  return (
-    <div className="rounded-2xl border border-border bg-card p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="eyebrow">— Cinema Continuity Engine</p>
-          <h2 className="font-display text-2xl">Production Bible &amp; Scene Continuity</h2>
-        </div>
-        {bibleId && (
-          <span className="rounded-full border border-border bg-background px-3 py-1 font-mono text-xs text-muted-foreground">
-            Regenerations: {regenUsed} / {regenBudget}
-          </span>
-        )}
-      </div>
-
-      <form onSubmit={onCreate} className="grid gap-4 md:grid-cols-2">
-        <input
-          type="text"
-          placeholder="Campaign / Commercial Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
-        />
-        <div className="flex gap-2">
-          {(["16:9", "9:16", "1:1"] as const).map((ratio) => (
-            <button
-              key={ratio}
-              type="button"
-              onClick={() => setAspectRatio(ratio)}
-              className={`flex-1 rounded-xl border px-3 py-2 font-mono text-xs ${
-                aspectRatio === ratio
-                  ? "border-primary bg-primary/15 text-primary"
-                  : "border-border text-muted-foreground"
-              }`}
-            >
-              {ratio}
-            </button>
-          ))}
-        </div>
-
-        <input
-          type="text"
-          placeholder="Character identity (wardrobe, features)"
-          value={characterIdentity}
-          onChange={(e) => setCharacterIdentity(e.target.value)}
-          className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
-        />
-        <input
-          type="text"
-          placeholder="Product identity (materials, finish, scale)"
-          value={productIdentity}
-          onChange={(e) => setProductIdentity(e.target.value)}
-          className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
-        />
-        <input
-          type="text"
-          placeholder="Environment / location"
-          value={environment}
-          onChange={(e) => setEnvironment(e.target.value)}
-          className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
-        />
-        <input
-          type="text"
-          placeholder="Lighting &amp; color grading"
-          value={`${lighting} · ${colorGrading}`}
-          onChange={(e) => {
-            setLighting(e.target.value);
-            setColorGrading("");
-          }}
-          className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
-        />
-        <input
-          type="text"
-          placeholder="Camera language"
-          value={cameraLanguage}
-          onChange={(e) => setCameraLanguage(e.target.value)}
-          className="md:col-span-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
-        />
-        <textarea
-          required
-          rows={3}
-          placeholder="Commercial brief &amp; scene beats…"
-          value={brief}
-          onChange={(e) => setBrief(e.target.value)}
-          className="md:col-span-2 rounded-xl border border-border bg-background px-4 py-3 text-sm"
-        />
-
-        {createMut.isError && (
-          <p className="md:col-span-2 text-sm text-destructive">{createMut.error.message}</p>
-        )}
-
-        <div className="md:col-span-2">
-          <button
-            type="submit"
-            disabled={createMut.isPending}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-primary-foreground shadow-glow hover:bg-primary-glow disabled:opacity-60"
-          >
-            <Film className="size-4" />
-            {createMut.isPending ? "Building Production Bible…" : "Generate Production Bible"}
-          </button>
-        </div>
-      </form>
-
-      {regenMut.isError && <p className="text-sm text-destructive">{regenMut.error.message}</p>}
-
-      {scenes.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {scenes.map((scene) => (
-            <div
-              key={scene.sceneNumber}
-              className="rounded-xl border border-border bg-background p-4 space-y-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs text-primary">
-                  SCENE {scene.sceneNumber} · {scene.title} · {scene.durationSec}s
-                </span>
-                <span className="font-mono text-[11px] uppercase text-muted-foreground">
-                  {scene.status}
-                </span>
-              </div>
-              <p className="text-sm">{scene.prompt}</p>
-              {(scene.startFrameRef || scene.endFrameRef) && (
-                <p className="font-mono text-[11px] text-muted-foreground">
-                  Frames: {scene.startFrameRef ?? "start"} → {scene.endFrameRef ?? "end"}
-                </p>
-              )}
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  placeholder="Targeted regeneration feedback…"
-                  value={feedbackByScene[scene.sceneNumber] ?? ""}
-                  onChange={(e) =>
-                    setFeedbackByScene((prev) => ({
-                      ...prev,
-                      [scene.sceneNumber]: e.target.value,
-                    }))
-                  }
-                  className="flex-1 rounded-lg border border-border bg-card px-3 py-1.5 text-xs"
-                />
-                <button
-                  type="button"
-                  disabled={regenMut.isPending || regenUsed >= regenBudget}
-                  onClick={() => regenMut.mutate(scene.sceneNumber)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs hover:border-primary disabled:opacity-50"
-                >
-                  <RefreshCw className="size-3.5" />
-                  Regenerate
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+export function CinemaBiblePanel({brandId}:{brandId?:string|undefined}){
+ const qc=useQueryClient(),data=brandId?{brandId}:{},key=["cinema-plans",brandId??"primary"];
+ const [title,setTitle]=useState(""),[brief,setBrief]=useState(""),[ratio,setRatio]=useState<"16:9"|"9:16"|"1:1">("16:9"),[selected,setSelected]=useState(""),[refs,setRefs]=useState<string[]>([]);
+ const [identity,setIdentity]=useState({characterIdentity:"",productIdentity:"",environment:"",lighting:"",colorGrading:"",cameraLanguage:""});
+ const plans=useQuery({queryKey:key,queryFn:async()=>listCinemaPlansFn({headers:await getConsoleAuthHeaders(),data})});
+ const materials=useQuery({queryKey:["brand-materials",brandId??"primary"],queryFn:async()=>listBrandMaterialsFn({headers:await getConsoleAuthHeaders(),data})});
+ const refresh=async()=>{await qc.invalidateQueries({queryKey:key});};
+ const create=useMutation({mutationFn:async()=>createCustomerBibleFn({headers:await getConsoleAuthHeaders(),data:{...data,title:title.trim()||"Commercial storyboard",brief,aspectRatio:ratio,visualIdentity:identity,referenceIds:refs}}),onSuccess:async(r)=>{setSelected(r.id);await refresh();}});
+ const active=plans.data?.find(p=>p.id===selected);
+ return <section className="rounded-2xl border border-border bg-card p-5 space-y-4"><p className="eyebrow">— Cinema production workspace</p><h2 className="font-display text-2xl">Your film storyboard</h2><p className="text-sm text-muted-foreground">Build an editable four-scene production draft from your brief and selected reference observations. This local planning step uses no AI tokens. It does not render video.</p>
+ {plans.isPending&&<p role="status">Loading saved plans…</p>}{plans.isError&&<p role="alert" className="text-destructive text-sm">{plans.error.message}</p>}
+ <label className="block text-sm">Open saved plan<select value={selected} onChange={e=>setSelected(e.target.value)} className={field}><option value="">New film</option>{plans.data?.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+ {!active&&<form onSubmit={e=>{e.preventDefault();create.mutate();}} className="space-y-3"><label className="block text-sm">Film title<input value={title} onChange={e=>setTitle(e.target.value)} className={field}/></label><label className="block text-sm">What should this film achieve?<textarea required minLength={5} maxLength={4000} rows={4} value={brief} onChange={e=>setBrief(e.target.value)} className={field}/></label><label className="block text-sm">Format<select value={ratio} onChange={e=>setRatio(e.target.value as typeof ratio)} className={field}><option value="16:9">Landscape</option><option value="9:16">Vertical</option><option value="1:1">Square</option></select></label>
+ <details><summary className="cursor-pointer text-sm">Advanced creative direction</summary><div className="grid gap-2 sm:grid-cols-2">{Object.entries(identity).map(([k,v])=><label key={k} className="block text-xs">{k.replace(/([A-Z])/g," $1")}<input maxLength={300} value={v} onChange={e=>setIdentity(prev=>({...prev,[k]:e.target.value}))} className={field}/></label>)}</div></details>
+ <h3 className="font-semibold text-sm">Visual references (optional)</h3>{materials.isError&&<p role="alert" className="text-xs text-destructive">{materials.error.message}</p>}
+ {materials.data?.filter(f=>f.profile).map(f=><label key={f.profile!.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={refs.includes(f.profile!.id)} disabled={refs.length>=6&&!refs.includes(f.profile!.id)} onChange={e=>setRefs(prev=>e.target.checked?[...prev,f.profile!.id]:prev.filter(id=>id!==f.profile!.id))}/>{f.name}</label>)}
+ <button className={button} disabled={create.isPending||plans.isError||plans.isPending}>{create.isPending?"Saving…":"Create storyboard"}</button>{create.isError&&<p role="alert" className="text-destructive text-sm">{create.error.message}</p>}</form>}
+ {active&&<><h3 className="font-semibold">{active.title} · {active.aspectRatio}</h3><p className="text-sm">{active.scenes.filter(s=>s.status==="approved").length}/{active.scenes.length} storyboard scenes approved · {active.scenes.reduce((sum,s)=>sum+s.durationSec,0)} seconds planned</p><p className="text-xs text-muted-foreground">{active.referenceIds.length} saved reference associations. Rendering and final assembly require separate provider execution.</p><div className="grid gap-3 md:grid-cols-2">{active.scenes.map(scene=><SceneEditor key={active.id+":"+active.revision+":"+scene.sceneNumber} scene={scene} bibleId={active.id} revision={active.revision} refresh={refresh}/>)}</div></>}
+ </section>;
 }

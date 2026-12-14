@@ -1,3 +1,5 @@
+import {cinemaSceneSchema} from "@/domain/cinema-plan";
+import {visualProfileSchema,type VisualProfile} from "@/domain/visual-reference";
 import { mapCustomerBrand } from "./customer-brands.server";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { getRequest } from "@tanstack/react-start/server";
@@ -384,16 +386,30 @@ export async function createCustomerProductionBible(input: {
   aspectRatio: string;
   visualIdentity: VisualIdentitySpec;
   brief: string;
+  brandId?:string|undefined;
+  referenceIds?:string[]|undefined;
 }) {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
+  await requireCinemaAccess(db,userId);
+  if(input.brandId){const {data,error}=await db.from("customer_brands").select("id").eq("id",input.brandId).eq("user_id",userId).single();if(error||!data)throw new Error("Brand unavailable");}
+  const ids=[...new Set(input.referenceIds??[])];
+  let referenceContext="";
+  if(ids.length){
+   const q=db.from("brand_reference_profiles").select("id,file_name,width,height,palette,brightness").eq("user_id",userId).in("id",ids);
+   const {data,error}=await (input.brandId?q.eq("brand_id",input.brandId):q.is("brand_id",null));
+   if(error||data?.length!==ids.length)throw new Error("Reference unavailable for this brand");
+   referenceContext="\nSelected image observations (client-side sampling, not confirmed identity): "+JSON.stringify(data);
+  }
   return createProductionBible({
     db,
     userId,
     title: input.title,
     aspectRatio: input.aspectRatio,
     visualIdentity: input.visualIdentity,
-    brief: input.brief,
+    brief: input.brief+referenceContext,
+    brandId:input.brandId,
+    referenceIds:ids,
   });
 }
 
@@ -404,6 +420,7 @@ export async function regenerateCustomerBibleScene(input: {
 }) {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
+  await requireCinemaAccess(db,userId);
   return regenerateSingleBibleScene({
     db,
     userId,
@@ -630,6 +647,7 @@ export async function uploadBrandMaterial(input: {
   mimeType: string;
   base64Data: string;
   brandId?:string|undefined;
+  visualProfile?:VisualProfile|undefined;
 }): Promise<{ ok: boolean; path: string; note: string }> {
   const userId = await requireCustomerUserId();
   if (!ALLOWED_BRAND_MIME.has(input.mimeType)) {
@@ -656,6 +674,11 @@ export async function uploadBrandMaterial(input: {
     throw new Error("File could not be saved to private storage. Check brand-materials bucket configuration.");
   }
 
+  if(input.visualProfile&&input.mimeType.startsWith("image/")){
+    const profile=visualProfileSchema.parse(input.visualProfile);
+    const {error:profileError}=await db.from("brand_reference_profiles").insert({user_id:userId,brand_id:input.brandId??null,storage_path:storagePath,file_name:safeName,width:profile.width,height:profile.height,palette:profile.palette,brightness:profile.brightness});
+    if(profileError)return {ok:true,path:storagePath,note:"File saved privately, but visual profile was not recorded. Check migration 0023."};
+  }
   return {
     ok: true,
     path: storagePath,
@@ -668,7 +691,10 @@ export async function listBrandMaterials(brandId?:string){
  const db=getConsoleAdminClient();
  if(brandId){const {data,error}=await db.from("customer_brands").select("id").eq("id",brandId).eq("user_id",userId).single();if(error||!data)throw new Error("Brand unavailable");}
  const folders=brandId?[userId+"/"+brandId]:[userId+"/primary",userId];
- const result:{name:string;url:string}[]=[];
+ const owned=db.from("brand_reference_profiles").select("id,storage_path,width,height,palette,brightness").eq("user_id",userId);
+ const {data:profiles,error:profileError}=await (brandId?owned.eq("brand_id",brandId):owned.is("brand_id",null));
+ if(profileError)throw new Error("Reference profiles unavailable. Check migration 0023.");
+ const result:{name:string;url:string;profile:(VisualProfile&{id:string})|null}[]=[];
  for(const folder of folders){
   const {data,error}=await db.storage.from("brand-materials").list(folder,{limit:100,sortBy:{column:"name",order:"asc"}});
   if(error)throw new Error("Brand materials unavailable");
@@ -676,8 +702,36 @@ export async function listBrandMaterials(brandId?:string){
    if(!file.id||!file.name||file.name.includes("/"))continue;
    const {data:link,error:linkError}=await db.storage.from("brand-materials").createSignedUrl(folder+"/"+file.name,300);
    if(linkError||!link?.signedUrl)throw new Error("Could not prepare private file access");
-   result.push({name:file.name.replace(/^[a-f0-9-]{36}_|^\d+_/,""),url:link.signedUrl});
+   const row=profiles?.find(p=>p.storage_path===folder+"/"+file.name);
+   result.push({name:file.name.replace(/^[a-f0-9-]{36}_|^\d+_/,""),url:link.signedUrl,profile:row?{...visualProfileSchema.parse(row),id:String(row.id)}:null});
   }
  }
  return result;
+}
+
+async function requireCinemaAccess(db:ReturnType<typeof getConsoleAdminClient>,userId:string){
+ const {data,error}=await db.from("customer_access_grants").select("plan_slug").eq("user_id",userId).gt("expires_at",new Date().toISOString()).maybeSingle();
+ if(error)throw new Error("Could not verify Cinema access");
+ const allowed=assertStudioEntitlement(resolvePlanEntitlement(data?.plan_slug),"Cinema Studio");
+ if(!allowed.allowed)throw new Error(allowed.reason);
+}
+export async function listCinemaPlans(brandId?:string){
+ const userId=await requireCustomerUserId(),db=getConsoleAdminClient();
+ await requireCinemaAccess(db,userId);
+ const query=db.from("video_production_bibles").select("id,title,aspect_ratio,scenes,regeneration_budget,regenerations_used,revision,reference_ids").eq("user_id",userId).order("updated_at",{ascending:false}).limit(50);
+ const {data,error}=await (brandId?query.eq("brand_id",brandId):query.is("brand_id",null));
+ if(error)throw new Error("Saved cinema plans unavailable");
+ return (data??[]).map(p=>({id:String(p.id),title:String(p.title),aspectRatio:String(p.aspect_ratio),scenes:cinemaSceneSchema.array().parse(p.scenes),regenerationsUsed:Number(p.regenerations_used),regenerationBudget:Number(p.regeneration_budget),revision:Number(p.revision),referenceIds:(Array.isArray(p.reference_ids)?p.reference_ids:[]).map(String)}));
+}
+export async function saveCinemaScene(input:{bibleId:string;sceneNumber:number;revision:number;prompt:string;durationSec:number;approved:boolean}){
+ const userId=await requireCustomerUserId(),db=getConsoleAdminClient();
+ await requireCinemaAccess(db,userId);
+ const {data,error}=await db.from("video_production_bibles").select("scenes,revision").eq("id",input.bibleId).eq("user_id",userId).single();
+ if(error||!data||Number(data.revision)!==input.revision)throw new Error("Plan changed. Reload before editing.");
+ const scenes=cinemaSceneSchema.array().parse(data.scenes),scene=scenes.find(s=>s.sceneNumber===input.sceneNumber);
+ if(!scene)throw new Error("Scene unavailable");
+ scene.prompt=input.prompt;scene.durationSec=input.durationSec;scene.status=input.approved?"approved":"planned";
+ const {data:saved,error:saveError}=await db.from("video_production_bibles").update({scenes,revision:input.revision+1,updated_at:new Date().toISOString()}).eq("id",input.bibleId).eq("user_id",userId).eq("revision",input.revision).select("id").maybeSingle();
+ if(saveError||!saved)throw new Error("Plan changed. Reload before editing.");
+ return {ok:true};
 }

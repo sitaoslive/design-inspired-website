@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { executeIntelligentTask } from "./trinity-intelligence.server";
+import {buildCinemaDraft,cinemaSceneSchema} from "@/domain/cinema-plan";
 
 export interface SceneSpec {
   sceneNumber: number;
@@ -22,16 +22,7 @@ export interface VisualIdentitySpec {
 }
 
 export function chainSceneContinuityFrames(scenes: readonly SceneSpec[]): SceneSpec[] {
-  return scenes.map((scene, idx) => {
-    const prev = idx > 0 ? scenes[idx - 1] : undefined;
-    const inheritedStart =
-      scene.startFrameRef ?? (prev?.endFrameRef ? prev.endFrameRef : `scene_${idx}_end_frame`);
-    return {
-      ...scene,
-      startFrameRef: idx === 0 ? scene.startFrameRef : inheritedStart,
-      endFrameRef: scene.endFrameRef ?? `scene_${scene.sceneNumber}_end_frame`,
-    };
-  });
+  return scenes.map((scene,idx)=>({...scene,startFrameRef:scene.startFrameRef??(idx>0?scenes[idx-1]?.endFrameRef:undefined)}));
 }
 
 export function evaluateDeterministicAssetQuality(input: {
@@ -64,30 +55,17 @@ export async function createProductionBible(params: {
   aspectRatio: string;
   visualIdentity: VisualIdentitySpec;
   brief: string;
+  brandId?:string|undefined;
+  referenceIds?:string[]|undefined;
 }): Promise<{ id: string; scenes: SceneSpec[] }> {
-  const ai = await executeIntelligentTask({
-    db: params.db,
-    userId: params.userId,
-    taskCategory: "scriptwriting",
-    routingMode: "premium",
-    instructions: `Create a 4-scene commercial storyboard for "${params.title}" (${params.aspectRatio}). Keep strict continuity with:\n- Character: ${params.visualIdentity.characterIdentity}\n- Product: ${params.visualIdentity.productIdentity}\n- Environment: ${params.visualIdentity.environment}\n- Lighting: ${params.visualIdentity.lighting}\n- Color Grading: ${params.visualIdentity.colorGrading}\n- Camera: ${params.visualIdentity.cameraLanguage}\nFormat each scene clearly as Scene 1..4.`,
-    prompt: params.brief,
-  });
-
-  const baseScenes: SceneSpec[] = [1, 2, 3, 4].map((n) => ({
-    sceneNumber: n,
-    title: `Scene ${n}`,
-    prompt: `${params.visualIdentity.cameraLanguage}, ${params.visualIdentity.lighting}, ${params.visualIdentity.colorGrading} — Part ${n} of ${params.title}: ${ai.text.slice((n - 1) * 180, n * 180) || params.brief.slice(0, 120)}`,
-    durationSec: 5,
-    status: "planned",
-  }));
-
-  const chained = chainSceneContinuityFrames(baseScenes);
+  const chained:SceneSpec[]=buildCinemaDraft(params.brief,Object.entries(params.visualIdentity).map(([key,value])=>key+": "+value).join("\n"));
 
   const { data, error } = await params.db
     .from("video_production_bibles")
     .insert({
       user_id: params.userId,
+      brand_id:params.brandId??null,
+      reference_ids:params.referenceIds??[],
       title: params.title,
       aspect_ratio: params.aspectRatio,
       visual_identity: params.visualIdentity,
@@ -124,47 +102,13 @@ export async function regenerateSingleBibleScene(params: {
     throw new Error(`Regeneration budget exhausted (${used}/${budget}).`);
   }
 
-  const rawScenes: unknown[] = Array.isArray(bible.scenes) ? bible.scenes : [];
-  const scenes: SceneSpec[] = rawScenes
-    .filter((s: unknown): s is Record<string, unknown> => typeof s === "object" && s !== null)
-    .map((s: Record<string, unknown>, idx: number) => ({
-      sceneNumber: typeof s["sceneNumber"] === "number" ? s["sceneNumber"] : idx + 1,
-      title: typeof s["title"] === "string" ? s["title"] : `Scene ${idx + 1}`,
-      prompt: typeof s["prompt"] === "string" ? s["prompt"] : "",
-      durationSec: typeof s["durationSec"] === "number" ? s["durationSec"] : 5,
-      startFrameRef: typeof s["startFrameRef"] === "string" ? s["startFrameRef"] : undefined,
-      endFrameRef: typeof s["endFrameRef"] === "string" ? s["endFrameRef"] : undefined,
-      status: "planned",
-    }));
-
-  const target = scenes.find((s) => s.sceneNumber === params.sceneNumber);
-  if (!target) throw new Error("Scene not found");
-
-  const ai = await executeIntelligentTask({
-    db: params.db,
-    userId: params.userId,
-    taskCategory: "scriptwriting",
-    routingMode: "premium",
-    instructions: "Refine this single commercial scene prompt while preserving continuity.",
-    prompt: `Original scene: ${target.prompt}\nOwner/Customer feedback: ${params.feedback}`,
-  });
-
-  target.prompt = ai.text.slice(0, 800);
-  target.rejectionReason = params.feedback;
-  const chained = chainSceneContinuityFrames(scenes);
-
-  await params.db
-    .from("video_production_bibles")
-    .update({
-      scenes: chained,
-      regenerations_used: used + 1,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", params.bibleId);
-
-  return {
-    scenes: chained,
-    regenerationsUsed: used + 1,
-    regenerationBudget: budget,
-  };
+  const scenes=cinemaSceneSchema.array().parse(bible.scenes);
+  const target=scenes.find(s=>s.sceneNumber===params.sceneNumber);
+  if(!target)throw new Error("Scene not found");
+  target.prompt=(target.prompt+"\nRevision direction: "+params.feedback).slice(0,8000);
+  target.status="planned";
+  delete target.rejectionReason;
+  const {data:saved,error:saveError}=await params.db.from("video_production_bibles").update({scenes,regenerations_used:used+1,revision:Number(bible.revision)+1,updated_at:new Date().toISOString()}).eq("id",params.bibleId).eq("user_id",params.userId).eq("revision",bible.revision).select("id").maybeSingle();
+  if(saveError||!saved)throw new Error("Scene changed. Reload the saved production plan.");
+  return {scenes,regenerationsUsed:used+1,regenerationBudget:budget};
 }
