@@ -1,17 +1,18 @@
+import { CustomerBusinessWorkspace } from "@/components/business/CustomerBusinessWorkspace";
 import { AccountProjectsSection } from "@/components/studio/AccountProjectsSection";
 import { CustomerBillingPanel } from "@/components/studio/CustomerBillingPanel";
+import { CustomerIntelligencePanel } from "@/components/studio/CustomerIntelligencePanel";
 import { AccountSecurityPanel } from "@/components/studio/AccountSecurityPanel";
 import { BrandKnowledgePanel } from "@/components/studio/BrandKnowledgePanel";
 import { BrandMaterialsPanel } from "@/components/studio/BrandMaterialsPanel";
 import { CustomerBrandLibrary } from "@/components/studio/CustomerBrandLibrary";
-import { CustomerIntelligencePanel } from "@/components/studio/CustomerIntelligencePanel";
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { BrandDiscoveryPanel } from "@/components/studio/BrandDiscoveryPanel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Circle, Coins, Sparkles } from "lucide-react";
+import { CheckCircle2, Circle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice, mySelectionQuery, plansQuery, savePlanSelection } from "@/lib/plans";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
@@ -28,11 +29,14 @@ import { buildCustomerNotifications } from "@/domain/service-catalogue";
 export const Route = createFileRoute("/_authenticated/account")({
   component: Account,
   head: () => ({
-    meta: [{ title: "Your studio workspace — Trinity AI" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "Your business workspace — Trinity AI" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
 });
 
-function Account() {
+function AccountSettingsPanel() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const plans = useQuery(plansQuery);
@@ -192,13 +196,13 @@ function Account() {
       : !projects.length
         ? {
             href: "#creative-projects",
-            label: "Start my first project",
-            detail: "Keep your creative briefs and assets organised in one place.",
+            label: "Set my business priorities",
+            detail: "Organise your business goals and the work that matters next.",
           }
         : {
             href: "#create",
-            label: "Create something new",
-            detail: "Describe what you need and Trinity will prepare your brief.",
+            label: "Review my next priorities",
+            detail: "Tell MUSE what you want to achieve and Trinity will organise the next steps.",
           };
   const notifications = buildCustomerNotifications({
     creditsBalance: extrasQuery.data?.creditsBalance ?? 0,
@@ -224,22 +228,22 @@ function Account() {
             {formatPrice(current.monthly_price_cents)} / month · preference saved; payment status
             not verified
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-card px-3 py-1 font-mono text-xs text-primary">
-            <Coins className="size-3.5" /> {extrasQuery.data?.creditsBalance ?? 0} credits
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-card px-3 py-1.5 font-mono text-xs text-primary">
+            {extrasQuery.data?.creditsBalance ?? 0} creative credits
           </span>
           <Link
             to="/studio"
-            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-primary-foreground"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary-foreground"
           >
-            <Sparkles className="size-3.5" /> Open Interactive Studios
+            Open Creative Studio
           </Link>
         </div>
       )}
 
       <section className="mt-8 rounded-2xl border border-primary/40 bg-card p-6 space-y-4">
-        <p className="eyebrow">— Your next step</p>
+        <p className="eyebrow">— Your business setup</p>
         <h2 className="font-display text-3xl">
-          {savedDna ? `Create for ${savedDna.brand_name}` : "Welcome to your creative workspace"}
+          {savedDna ? `Create for ${savedDna.brand_name}` : "Welcome to your business workspace"}
         </h2>
         {extrasQuery.isPending || projectsQuery.isPending ? (
           <p role="status">Loading your workspace…</p>
@@ -510,4 +514,8 @@ function Account() {
       </div>
     </section>
   );
+}
+
+function Account() {
+  return <CustomerBusinessWorkspace settings={<AccountSettingsPanel />} />;
 }

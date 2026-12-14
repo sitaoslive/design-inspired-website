@@ -37,6 +37,6 @@ export async function readMuseBusinessSnapshot(
     p_workspace: workspaceId,
     p_actor: userId,
   });
-  if (error || !data) throw new Error("Live business snapshot unavailable. Check migration 0044.");
+  if (error || !data) throw new Error("Live business snapshot unavailable. Check migration 0045.");
   return museSnapshotSchema.parse(data);
 }
