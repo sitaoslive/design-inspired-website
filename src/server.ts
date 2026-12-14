@@ -91,17 +91,24 @@ export default {
         const { authenticateCronRequest } = await import("./integrations/supabase/cron-auth");
         const unauthorized = await authenticateCronRequest(request);
         if (unauthorized) return withSecurityHeaders(unauthorized);
-        const { runNexusWorkerTick } = await import("./services/nexus-worker.server");
-        const result = await runNexusWorkerTick();
-        const { runContentSprintTick } = await import("./services/content-sprint-worker.server");
-        const contentSprint = await runContentSprintTick();
-        const { runSocialWorkerTick } = await import("./services/social-worker.server");
-        const social = await runSocialWorkerTick();
+        // A failure in one subsystem must not starve the other queues.
+        const tasks = await Promise.allSettled([
+          import("./services/nexus-worker.server").then((m) => m.runNexusWorkerTick()),
+          import("./services/content-sprint-worker.server").then((m) => m.runContentSprintTick()),
+          import("./services/social-worker.server").then((m) => m.runSocialWorkerTick()),
+          import("./services/instagram-insights.server").then((m) => m.runInstagramInsightsTick()),
+        ]);
+        const outcomes = Object.fromEntries(
+          ["nexus", "contentSprint", "social", "instagramInsights"].map((name, index) => {
+            const result = tasks[index];
+            return [name, result?.status === "fulfilled" ? { ok: true, result: result.value } : { ok: false, error: "worker_requires_attention" }];
+          }),
+        );
         return withSecurityHeaders(
-          Response.json(
-            { ...result, contentSprint, social },
-            { headers: { "Cache-Control": "no-store" } },
-          ),
+          Response.json(outcomes, {
+            status: tasks.every((result) => result.status === "fulfilled") ? 200 : 503,
+            headers: { "Cache-Control": "no-store" },
+          }),
         );
       }
       const handler = await getServerEntry();

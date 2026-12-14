@@ -243,3 +243,21 @@ begin
  exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
 end $$;
 select 'TRINITY inbound conversion and campaign attribution regression passed' as result;
+
+\ir ../migrations/20260101000062_trinity_instagram_insights.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; other_a uuid:='00000000-0000-4000-8000-000000000022'; job jsonb; tok uuid;
+begin
+ if has_table_privilege('authenticated','public.trinity_instagram_insights','select') or has_function_privilege('authenticated','public.claim_trinity_instagram_insights(uuid,text,boolean)','execute') then raise exception 'insights access exposed'; end if;
+ job:=public.claim_trinity_instagram_insights(a,'123456',true); tok:=(job->>'token')::uuid;
+ if (job->>'workspaceId')::uuid is distinct from w then raise exception 'wrong insights workspace'; end if;
+ if public.claim_trinity_instagram_insights(a,'123456',true) is not null then raise exception 'duplicate insights claim'; end if;
+ if not public.finish_trinity_instagram_insights(w,tok,'{"account_id":"123456","username":"fixture","followers_count":15,"media_count":9}',null,null,'insights_permission_required') then raise exception 'partial result lost'; end if;
+ if public.finish_trinity_instagram_insights(w,tok,null,'[]',null,null) then raise exception 'duplicate settlement'; end if;
+ if not exists(select 1 from public.trinity_instagram_insights where workspace_id=w and profile->>'followers_count'='15' and daily is null and insights_error='insights_permission_required') then raise exception 'missing evidence treated as zero'; end if;
+ begin
+ perform public.claim_trinity_instagram_insights(other_a,'123456',true);
+ raise exception 'expected hq_owner_required';
+ exception when others then if sqlerrm<>'hq_owner_required' then raise; end if; end;
+end $$;
+select 'TRINITY Instagram insights isolation and partial-read regression passed' as result;
