@@ -1,3 +1,4 @@
+import {ProjectDeliveryPanel} from "./ProjectDeliveryPanel";
 import {useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {getConsoleAuthHeaders} from "@/lib/console-client";
@@ -20,6 +21,7 @@ export function ProjectIntakePanel({projectId}:{projectId:string}){
  {d.deliverables.map((item,i)=><p key={i}>Deliverable: {item}</p>)}
  {d.submittedAt&&<><p className="whitespace-pre-wrap break-words">{d.brief}</p>{d.requirements.map((q,i)=><div key={i}><p className="font-semibold">{q}</p><p className="whitespace-pre-wrap break-words">{d.answers[i]}</p></div>)}</>}
  {d.status==="onboarding"&&d.version>0&&!d.reviewedAt&&<button type="button" disabled={accept.isPending||query.isFetching} onClick={()=>accept.mutate(d.version)} className="rounded-full bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50">Accept brief & start production</button>}
+ <ProjectDeliveryPanel projectId={projectId} scope={d.deliverables}/>
  {accept.isSuccess&&<p role="status" className="text-primary">Brief accepted; project is in production.</p>}{accept.isError&&<p role="alert" className="text-destructive">{accept.error.message}</p>}
  </>}
  <div className="border-t border-border pt-3"><button type="button" onClick={()=>setConfirm(v=>!v)} className="underline text-destructive">Revoke client portal link</button>{confirm&&<div className="mt-2 space-y-2"><p>The existing link will stop opening the portal. Previously issued file links may work until they expire.</p><button type="button" disabled={revoke.isPending} onClick={()=>revoke.mutate()} className="rounded-full border border-destructive px-3 py-1 text-destructive">Confirm revocation</button></div>}{revoke.isSuccess&&<p role="status">Portal link revoked.</p>}{revoke.isError&&<p role="alert" className="text-destructive">{revoke.error.message}</p>}</div>
