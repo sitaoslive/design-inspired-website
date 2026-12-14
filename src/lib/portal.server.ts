@@ -1,7 +1,6 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
 import { checkRateLimitEdge } from "@/lib/rate-limit.server";
-import { moveProject } from "@/domain/transitions";
 
 async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
@@ -52,17 +51,19 @@ export async function getPortalProjectByToken(rawToken: string): Promise<{
   if (!project) return { found: false };
 
   if (
-    project.portal_token_expires_at &&
+    !project.portal_token_expires_at ||
     new Date(String(project.portal_token_expires_at)).getTime() < Date.now()
   ) {
     return { found: true, expired: true };
   }
 
-  const { data: deliverables } = await db
+  const { data: deliverables, error: deliverableError } = await db
     .from("deliverables")
     .select("*")
     .eq("project_id", String(project.id))
+    .eq("workspace_id", String(project.workspace_id))
     .order("created_at", { ascending: false });
+  if (deliverableError) throw new Error("Could not load deliverables");
 
   const enrichedDeliverables = await Promise.all(
     (deliverables ?? []).map(async (d) => {
@@ -124,18 +125,9 @@ export async function approvePortalDeliverable(
   }
   const db = getConsoleAdminClient();
 
-  await db
-    .from("deliverables")
-    .update({ status: "approved" })
-    .eq("id", deliverableId)
-    .eq("project_id", lookup.project.id);
-
-  if (lookup.project.status === "in_review") {
-    const next = moveProject("in_review", "delivered");
-    await db.from("projects").update({ status: next }).eq("id", lookup.project.id);
-  }
-
-  return { ok: true };
+  const {data,error}=await db.rpc("approve_portal_asset",{p_hash:await sha256Hex(rawToken.trim()),p_asset:deliverableId});
+  if(error||data!==true) throw new Error("Deliverable unavailable or no longer eligible for approval");
+  return {ok:true};
 }
 
 export async function submitPortalRevisionRequest(input: {
@@ -149,36 +141,7 @@ export async function submitPortalRevisionRequest(input: {
   }
   const db = getConsoleAdminClient();
 
-  const { data: proj } = await db
-    .from("projects")
-    .select("workspace_id")
-    .eq("id", lookup.project.id)
-    .single();
-  if (!proj) throw new Error("Project not found");
-
-  if (input.deliverableId) {
-    await db
-      .from("deliverables")
-      .update({ status: "changes_requested" })
-      .eq("id", input.deliverableId)
-      .eq("project_id", lookup.project.id);
-  }
-
-  const { data: rev, error } = await db
-    .from("revision_requests")
-    .insert({
-      workspace_id: String(proj.workspace_id),
-      project_id: lookup.project.id,
-      deliverable_id: input.deliverableId || null,
-      notes: input.notes,
-    })
-    .select("round, billable")
-    .single();
-
-  if (error || !rev) throw new Error(error?.message ?? "Could not submit revision");
-
-  return {
-    round: Number(rev.round),
-    billable: Boolean(rev.billable),
-  };
+  const {data,error}=await db.rpc("request_portal_revision",{p_hash:await sha256Hex(input.token.trim()),p_asset:input.deliverableId??null,p_notes:input.notes});
+  if(error||!data) throw new Error("Revision could not be saved. Check the latest deliverable and try again.");
+  return {round:Number(data.round),billable:Boolean(data.billable)};
 }
