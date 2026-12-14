@@ -1,3 +1,4 @@
+import {BrandMaterialsPanel} from "@/components/studio/BrandMaterialsPanel";
 import { CustomerBrandLibrary } from "@/components/studio/CustomerBrandLibrary";
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
@@ -20,7 +21,6 @@ import {
   extractBrandDnaFromWebsiteFn,
   getCustomerWorkspaceExtrasFn,
   saveBrandDnaFn,
-  uploadBrandMaterialFn,
 } from "@/lib/studios.functions";
 import { studios } from "@/lib/site-content";
 import type { StudioStageStatus } from "@/lib/customer-projects.server";
@@ -156,26 +156,6 @@ function Account() {
           : `Inferred from domain (${res.industry}) — review and click Save Brand DNA.`,
       );
     },
-    onError: (err) => setDnaSavedMsg(err.message),
-  });
-
-  const uploadMaterialMut = useMutation({
-    mutationFn: async (file: File) => {
-      const buf = await file.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      let binary = "";
-      for (const b of bytes) binary += String.fromCharCode(b);
-      const headers = await getConsoleAuthHeaders();
-      return uploadBrandMaterialFn({
-        data: {
-          fileName: file.name,
-          mimeType: file.type,
-          base64Data: btoa(binary),
-        },
-        headers,
-      });
-    },
-    onSuccess: (res) => setDnaSavedMsg(res.note),
     onError: (err) => setDnaSavedMsg(err.message),
   });
 
@@ -397,23 +377,11 @@ function Account() {
           >
             {dnaMut.isPending ? "Saving…" : "Save Brand DNA"}
           </button>
-          <label className="cursor-pointer rounded-full border border-border px-4 py-2 text-xs text-muted-foreground hover:border-primary hover:text-primary">
-            {uploadMaterialMut.isPending
-              ? "Uploading…"
-              : "Method C: Upload Logo / Brand PDF (≤5MB)"}
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp,application/pdf"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) uploadMaterialMut.mutate(file);
-              }}
-            />
-          </label>
+
         </div>
       </div>
 
+      <BrandMaterialsPanel/>
       <div id="business-discovery" className="scroll-mt-28">{savedDna ? <BrandDiscoveryPanel key={savedDna.brand_name} dna={savedDna} /> : <p className="mt-6 text-sm text-muted-foreground">Save your brand profile first to unlock personalised discovery.</p>}</div>
       <CustomerBrandLibrary brands={brandsQuery.data??[]} projects={projects} error={brandsQuery.error?.message} loading={brandsQuery.isPending}/>
       {/* Customer Project Plans & Studio Progress */}
