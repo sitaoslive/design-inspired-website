@@ -1,7 +1,13 @@
 import {requireBrandCustomer} from "./customer-brands.server";
 import {getRequest} from "@tanstack/react-start/server";
 import {z} from "zod";
-function appOrigin(){const origin=new URL(process.env["TRINITY_PUBLIC_ORIGIN"]??getRequest()?.url??"https://invalid.invalid");if(origin.protocol!=="https:"&&origin.hostname!=="localhost")throw new Error("Configure HTTPS application origin");return origin.origin;}
+function appOrigin(){
+ const configured=process.env["TRINITY_PUBLIC_ORIGIN"]??getRequest()?.url;
+ if(!configured)throw new Error("Configure TRINITY_PUBLIC_ORIGIN before enabling customer billing");
+ const origin=new URL(configured);
+ if((origin.protocol!=="https:"&&origin.hostname!=="localhost")||origin.username||origin.password)throw new Error("Configure a trusted HTTPS application origin");
+ return origin.origin;
+}
 async function stripe(path:string,params?:URLSearchParams,key?:string){
  const secret=process.env["STRIPE_SECRET_KEY"];
  if(!secret)throw new Error("Billing not configured");
