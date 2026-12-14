@@ -10,6 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdRouteImport } from './routes/ad'
+import { Route as AiRouteImport } from './routes/ai'
+import { Route as AgentsRouteImport } from './routes/agents'
+import { Route as CreateRouteImport } from './routes/create'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -40,6 +44,26 @@ import { Route as ApiV1WebhooksStripeRouteImport } from './routes/api/v1/webhook
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdRoute = AdRouteImport.update({
+  id: '/ad',
+  path: '/ad',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiRoute = AiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentsRoute = AgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreateRoute = CreateRouteImport.update({
+  id: '/create',
+  path: '/create',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -183,6 +207,10 @@ const ApiV1WebhooksStripeRoute = ApiV1WebhooksStripeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/ad': typeof AdRoute
+  '/ai': typeof AiRoute
+  '/agents': typeof AgentsRoute
+  '/create': typeof CreateRoute
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
@@ -211,6 +239,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/ad': typeof AdRoute
+  '/ai': typeof AiRoute
+  '/agents': typeof AgentsRoute
+  '/create': typeof CreateRoute
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
@@ -239,6 +271,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/ad': typeof AdRoute
+  '/ai': typeof AiRoute
+  '/agents': typeof AgentsRoute
+  '/create': typeof CreateRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
@@ -270,6 +306,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/ad'
+    | '/ai'
+    | '/agents'
+    | '/create'
     | '/about'
     | '/auth'
     | '/contact'
@@ -298,6 +338,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/ad'
+    | '/ai'
+    | '/agents'
+    | '/create'
     | '/about'
     | '/auth'
     | '/contact'
@@ -325,6 +369,10 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/ad'
+    | '/ai'
+    | '/agents'
+    | '/create'
     | '/_authenticated'
     | '/about'
     | '/auth'
@@ -355,6 +403,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdRoute: typeof AdRoute
+  AiRoute: typeof AiRoute
+  AgentsRoute: typeof AgentsRoute
+  CreateRoute: typeof CreateRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
@@ -379,6 +431,34 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ad': {
+      id: '/ad'
+      path: '/ad'
+      fullPath: '/ad'
+      preLoaderRoute: typeof AdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai': {
+      id: '/ai'
+      path: '/ai'
+      fullPath: '/ai'
+      preLoaderRoute: typeof AiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agents': {
+      id: '/agents'
+      path: '/agents'
+      fullPath: '/agents'
+      preLoaderRoute: typeof AgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/create': {
+      id: '/create'
+      path: '/create'
+      fullPath: '/create'
+      preLoaderRoute: typeof CreateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -611,6 +691,10 @@ const AuthenticatedRouteRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdRoute: AdRoute,
+  AiRoute: AiRoute,
+  AgentsRoute: AgentsRoute,
+  CreateRoute: CreateRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,

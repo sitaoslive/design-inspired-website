@@ -7,17 +7,17 @@ export const Route = createFileRoute("/faq")({
   component: Faq,
   head: () => ({
     meta: [
-      { title: "FAQ — Trinity AI" },
+      { title: "FAQ — Trinity" },
       {
         name: "description",
         content:
-          "Answers to common questions about Trinity AI, Trinity DNA, ownership and pricing.",
+          "Answers about Trinity AI, Trinity Ad, agent subscriptions, creative production and how the two divisions work together.",
       },
-      { property: "og:title", content: "FAQ — Trinity AI" },
+      { property: "og:title", content: "FAQ — Trinity" },
       {
         property: "og:description",
         content:
-          "Answers to common questions about Trinity AI, Trinity DNA, ownership and pricing.",
+          "Answers about Trinity AI, Trinity Ad, agent subscriptions, creative production and how the two divisions work together.",
       },
       { property: "og:url", content: "/faq" },
     ],
@@ -32,7 +32,7 @@ function Faq() {
         eyebrow="FAQ"
         title="Questions,"
         accent="answered."
-        text="Everything you need to know about creating with Trinity AI."
+        text="Everything you need to know about working with Trinity AI and Trinity Ad."
       />
       <section className="mx-auto max-w-3xl px-5 py-20">
         <FaqList items={faqs} />

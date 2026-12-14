@@ -97,14 +97,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Trinity AI — AI Creative Production Platform" },
+      { title: "Trinity — Intelligence that works. Creativity that moves people." },
       {
         name: "description",
         content:
-          "Create advertisements, cinematic videos, websites and complete campaigns from one intelligent platform. By Trinity AD.",
+          "Trinity AI builds intelligent business systems and agents. Trinity Ad creates brands, campaigns, websites and experiences.",
       },
-      { name: "author", content: "Trinity AD" },
-      { property: "og:site_name", content: "Trinity AI" },
+      { name: "author", content: "Trinity" },
+      { property: "og:site_name", content: "Trinity" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

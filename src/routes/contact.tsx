@@ -63,7 +63,7 @@ function Contact() {
         image={{ url: sound.url, alt: "Trinity sound and creative studio" }}
         timecode="04:20:00:18"
       />
-      <section className="mx-auto grid max-w-7xl gap-4 px-5 py-20 md:grid-cols-3">
+      <section className="mx-auto grid max-w-7xl gap-4 px-5 py-20 md:grid-cols-4">
         {topics.map(([t, d]) => (
           <article key={t} className="rounded-2xl border border-border bg-card p-8">
             <h2 className="font-display text-4xl">{t}</h2>
