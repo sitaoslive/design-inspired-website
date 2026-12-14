@@ -1,3 +1,4 @@
+import { InstagramOperationsPanel } from "@/components/console/InstagramOperationsPanel";
 import { MuseBusinessPanel } from "@/components/console/MuseBusinessPanel";
 import { NexusExecutionPanel } from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
@@ -443,6 +444,7 @@ function TrinityAssistantPage() {
         </div>
       </div>
 
+      <InstagramOperationsPanel />
       <MuseGmailPanel />
     </div>
   );
