@@ -95,9 +95,14 @@ describe("LTX v2 and ElevenLabs adapters (mocked)", () => {
   it("reads nested completed LTX output while preserving the existing observation contract", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        Response.json({ status: "completed", result: { video_url: "https://example.com/a.mp4" } }),
-      ),
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({
+            status: "completed",
+            result: { video_url: "https://example.com/a.mp4" },
+          }),
+        ),
     );
     const result = await getLtxGenerationStatus("job-1");
     expect(normalizeProviderObservation(result)).toMatchObject({
@@ -116,8 +121,12 @@ describe("LTX v2 and ElevenLabs adapters (mocked)", () => {
         Response.json({ status: "completed", result: { video_url: "http://example.com/a.mp4" } }),
       );
     vi.stubGlobal("fetch", fetchMock);
-    expect(normalizeProviderObservation(await getLtxGenerationStatus("job-1")).state).toBe("pending");
-    expect(normalizeProviderObservation(await getLtxGenerationStatus("job-1")).state).toBe("unknown");
+    expect(normalizeProviderObservation(await getLtxGenerationStatus("job-1")).state).toBe(
+      "pending",
+    );
+    expect(normalizeProviderObservation(await getLtxGenerationStatus("job-1")).state).toBe(
+      "unknown",
+    );
   });
 
   it("requests audio only from ElevenLabs and validates the returned content type", async () => {
