@@ -30,7 +30,12 @@ function readNullableString(value: unknown): string | null {
 }
 
 function readNumber(value: unknown): number | null {
-  const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : null;
+  const parsed =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim()
+        ? Number(value)
+        : null;
   return parsed !== null && Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -40,34 +45,53 @@ function readPriority(value: unknown): BusinessPriority {
 
 function readDepartment(value: unknown): BusinessDepartment {
   if (
-    value === "strategy" || value === "sales" || value === "marketing" ||
-    value === "customer_success" || value === "finance" || value === "research"
-  ) return value;
+    value === "strategy" ||
+    value === "sales" ||
+    value === "marketing" ||
+    value === "customer_success" ||
+    value === "finance" ||
+    value === "research"
+  )
+    return value;
   return "operations";
 }
 
 function readTaskStatus(value: unknown): BusinessTaskStatus {
   if (
-    value === "in_progress" || value === "awaiting_approval" || value === "blocked" ||
-    value === "completed" || value === "cancelled"
-  ) return value;
+    value === "in_progress" ||
+    value === "awaiting_approval" ||
+    value === "blocked" ||
+    value === "completed" ||
+    value === "cancelled"
+  )
+    return value;
   return "open";
 }
 
 function readActionType(value: unknown): BusinessActionType {
   if (
-    value === "external_message" || value === "crm_update" || value === "publish_content" ||
-    value === "financial_transaction" || value === "research" ||
-    value === "creative_generation" || value === "integration_setup"
-  ) return value;
+    value === "external_message" ||
+    value === "crm_update" ||
+    value === "publish_content" ||
+    value === "financial_transaction" ||
+    value === "research" ||
+    value === "creative_generation" ||
+    value === "integration_setup"
+  )
+    return value;
   return "internal_task";
 }
 
 function readApprovalStatus(value: unknown): BusinessApprovalStatus {
   if (
-    value === "needs_connection" || value === "pending" || value === "approved" ||
-    value === "rejected" || value === "executed" || value === "failed"
-  ) return value;
+    value === "needs_connection" ||
+    value === "pending" ||
+    value === "approved" ||
+    value === "rejected" ||
+    value === "executed" ||
+    value === "failed"
+  )
+    return value;
   return "not_required";
 }
 
@@ -80,9 +104,21 @@ function readConnectionStatus(value: unknown): BusinessConnectionStatus {
 
 function readConnectorKey(value: unknown): BusinessConnectorKey | null {
   const keys: BusinessConnectorKey[] = [
-    "google_workspace", "shopify", "stripe", "hubspot", "gohighlevel", "slack",
-    "quickbooks", "xero", "clickup", "meta", "mailchimp", "apify", "fal_ai",
-    "ltx_studio", "framer",
+    "google_workspace",
+    "shopify",
+    "stripe",
+    "hubspot",
+    "gohighlevel",
+    "slack",
+    "quickbooks",
+    "xero",
+    "clickup",
+    "meta",
+    "mailchimp",
+    "apify",
+    "fal_ai",
+    "ltx_studio",
+    "framer",
   ];
   if (typeof value !== "string") return null;
   return keys.find((key) => key === value) ?? null;
@@ -205,7 +241,12 @@ export function emptyWorkspace(setupRequired: boolean): CustomerBusinessWorkspac
     connections: [],
     conversationId: null,
     messages: [],
-    summary: { openTasks: 0, activeGoals: 0, pendingApprovals: 0, connectedApps: 0, requestedConnections: 0 },
+    summary: {
+      openTasks: 0,
+      activeGoals: 0,
+      pendingApprovals: 0,
+      connectedApps: 0,
+      requestedConnections: 0,
+    },
   };
 }
-

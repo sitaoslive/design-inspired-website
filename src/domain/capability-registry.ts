@@ -116,7 +116,8 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
   {
     toolId: "ghl_crm",
     provider: "gohighlevel",
-    description: "Prepare owner-reviewed prospect drafts, process verified replies, and apply opt-outs.",
+    description:
+      "Prepare owner-reviewed prospect drafts, process verified replies, and apply opt-outs.",
     supportedOperations: ["prepare_review_drafts", "process_reply_webhook", "apply_opt_out"],
     excludedResponsibilities: ["unapproved_cold_send", "direct_send"],
     requiresApproval: true,
@@ -144,7 +145,8 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
   {
     toolId: "stripe_billing",
     provider: "stripe",
-    description: "Reconcile saved checkout sessions, verify payment events, and inspect subscription state.",
+    description:
+      "Reconcile saved checkout sessions, verify payment events, and inspect subscription state.",
     supportedOperations: ["reconcile_payments", "process_webhook", "inspect_subscription"],
     excludedResponsibilities: ["unauthorized_refunds"],
     requiresApproval: true,
@@ -158,7 +160,8 @@ export const UNIVERSAL_CAPABILITY_REGISTRY: readonly CapabilityDescriptor[] = [
   {
     toolId: "n8n_workflows",
     provider: "n8n",
-    description: "Allowlisted, idempotent background jobs with HMAC-signed dispatch and completion callbacks.",
+    description:
+      "Allowlisted, idempotent background jobs with HMAC-signed dispatch and completion callbacks.",
     supportedOperations: ["dispatch_job", "receive_result"],
     excludedResponsibilities: ["direct_email_send", "deal_stage_mutation"],
     requiresApproval: false,
@@ -223,7 +226,9 @@ export function buildNexusTaskPlan(objective: string): {
     false,
   );
 
-  const wantsResearch = /research|prospect|competitor|market|discover businesses|lead list/.test(lower);
+  const wantsResearch = /research|prospect|competitor|market|discover businesses|lead list/.test(
+    lower,
+  );
   const wantsVideo = /video|commercial|reel|cinematic|film|motion/.test(lower);
   const wantsImage = /image|photo|photography|visual|campaign|advert|product shot/.test(lower);
   const wantsWebsite = /website|framer|landing page|web page|site redesign/.test(lower);

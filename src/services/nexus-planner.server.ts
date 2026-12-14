@@ -10,11 +10,16 @@ import { executeIntelligentTask } from "./trinity-intelligence.server";
 
 const modelPlanSchema = z.object({
   summary: z.string().trim().min(1).max(1600),
-  steps: z.array(z.object({
-    capabilityId: z.string().trim().min(1).max(80),
-    assignedAgent: z.string().trim().max(80).optional(),
-    description: z.string().trim().min(1).max(400),
-  })).min(1).max(12),
+  steps: z
+    .array(
+      z.object({
+        capabilityId: z.string().trim().min(1).max(80),
+        assignedAgent: z.string().trim().max(80).optional(),
+        description: z.string().trim().min(1).max(400),
+      }),
+    )
+    .min(1)
+    .max(12),
 });
 
 interface NexusPlanningInput {
@@ -35,15 +40,24 @@ export interface NexusPlanningResult {
 
 function defaultAgent(capabilityId: string): string {
   switch (capabilityId) {
-    case "apify_research": return "research_agent";
-    case "ltx_video": return "marketing_agent";
-    case "fal_image": return "marketing_agent";
-    case "framer_web": return "marketing_agent";
-    case "ghl_crm": return "sales_agent";
-    case "gmail_inbox": return "customer_success_agent";
-    case "stripe_billing": return "finance_agent";
-    case "n8n_workflows": return "operations_agent";
-    default: return "trinity_ceo";
+    case "apify_research":
+      return "research_agent";
+    case "ltx_video":
+      return "marketing_agent";
+    case "fal_image":
+      return "marketing_agent";
+    case "framer_web":
+      return "marketing_agent";
+    case "ghl_crm":
+      return "sales_agent";
+    case "gmail_inbox":
+      return "customer_success_agent";
+    case "stripe_billing":
+      return "finance_agent";
+    case "n8n_workflows":
+      return "operations_agent";
+    default:
+      return "trinity_ceo";
   }
 }
 
@@ -73,9 +87,11 @@ function fallbackResult(objective: string, reason: string): NexusPlanningResult 
 /** Model proposes a plan; the server derives approval, tier and cost from the registry. */
 export async function planNexusObjective(input: NexusPlanningInput): Promise<NexusPlanningResult> {
   const fallback = buildNexusTaskPlan(input.objective);
-  const availableCapabilities = UNIVERSAL_CAPABILITY_REGISTRY.filter((item) =>
-    item.toolId !== "gmail_inbox" ||
-    (process.env["TRINITY_PLATFORM_OWNER_USER_ID"] && input.userId === process.env["TRINITY_PLATFORM_OWNER_USER_ID"])
+  const availableCapabilities = UNIVERSAL_CAPABILITY_REGISTRY.filter(
+    (item) =>
+      item.toolId !== "gmail_inbox" ||
+      (process.env["TRINITY_PLATFORM_OWNER_USER_ID"] &&
+        input.userId === process.env["TRINITY_PLATFORM_OWNER_USER_ID"]),
   ).map((item) => ({
     toolId: item.toolId,
     provider: item.provider,
@@ -104,7 +120,7 @@ export async function planNexusObjective(input: NexusPlanningInput): Promise<Nex
         "Plan the minimum useful sequence. Include deterministic_engine first when a verified data check is needed.",
         "Never request direct sending, unapproved publishing, payments, refunds, deletion or unrestricted account changes.",
         "The server derives cost, tier and approval policy from the registry. You cannot override those controls.",
-        "Return only JSON: { \"summary\": string, \"steps\": [{ \"capabilityId\": string, \"assignedAgent\": string, \"description\": string }] }.",
+        'Return only JSON: { "summary": string, "steps": [{ "capabilityId": string, "assignedAgent": string, "description": string }] }.',
         "Do not include markdown fences or explanations outside the JSON.",
       ].join("\n"),
       prompt: [
@@ -119,7 +135,8 @@ export async function planNexusObjective(input: NexusPlanningInput): Promise<Nex
     if (!modelPlan) {
       return {
         plan: fallback,
-        summary: "The model plan could not be validated. NEXUS used its safe deterministic fallback; no external action was executed.",
+        summary:
+          "The model plan could not be validated. NEXUS used its safe deterministic fallback; no external action was executed.",
         modelId: result.modelId,
         provider: result.provider,
         cacheHit: result.cacheHit,
@@ -138,7 +155,8 @@ export async function planNexusObjective(input: NexusPlanningInput): Promise<Nex
         tier: deterministic.defaultTier,
         requiresApproval: deterministic.requiresApproval,
         estimatedCostCents: deterministic.defaultEstimatedCostCents,
-        description: "Read verified Company Brain, goals, permissions and recorded business state before external work.",
+        description:
+          "Read verified Company Brain, goals, permissions and recorded business state before external work.",
       });
       seen.add(deterministic.toolId);
     }
@@ -150,7 +168,8 @@ export async function planNexusObjective(input: NexusPlanningInput): Promise<Nex
         capability.toolId === "gmail_inbox" &&
         (!process.env["TRINITY_PLATFORM_OWNER_USER_ID"] ||
           input.userId !== process.env["TRINITY_PLATFORM_OWNER_USER_ID"])
-      ) continue;
+      )
+        continue;
       const candidateAgent = candidate.assignedAgent?.trim() ?? "";
       const assignedAgent = /^[a-z][a-z0-9_]{1,60}$/.test(candidateAgent)
         ? candidateAgent
@@ -182,7 +201,11 @@ export async function planNexusObjective(input: NexusPlanningInput): Promise<Nex
       }
     }
 
-    if (steps.length === 0) return fallbackResult(input.objective, "No valid capability plan was returned; safe fallback used.");
+    if (steps.length === 0)
+      return fallbackResult(
+        input.objective,
+        "No valid capability plan was returned; safe fallback used.",
+      );
     const totalEstimatedCostCents = steps.reduce((sum, step) => sum + step.estimatedCostCents, 0);
     return {
       plan: {

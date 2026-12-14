@@ -28,7 +28,10 @@ import { buildCustomerNotifications } from "@/domain/service-catalogue";
 export const Route = createFileRoute("/_authenticated/account")({
   component: Account,
   head: () => ({
-    meta: [{ title: "Your business workspace — Trinity AI" }, { name: "robots", content: "noindex" }],
+    meta: [
+      { title: "Your business workspace — Trinity AI" },
+      { name: "robots", content: "noindex" },
+    ],
   }),
 });
 

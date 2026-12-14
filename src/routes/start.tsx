@@ -6,9 +6,6 @@ export const Route = createFileRoute("/start")({
   },
   component: () => null,
   head: () => ({
-    meta: [
-      { title: "Meet Trinity AI" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Meet Trinity AI" }, { name: "robots", content: "noindex" }],
   }),
 });

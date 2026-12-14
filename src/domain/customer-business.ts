@@ -1,22 +1,11 @@
 export type BusinessTab = "home" | "business" | "activity" | "approvals" | "settings";
 
 export type BusinessDepartment =
-  | "strategy"
-  | "sales"
-  | "marketing"
-  | "customer_success"
-  | "finance"
-  | "operations"
-  | "research";
+  "strategy" | "sales" | "marketing" | "customer_success" | "finance" | "operations" | "research";
 
 export type BusinessPriority = "low" | "normal" | "high" | "urgent";
 export type BusinessTaskStatus =
-  | "open"
-  | "in_progress"
-  | "awaiting_approval"
-  | "blocked"
-  | "completed"
-  | "cancelled";
+  "open" | "in_progress" | "awaiting_approval" | "blocked" | "completed" | "cancelled";
 export type BusinessActionType =
   | "internal_task"
   | "external_message"
@@ -27,14 +16,9 @@ export type BusinessActionType =
   | "creative_generation"
   | "integration_setup";
 export type BusinessApprovalStatus =
-  | "not_required"
-  | "needs_connection"
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "executed"
-  | "failed";
-export type BusinessConnectionStatus = "requested" | "connected" | "degraded" | "failed" | "revoked";
+  "not_required" | "needs_connection" | "pending" | "approved" | "rejected" | "executed" | "failed";
+export type BusinessConnectionStatus =
+  "requested" | "connected" | "degraded" | "failed" | "revoked";
 
 export type BusinessConnectorKey =
   | "google_workspace"
@@ -61,21 +45,96 @@ export interface BusinessConnectorDefinition {
 }
 
 export const BUSINESS_CONNECTORS: readonly BusinessConnectorDefinition[] = [
-  { key: "google_workspace", name: "Google Workspace", category: "Communication", description: "Email, calendar and documents." },
-  { key: "slack", name: "Slack", category: "Communication", description: "Internal team communication." },
-  { key: "hubspot", name: "HubSpot", category: "Sales", description: "Contacts, deals and sales pipeline." },
-  { key: "gohighlevel", name: "GoHighLevel", category: "Sales", description: "CRM, leads and customer journeys." },
-  { key: "shopify", name: "Shopify", category: "Commerce", description: "Products, orders and store performance." },
-  { key: "stripe", name: "Stripe", category: "Finance", description: "Payments, subscriptions and billing records." },
-  { key: "quickbooks", name: "QuickBooks", category: "Finance", description: "Accounting and financial reporting." },
-  { key: "xero", name: "Xero", category: "Finance", description: "Accounting, cash flow and reconciliation." },
-  { key: "clickup", name: "ClickUp", category: "Operations", description: "Projects, tasks and team delivery." },
-  { key: "meta", name: "Meta", category: "Marketing", description: "Facebook and Instagram business publishing and insights." },
-  { key: "mailchimp", name: "Mailchimp", category: "Marketing", description: "Email marketing and audience engagement." },
-  { key: "apify", name: "Apify", category: "Trinity AI", description: "Approved public-market research workflows." },
-  { key: "fal_ai", name: "FAL", category: "Trinity AI", description: "Image generation and visual production." },
-  { key: "ltx_studio", name: "LTX Studio", category: "Trinity AI", description: "Cinematic video production." },
-  { key: "framer", name: "Framer", category: "Trinity AI", description: "Website content and publishing handoffs." },
+  {
+    key: "google_workspace",
+    name: "Google Workspace",
+    category: "Communication",
+    description: "Email, calendar and documents.",
+  },
+  {
+    key: "slack",
+    name: "Slack",
+    category: "Communication",
+    description: "Internal team communication.",
+  },
+  {
+    key: "hubspot",
+    name: "HubSpot",
+    category: "Sales",
+    description: "Contacts, deals and sales pipeline.",
+  },
+  {
+    key: "gohighlevel",
+    name: "GoHighLevel",
+    category: "Sales",
+    description: "CRM, leads and customer journeys.",
+  },
+  {
+    key: "shopify",
+    name: "Shopify",
+    category: "Commerce",
+    description: "Products, orders and store performance.",
+  },
+  {
+    key: "stripe",
+    name: "Stripe",
+    category: "Finance",
+    description: "Payments, subscriptions and billing records.",
+  },
+  {
+    key: "quickbooks",
+    name: "QuickBooks",
+    category: "Finance",
+    description: "Accounting and financial reporting.",
+  },
+  {
+    key: "xero",
+    name: "Xero",
+    category: "Finance",
+    description: "Accounting, cash flow and reconciliation.",
+  },
+  {
+    key: "clickup",
+    name: "ClickUp",
+    category: "Operations",
+    description: "Projects, tasks and team delivery.",
+  },
+  {
+    key: "meta",
+    name: "Meta",
+    category: "Marketing",
+    description: "Facebook and Instagram business publishing and insights.",
+  },
+  {
+    key: "mailchimp",
+    name: "Mailchimp",
+    category: "Marketing",
+    description: "Email marketing and audience engagement.",
+  },
+  {
+    key: "apify",
+    name: "Apify",
+    category: "Trinity AI",
+    description: "Approved public-market research workflows.",
+  },
+  {
+    key: "fal_ai",
+    name: "FAL",
+    category: "Trinity AI",
+    description: "Image generation and visual production.",
+  },
+  {
+    key: "ltx_studio",
+    name: "LTX Studio",
+    category: "Trinity AI",
+    description: "Cinematic video production.",
+  },
+  {
+    key: "framer",
+    name: "Framer",
+    category: "Trinity AI",
+    description: "Website content and publishing handoffs.",
+  },
 ];
 
 export interface CustomerBusinessProfile {
@@ -254,45 +313,73 @@ export function deriveBusinessActionPolicy(
   };
 }
 
-export function getConnectorForCapability(capabilityId: string | null): BusinessConnectorKey | null {
+export function getConnectorForCapability(
+  capabilityId: string | null,
+): BusinessConnectorKey | null {
   switch (capabilityId) {
-    case "gmail_inbox": return "google_workspace";
-    case "ghl_crm": return "gohighlevel";
-    case "stripe_billing": return "stripe";
-    case "apify_research": return "apify";
-    case "fal_image": return "fal_ai";
-    case "ltx_video": return "ltx_studio";
-    case "framer_web": return "framer";
-    default: return null;
+    case "gmail_inbox":
+      return "google_workspace";
+    case "ghl_crm":
+      return "gohighlevel";
+    case "stripe_billing":
+      return "stripe";
+    case "apify_research":
+      return "apify";
+    case "fal_image":
+      return "fal_ai";
+    case "ltx_video":
+      return "ltx_studio";
+    case "framer_web":
+      return "framer";
+    default:
+      return null;
   }
 }
 
-export function getActionTypeForCapability(capabilityId: string | null, fallback: BusinessActionType): BusinessActionType {
+export function getActionTypeForCapability(
+  capabilityId: string | null,
+  fallback: BusinessActionType,
+): BusinessActionType {
   switch (capabilityId) {
-    case "gmail_inbox": return "external_message";
-    case "ghl_crm": return "crm_update";
-    case "stripe_billing": return "financial_transaction";
-    case "apify_research": return "research";
+    case "gmail_inbox":
+      return "external_message";
+    case "ghl_crm":
+      return "crm_update";
+    case "stripe_billing":
+      return "financial_transaction";
+    case "apify_research":
+      return "research";
     case "fal_image":
-    case "ltx_video": return "creative_generation";
-    case "framer_web": return "publish_content";
-    case "n8n_workflows": return "integration_setup";
+    case "ltx_video":
+      return "creative_generation";
+    case "framer_web":
+      return "publish_content";
+    case "n8n_workflows":
+      return "integration_setup";
     case "deterministic_engine":
-    case "neokens_inference": return "internal_task";
-    default: return fallback;
+    case "neokens_inference":
+      return "internal_task";
+    default:
+      return fallback;
   }
 }
 
 export function getDefaultCapabilityForAction(actionType: BusinessActionType): string | null {
   switch (actionType) {
-    case "internal_task": return "deterministic_engine";
-    case "crm_update": return "ghl_crm";
-    case "financial_transaction": return "stripe_billing";
-    case "research": return "apify_research";
-    case "creative_generation": return "fal_image";
+    case "internal_task":
+      return "deterministic_engine";
+    case "crm_update":
+      return "ghl_crm";
+    case "financial_transaction":
+      return "stripe_billing";
+    case "research":
+      return "apify_research";
+    case "creative_generation":
+      return "fal_image";
     case "external_message":
     case "publish_content":
-    case "integration_setup": return null;
+    case "integration_setup":
+      return null;
   }
 }
 

@@ -9,7 +9,11 @@ import { dispatchN8nJob } from "@/services/n8n.server";
 
 vi.mock("@/services/trinity-intelligence.server", () => ({ executeIntelligentTask: vi.fn() }));
 vi.mock("@/services/stripe.server", () => ({
-  reconcileWorkspaceStripeCheckouts: vi.fn(async () => ({ checked: 0, inserted: 0, needsReview: 0 })),
+  reconcileWorkspaceStripeCheckouts: vi.fn(async () => ({
+    checked: 0,
+    inserted: 0,
+    needsReview: 0,
+  })),
 }));
 vi.mock("@/services/n8n.server", () => ({
   dispatchN8nJob: vi.fn(async () => ({ jobId: "job-test-1", dispatched: true })),

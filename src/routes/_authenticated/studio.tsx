@@ -6,9 +6,6 @@ export const Route = createFileRoute("/_authenticated/studio")({
   },
   component: () => null,
   head: () => ({
-    meta: [
-      { title: "Trinity Business OS" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Trinity Business OS" }, { name: "robots", content: "noindex" }],
   }),
 });

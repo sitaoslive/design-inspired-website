@@ -61,8 +61,16 @@ describe("NEXUS Capability Registry, Task Planning & Security Policies", () => {
       "framer_web",
     ]);
     expect(multiStudio.requiresApproval).toBe(true);
-    expect(buildNexusTaskPlan("Reconcile Stripe billing").steps.some((s) => s.capabilityId === "stripe_billing")).toBe(true);
-    expect(buildNexusTaskPlan("Run an automation workflow").steps.some((s) => s.capabilityId === "n8n_workflows")).toBe(true);
+    expect(
+      buildNexusTaskPlan("Reconcile Stripe billing").steps.some(
+        (s) => s.capabilityId === "stripe_billing",
+      ),
+    ).toBe(true);
+    expect(
+      buildNexusTaskPlan("Run an automation workflow").steps.some(
+        (s) => s.capabilityId === "n8n_workflows",
+      ),
+    ).toBe(true);
   });
 
   it("G/L. isolates Gmail from prospect outreach and redacts untrusted/secret strings", () => {

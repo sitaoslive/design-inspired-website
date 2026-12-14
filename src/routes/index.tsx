@@ -36,7 +36,16 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-const marquee = ["Growth", "Sales", "Marketing", "Customers", "Operations", "Finance", "Strategy", "Execution"];
+const marquee = [
+  "Growth",
+  "Sales",
+  "Marketing",
+  "Customers",
+  "Operations",
+  "Finance",
+  "Strategy",
+  "Execution",
+];
 
 const fallbackHomePlans = [
   {
