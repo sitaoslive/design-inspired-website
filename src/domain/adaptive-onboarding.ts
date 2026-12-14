@@ -23,9 +23,9 @@ const niche: Record<string, DiscoveryQuestion[]> = {
 export function buildDiscovery(industry: string, answers: DiscoveryAnswers) {
  const matched=matchIndustryTemplate(industry);
  const industryId=matched.id==="ecommerce" && !/e.?commerce|retail|shop|store|product/i.test(industry) ? "general" : matched.id;
- const questions=[...common,...(niche[industryId] ?? niche.general)];
+ const questions=[...common,...(niche[industryId] ?? niche["general"] ?? [])];
  const missing=questions.filter(q=>q.required && !answers[q.id]?.trim());
- const confirmed=Object.fromEntries(questions.filter(q=>answers[q.id]?.trim()).map(q=>[q.id,answers[q.id].trim().slice(0,2000)]));
+ const confirmed=Object.fromEntries(questions.filter(q=>answers[q.id]?.trim()).map(q=>[q.id,(answers[q.id] ?? "").trim().slice(0,2000)]));
  return {industryId,questions,nextQuestion:missing[0]??questions.find(q=>!answers[q.id]?.trim())??null,ready:missing.length===0,confirmed,completionPct:Math.round(100*(questions.length-missing.length-questions.filter(q=>!q.required&&!answers[q.id]?.trim()).length)/questions.length)};
 }
 export function buildDiscoveryContext(industry: string, answers: DiscoveryAnswers): string {
