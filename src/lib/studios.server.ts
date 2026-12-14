@@ -310,6 +310,14 @@ export async function runCustomerStudioJob(input: {
       }
     }
 
+    if (externalJob) {
+      const { error: mediaError } = await db.from("studio_media_jobs").insert({
+        user_id: userId, studio_job_id: jobId, provider: externalJob.provider,
+        provider_job_id: externalJob.jobId, model_id: externalJob.modelId,
+      });
+      if (mediaError) throw new Error("Could not persist media job ownership");
+    }
+
     return {
       jobId,
       assetId: asset ? String(asset.id) : jobId,
@@ -528,7 +536,10 @@ export async function pollStudioMediaJob(input: {
   jobId: string;
   modelId: string;
 }): Promise<{ status: string; mediaUrl: string | null }> {
-  await requireCustomerUserId();
+  const userId = await requireCustomerUserId();
+  const db = getConsoleAdminClient();
+  const { data: ownedJob, error: ownershipError } = await db.from("studio_media_jobs").select("provider_job_id").eq("user_id", userId).eq("provider", input.provider).eq("provider_job_id", input.jobId).eq("model_id", input.modelId).maybeSingle();
+  if (ownershipError || !ownedJob) throw new Error("Media job unavailable");
 
   if (input.provider === "ltx_studio") {
     const raw: unknown = await getLtxGenerationStatus(input.jobId);
