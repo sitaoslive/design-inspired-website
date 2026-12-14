@@ -20,8 +20,6 @@ import {
   mapTask,
 } from "./customer-business.mapping";
 
-
-
 export async function appendActivity(
   db: ReturnType<typeof getConsoleAdminClient>,
   userId: string,
@@ -536,4 +534,3 @@ export async function requestCustomerBusinessConnection(
   );
   return { status: "requested" };
 }
-
