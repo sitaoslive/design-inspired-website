@@ -126,10 +126,16 @@ export default {
         const { recordWorkerHealth } = await import("./services/operational-health.server");
         const heartbeatRecorded = await recordWorkerHealth(started, tasks).catch(() => false);
         return withSecurityHeaders(
-          Response.json({ ...outcomes, heartbeatRecorded }, {
-            status: heartbeatRecorded && tasks.every((result) => result.status === "fulfilled") ? 200 : 503,
-            headers: { "Cache-Control": "no-store" },
-          }),
+          Response.json(
+            { ...outcomes, heartbeatRecorded },
+            {
+              status:
+                heartbeatRecorded && tasks.every((result) => result.status === "fulfilled")
+                  ? 200
+                  : 503,
+              headers: { "Cache-Control": "no-store" },
+            },
+          ),
         );
       }
       const handler = await getServerEntry();
