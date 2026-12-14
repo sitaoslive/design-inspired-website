@@ -8,7 +8,9 @@ describe("Gmail draft header validation", () => {
 
   it("rejects invalid recipients and CRLF/control characters in subjects", () => {
     expect(() => assertSafeGmailDraftHeaders("not-an-email", "Project update")).toThrow();
-    expect(() => assertSafeGmailDraftHeaders("studio@example.com", "Hello\r\nBcc: attacker@example.com")).toThrow();
+    expect(() =>
+      assertSafeGmailDraftHeaders("studio@example.com", "Hello\r\nBcc: attacker@example.com"),
+    ).toThrow();
     expect(() => assertSafeGmailDraftHeaders("studio@example.com", "Hello\u0000World")).toThrow();
   });
 });
