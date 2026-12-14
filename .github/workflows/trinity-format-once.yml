@@ -1,0 +1,28 @@
+name: Trinity one-time formatting
+on:
+  push:
+    branches: [feat/trinity-connected-operating-system]
+    paths: [.github/workflows/trinity-format-once.yml]
+permissions:
+  contents: write
+jobs:
+  format:
+    if: github.ref == 'refs/heads/feat/trinity-connected-operating-system'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22"
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install prettier --write src/
+      - name: Commit formatting only
+        run: |
+          if ! git diff --quiet -- src/; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/
+            git commit -m "style: format MUSE experience and existing acquisition changes"
+            git push origin HEAD:refs/heads/feat/trinity-connected-operating-system
+          fi
