@@ -29,6 +29,7 @@ export interface IntelligenceRunParams {
   neokensOnly?: boolean | undefined;
   maxOutputTokens?: number | undefined;
   maxInputTokens?: number | undefined;
+  maxCostCents?: number | undefined;
   validateCache?: ((text: string) => boolean) | undefined;
 }
 
@@ -325,6 +326,7 @@ export async function executeIntelligentTask(
       ),
     );
   }
+  if (params.maxCostCents !== undefined && (!cappedSocial || !Number.isSafeInteger(params.maxCostCents) || params.maxCostCents < 1 || reservedCents > params.maxCostCents)) throw new Error("Task exceeds the approved production cost ceiling");
   if (params.db && billingWorkspaceId) {
     const { data: budget, error: budgetError } = await params.db.rpc("reserve_nexus_budget", {
       p_workspace: billingWorkspaceId,
@@ -349,6 +351,7 @@ export async function executeIntelligentTask(
     instructions: safeInstructions,
     prompt: safePrompt,
     maxOutputTokens: params.maxOutputTokens,
+    disableFallback: cappedSocial,
   });
   const text = routed.text;
   const usedProvider = routed.provider;
