@@ -65,6 +65,7 @@ export async function getPortalProjectByToken(rawToken: string): Promise<{
     .select("*")
     .eq("project_id", String(project.id))
     .eq("workspace_id", String(project.workspace_id))
+    .neq("status","draft")
     .order("created_at", { ascending: false });
   if (deliverableError) throw new Error("Could not load deliverables");
 
@@ -72,10 +73,10 @@ export async function getPortalProjectByToken(rawToken: string): Promise<{
     (deliverables ?? []).map(async (d) => {
       const path = typeof d.storage_path === "string" ? d.storage_path : "";
       let signedUrl: string | null = null;
-      if (path) {
+      if (path.startsWith(String(project.workspace_id)+"/")) {
         const { data: signed } = await db.storage
           .from("deliverables")
-          .createSignedUrl(path, 3600);
+          .createSignedUrl(path, 300);
         signedUrl = signed?.signedUrl ?? null;
       }
       return {
