@@ -13,10 +13,7 @@ import {
 } from "@/lib/console.functions";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { buildSixSlideProposal, type ProposalSlide } from "@/domain/proposal";
-import {
-  calculateServiceMarginPct,
-  UNIVERSAL_SERVICE_CATALOGUE,
-} from "@/domain/service-catalogue";
+import { revenueOfferMargin } from "@/domain/revenue-agent";
 
 export const Route = createFileRoute("/_authenticated/console/pipeline")({
   component: PipelinePage,
@@ -323,24 +320,17 @@ function PipelinePage() {
       </div>
 
       <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
-        <p className="eyebrow">— Universal Service Catalogue &amp; Target Margins</p>
+        <p className="eyebrow">— Active Service Catalogue &amp; Estimated Margins</p>
         <div className="grid gap-3 md:grid-cols-4">
-          {UNIVERSAL_SERVICE_CATALOGUE.map((svc) => (
-            <div key={svc.code} className="rounded-xl border border-border bg-background p-3 text-xs space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono uppercase text-primary">{svc.deliveryModel}</span>
-                <span className="font-mono text-emerald-400">{calculateServiceMarginPct(svc)}% margin</span>
-              </div>
+          {offers.map(svc=>{
+            const margin=revenueOfferMargin({code:svc.code,name:svc.name,priceUsdCents:svc.price_usd_cents,estimatedInternalCostCents:svc.estimated_internal_cost_cents??null});
+            return <div key={svc.code} className="rounded-xl border border-border bg-background p-3 text-xs space-y-1">
               <p className="font-semibold text-sm">{svc.name}</p>
-              <p className="text-muted-foreground">
-                Price: {formatUsdFromCents(svc.priceUsdCents)} · Est. internal:{" "}
-                {formatUsdFromCents(svc.estimatedInternalCostCents)}
-              </p>
-              <p className="font-mono text-[10px] text-muted-foreground">
-                {svc.requiredCapabilities.join(", ")}
-              </p>
-            </div>
-          ))}
+              <p className="text-primary">{formatUsdFromCents(svc.price_usd_cents)} · {svc.billing==="monthly"?"Monthly":"One-time"}</p>
+              <p className="text-muted-foreground">{svc.estimated_internal_cost_cents==null?"Delivery cost not entered":`Est. cost: ${formatUsdFromCents(svc.estimated_internal_cost_cents)} · ${margin}% estimated margin`}</p>
+              <p>{svc.revision_rounds} revision rounds</p>
+            </div>;
+          })}
         </div>
       </div>
 
