@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireWorkspaceMember } from "@/services/supabase-console.server";
 import { instagramConfiguration, executeInstagramCommand, captureInstagramObservation } from "@/services/instagram-platform.server";
-import { approvedMediaUrl, initialInstagramState, instagramPlanSchema, instagramStateSchema, stableInstagramJobId, type InstagramPlan, type InstagramState } from "@/domain/instagram-publication";
+import { approvedMediaUrl, initialInstagramState, instagramPlanSchema, instagramStateSchema, stableInstagramJobId, type InstagramState } from "@/domain/instagram-publication";
 import { validateSocialPackage } from "@/domain/social-production";
 
 const STUDIO = "Instagram Publisher";
