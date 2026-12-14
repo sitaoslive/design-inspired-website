@@ -133,7 +133,17 @@ export async function runSocialProductionTick(db: SupabaseClient) {
     .eq("user_id", cfg.userId)
     .maybeSingle();
   if (membershipError || member?.role !== "owner") throw new Error("Production owner unavailable");
-  const stale = await db.from("studio_jobs").update({ status: "failed", error: "Interrupted production step; reconcile provider before restarting", updated_at: new Date().toISOString() }).eq("user_id", cfg.userId).eq("studio", STUDIO).eq("status", "running").lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
+  const stale = await db
+    .from("studio_jobs")
+    .update({
+      status: "failed",
+      error: "Interrupted production step; reconcile provider before restarting",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("user_id", cfg.userId)
+    .eq("studio", STUDIO)
+    .eq("status", "running")
+    .lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
   if (stale.error) throw new Error("Production recovery unavailable");
   const { data: row, error } = await db
     .from("studio_jobs")
@@ -208,7 +218,13 @@ export async function runSocialProductionTick(db: SupabaseClient) {
       }
     } else if (state.phase === "motion") {
       const unit = motion[state.cursor];
-      if (!unit) next = { ...state, phase: state.assemblePicture ? "assemble" : "done", pending: null, polls: 0 };
+      if (!unit)
+        next = {
+          ...state,
+          phase: state.assemblePicture ? "assemble" : "done",
+          pending: null,
+          polls: 0,
+        };
       else {
         const result = state.pending
           ? await readOwnedSocialMotionJob(state.pending, cfg.userId)
@@ -232,13 +248,20 @@ export async function runSocialProductionTick(db: SupabaseClient) {
       }
     }
     if (state.phase === "assemble") {
-      if (asset.format === "instagram_carousel") throw new Error("Picture assembly requires motion");
-      const master = await advancePictureMaster({ db, userId: cfg.userId, batchId: String(row.id), ...base }, asset, state.pictureStep);
+      if (asset.format === "instagram_carousel")
+        throw new Error("Picture assembly requires motion");
+      const master = await advancePictureMaster(
+        { db, userId: cfg.userId, batchId: String(row.id), ...base },
+        asset,
+        state.pictureStep,
+      );
       if (master.status === "complete") {
         finalPicture = master.url;
         next = { ...state, phase: "done", polls: 0 };
-      } else if (master.status === "advance") next = { ...state, pictureStep: master.step, polls: 0 };
-      else if (state.polls < 30) next = { ...state, pictureStep: master.step, polls: state.polls + 1 };
+      } else if (master.status === "advance")
+        next = { ...state, pictureStep: master.step, polls: 0 };
+      else if (state.polls < 30)
+        next = { ...state, pictureStep: master.step, polls: state.polls + 1 };
       else throw new Error("Picture assembly poll limit; review provider state");
     }
     const saved = await db
@@ -271,9 +294,26 @@ export async function runSocialProductionTick(db: SupabaseClient) {
 export async function readSocialProductionBatch(id: string) {
   const ctx = await requireWorkspaceMember();
   const cfg = configuration();
-  if (ctx.role !== "owner" || ctx.userId !== cfg.userId || ctx.workspaceId !== cfg.workspaceId) throw new Error("Production owner required");
-  const { data, error } = await ctx.db.from("studio_jobs").select("status,output_text,output_url,error").eq("id", id).eq("user_id", ctx.userId).eq("studio", STUDIO).maybeSingle();
+  if (ctx.role !== "owner" || ctx.userId !== cfg.userId || ctx.workspaceId !== cfg.workspaceId)
+    throw new Error("Production owner required");
+  const { data, error } = await ctx.db
+    .from("studio_jobs")
+    .select("status,output_text,output_url,error")
+    .eq("id", id)
+    .eq("user_id", ctx.userId)
+    .eq("studio", STUDIO)
+    .maybeSingle();
   if (error || !data) throw new Error("Production batch unavailable");
   const state = stateSchema.parse(JSON.parse(String(data.output_text)));
-  return { status: String(data.status), phase: state.phase, cursor: state.cursor, pictureStep: state.pictureStep, error: typeof data.error === "string" ? data.error : null, pictureUrl: data.status === "succeeded" && state.assemblePicture && data.output_url ? String(data.output_url) : null };
+  return {
+    status: String(data.status),
+    phase: state.phase,
+    cursor: state.cursor,
+    pictureStep: state.pictureStep,
+    error: typeof data.error === "string" ? data.error : null,
+    pictureUrl:
+      data.status === "succeeded" && state.assemblePicture && data.output_url
+        ? String(data.output_url)
+        : null,
+  };
 }

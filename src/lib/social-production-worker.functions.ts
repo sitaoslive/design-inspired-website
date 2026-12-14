@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { queueSocialProduction, readSocialProductionBatch } from "./social-production-worker.server";
+import {
+  queueSocialProduction,
+  readSocialProductionBatch,
+} from "./social-production-worker.server";
 
 export const queueSocialProductionFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
@@ -17,4 +20,6 @@ export const queueSocialProductionFn = createServerFn({ method: "POST" })
   )
   .handler(({ data }) => queueSocialProduction(data));
 
-export const readSocialProductionBatchFn = createServerFn({ method: "GET" }).inputValidator(d => z.object({ id: z.string().uuid() }).parse(d)).handler(({ data }) => readSocialProductionBatch(data.id));
+export const readSocialProductionBatchFn = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(({ data }) => readSocialProductionBatch(data.id));

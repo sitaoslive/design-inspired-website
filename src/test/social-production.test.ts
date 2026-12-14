@@ -211,7 +211,16 @@ describe("Agency production pipeline", () => {
       prompt: "One visual",
     };
     expect(await socialImageJobId(input)).toBe(await socialImageJobId(input));
-    expect(await socialImageJobId(input)).toBe(await socialImageJobId({ prompt: input.prompt, key: input.key, assetIndex: input.assetIndex, revision: input.revision, assetId: input.assetId, userId: input.userId }));
+    expect(await socialImageJobId(input)).toBe(
+      await socialImageJobId({
+        prompt: input.prompt,
+        key: input.key,
+        assetIndex: input.assetIndex,
+        revision: input.revision,
+        assetId: input.assetId,
+        userId: input.userId,
+      }),
+    );
     expect(await socialImageJobId(input)).not.toBe(
       await socialImageJobId({ ...input, revision: 2 }),
     );
