@@ -42,12 +42,6 @@ export interface StudioAssetRow {
   created_at: string;
 }
 
-const PLAN_DEFAULT_CREDITS: Record<string, number> = {
-  spark: 50,
-  director: 150,
-  studio: 500,
-};
-
 async function requireCustomerUserId(): Promise<string> {
   const request = getRequest();
   const authHeader = request?.headers.get("authorization");
@@ -72,7 +66,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
 
-  const [{ data: dna, error: dnaErr }, { data: ledger }, { data: planSel }, { data: assets }] =
+  const [{ data: dna, error: dnaErr }, { data: ledger, error: ledgerErr }, { data: planSel, error: planErr }, { data: assets }] =
     await Promise.all([
       db.from("brand_dna").select("*").eq("user_id", userId).maybeSingle(),
       db.from("credit_ledger").select("delta").eq("user_id", userId),
@@ -89,18 +83,16 @@ export async function getCustomerWorkspaceExtras(): Promise<{
   const entitlement = resolvePlanEntitlement(planSlug);
 
   if (dnaErr && isMissingTableError(dnaErr)) {
-    return { brandDna: null, creditsBalance: 10, assets: [], entitlement };
+    return { brandDna: null, creditsBalance: 0, assets: [], entitlement };
   }
 
+  if (ledgerErr || planErr) throw new Error("Unable to verify customer credits or plan");
   const ledgerRows = ledger ?? [];
   let creditsBalance = 0;
   if (ledgerRows.length > 0) {
     for (const r of ledgerRows) {
       creditsBalance += Number(r.delta ?? 0);
     }
-  } else {
-    const slug = typeof planSel?.plan_slug === "string" ? planSel.plan_slug : "";
-    creditsBalance = PLAN_DEFAULT_CREDITS[slug] ?? 10;
   }
 
   const brandDna: BrandDnaRow | null = dna
