@@ -58,6 +58,7 @@ export const getTrinityProviderRegistryFn = createServerFn({ method: "GET" }).ha
       failures: Number(h.failed_calls),
       blockedUntil: typeof h.blocked_until === "string" ? h.blocked_until : null,
       latencyMs: Number(h.last_latency_ms ?? 0),
+      coolingDown: typeof h.blocked_until === "string" && Date.parse(h.blocked_until) > Date.now(),
     })),
   };
 });

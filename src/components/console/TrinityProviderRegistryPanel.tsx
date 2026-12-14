@@ -112,7 +112,7 @@ export function TrinityProviderRegistryPanel() {
               <div className="min-w-0">
                 <p className="break-words font-medium">{m.provider} · {m.displayName}</p>
                 <p className="text-muted-foreground">{m.designation} · {m.enabled ? "Enabled" : "Disabled"} · {m.inputPriceCents === null || m.outputPriceCents === null ? "Pricing unverified" : `$${(m.inputPriceCents/100).toFixed(2)} / $${(m.outputPriceCents/100).toFixed(2)} per 1M`}</p>
-                {health && <p className="text-muted-foreground">Success: {health.successes} · Failure: {health.failures} · {health.blockedUntil && Date.parse(health.blockedUntil)>Date.now() ? "Cooling down" : "Available to route"}</p>}
+                {health && <p className="text-muted-foreground">Success: {health.successes} · Failure: {health.failures} · {health.coolingDown ? "Cooling down" : "Available to route"}</p>}
               </div>
               <button type="button" className="rounded-full border border-border px-3 py-1 text-primary" onClick={() => {
                 if (!isRegistryProvider(m.provider)) return;
