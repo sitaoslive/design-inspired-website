@@ -16,13 +16,13 @@ export const Route = createFileRoute("/_authenticated/console")({
 });
 
 const consoleTabs = [
+  { to: "/console/dashboard", label: "Overview", icon: BarChart3 },
   { to: "/console/muse", label: "MUSE", icon: Sparkles },
   { to: "/console/queue", label: "Queue", icon: ListChecks },
   { to: "/console/prospects", label: "Prospects", icon: Users },
   { to: "/console/pipeline", label: "Pipeline", icon: Kanban },
-  { to: "/console/dashboard", label: "Dashboard", icon: BarChart3 },
   { to: "/console/brain", label: "CEO & Brain", icon: Brain },
-  { to: "/console/models", label: "Neokens & Models", icon: Cpu },
+  { to: "/console/models", label: "Integrations & AI", icon: Cpu },
 ] as const;
 
 function ConsoleShell() {
@@ -52,13 +52,13 @@ function ConsoleShell() {
             <span className="rounded-full border border-border bg-background px-4 py-2">
               Demos today:{" "}
               <strong className="text-primary">
-                {summary?.demosApprovedToday ?? 0}/{summary?.dailyDemoQuota ?? 5}
+                {summary?.demosApprovedToday ?? "—"}/{summary?.dailyDemoQuota ?? "—"}
               </strong>
             </span>
             <span className="rounded-full border border-border bg-background px-4 py-2">
               Sends:{" "}
               <strong>
-                {summary?.sendsToday ?? 0}/{summary?.dailySendCap ?? 20}
+                {summary?.sendsToday ?? "—"}/{summary?.dailySendCap ?? "—"}
               </strong>
             </span>
             <span
@@ -68,7 +68,7 @@ function ConsoleShell() {
                   : "border-border bg-background text-muted-foreground"
               }`}
             >
-              Replies waiting: <strong>{summary?.repliesWaiting ?? 0}</strong>
+              Replies waiting: <strong>{summary?.repliesWaiting ?? "—"}</strong>
             </span>
           </div>
         </div>
@@ -109,6 +109,15 @@ function ConsoleShell() {
           </div>
         )}
 
+        <section className="mt-4 rounded-xl border border-border bg-card p-4 space-y-3">
+          <p className="eyebrow">— What needs your attention?</p>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <Link to="/console/muse" className="rounded-lg border border-border p-3 text-sm hover:border-primary"><strong>Ask MUSE</strong><p className="mt-1 text-xs text-muted-foreground">Plan your next move or review priorities.</p></Link>
+            <Link to="/console/queue" className="rounded-lg border border-border p-3 text-sm hover:border-primary"><strong>Review approvals</strong><p className="mt-1 text-xs text-muted-foreground">Approve creative work and outbound drafts.</p></Link>
+            <Link to="/console/pipeline" className="rounded-lg border border-border p-3 text-sm hover:border-primary"><strong>Manage clients & sales</strong><p className="mt-1 text-xs text-muted-foreground">{summary ? `${summary.repliesWaiting} replies waiting` : "Review deals and production projects."}</p></Link>
+            <Link to="/console/models" className="rounded-lg border border-border p-3 text-sm hover:border-primary"><strong>Integration setup</strong><p className="mt-1 text-xs text-muted-foreground">See missing configuration and AI budget controls.</p></Link>
+          </div>
+        </section>
         <ConsoleGlobalSearch />
 
         <nav
