@@ -12,7 +12,7 @@ returns jsonb language plpgsql security invoker set search_path=public,pg_temp a
 declare w uuid; r public.trinity_sprint_orders%rowtype; m public.ai_model_registry%rowtype; cap integer; budget jsonb; tok uuid;
 begin
  if p_max_cost is null or p_max_cost not between 1 and 500 then raise exception 'invalid_sprint_cost_cap'; end if;
- select b.workspace_id into w from public.trinity_hq_binding b join public.workspace_members m on m.workspace_id=b.workspace_id and m.user_id=b.owner_user_id and m.role='owner' where b.owner_user_id=p_owner;
+ select b.workspace_id into w from public.trinity_hq_binding b join public.workspace_members wm on wm.workspace_id=b.workspace_id and wm.user_id=b.owner_user_id and wm.role='owner' where b.owner_user_id=p_owner;
  if w is null then raise exception 'hq_not_configured'; end if;
  insert into public.trinity_sprint_worker_health(workspace_id,last_tick_at) values(w,now()) on conflict(workspace_id) do update set last_tick_at=excluded.last_tick_at;
  -- Ambiguous model submissions are never replayed automatically.
