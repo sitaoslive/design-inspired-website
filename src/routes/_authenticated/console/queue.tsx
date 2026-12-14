@@ -1,3 +1,4 @@
+import {PaidDeliveryPanel} from "@/components/console/PaidDeliveryPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
@@ -76,7 +77,7 @@ function ApprovalQueuePage() {
     },
     onSuccess: async (res) => {
       setFeedback(
-        res.sent ? "Approved and queued to GoHighLevel." : `Guardrail/Send refused: ${res.reason}`,
+        res.sent ? "Provider accepted the message." : `Guardrail/Send refused: ${res.reason}`,
       );
       await invalidate();
     },
@@ -191,9 +192,11 @@ function ApprovalQueuePage() {
         </div>
       )}
 
+      <PaidDeliveryPanel/>
+      {queueQuery.isError&&<p role="alert" className="text-sm text-destructive">{queueQuery.error.message}</p>}
       {items.length === 0 ? (
         <div className="rounded-2xl border border-border bg-card p-12 text-center">
-          <p className="font-display text-2xl">Quota met. Next batch tomorrow at 7:00.</p>
+          <p className="font-display text-2xl">No outreach drafts waiting.</p>
           <p className="mt-2 text-sm text-muted-foreground">
             No draft demos are currently waiting for approval.
           </p>

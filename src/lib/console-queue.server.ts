@@ -4,7 +4,7 @@ import {
   requireWorkspaceMember,
 } from "@/services/supabase-console.server";
 import { appendLegalFooter, sendEmailViaGhl } from "@/services/ghl.server";
-import { dispatchN8nJob, markStuckJobsFailed } from "@/services/n8n.server";
+import { dispatchN8nJob } from "@/services/n8n.server";
 import {
   moveDemo,
   moveMessage,
@@ -46,7 +46,7 @@ export async function listQueueItems(): Promise<{
 }> {
   const ctx = await requireWorkspaceMember();
 
-  await markStuckJobsFailed(ctx.db, ctx.workspaceId);
+  // Do not mutate or automatically retry uncertain external jobs on a read.
 
   const { data: messages, error } = await ctx.db
     .from("messages")
@@ -439,6 +439,7 @@ export async function triggerDailyQuotaPlanner(): Promise<{ queuedCount: number 
 
 export async function retryFailedJob(jobId: string): Promise<{ newJobId: string }> {
   const ctx = await requireWorkspaceMember();
+  if(ctx.role!=="owner")throw new Error("Owner access required");
   const { data: job, error } = await ctx.db
     .from("jobs")
     .select("*")
@@ -447,25 +448,7 @@ export async function retryFailedJob(jobId: string): Promise<{ newJobId: string 
     .single();
   if (error || !job) throw new Error("Job not found");
 
-  const kindVal = String(job.kind);
-  const allowedKind =
-    kindVal === "research.run" ||
-    kindVal === "prospect.score" ||
-    kindVal === "demo.generate" ||
-    kindVal === "message.draft" ||
-    kindVal === "onboarding.start" ||
-    kindVal === "engine.monthly" ||
-    kindVal === "payments.reconcile"
-      ? kindVal
-      : "demo.generate";
-
-  const res = await dispatchN8nJob({
-    db: ctx.db,
-    workspaceId: ctx.workspaceId,
-    kind: allowedKind,
-    idempotencyKey: `${String(job.idempotency_key)}:manual:${Date.now()}`,
-    input: toRecord(job.input) ?? {},
-    attempts: Number(job.attempts ?? 0),
-  });
-  return { newJobId: res.jobId };
+  if(job.status!=="failed")throw new Error("Only failed jobs may be reviewed for recovery");
+  if(job.kind==="onboarding.start"||job.kind==="engine.monthly")throw new Error("Use Paid client fulfilment to recover internal preparation jobs.");
+  throw new Error("External job may have executed. Reconcile provider evidence before submitting a new request.");
 }

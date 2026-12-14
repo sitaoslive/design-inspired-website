@@ -397,3 +397,21 @@ begin
  if has_function_privilege('authenticated','public.apply_stripe_event(text,text,timestamptz,jsonb)','execute') then raise exception 'unsafe payment privilege'; end if;
 end $$;
 select 'Transactional Stripe fulfilment regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; u uuid:='00000000-0000-4000-8000-000000000022'; result jsonb; count_before bigint;
+begin
+ select count(*) into count_before from public.jobs where workspace_id=w and kind in ('onboarding.start','engine.monthly') and status='queued';
+ if count_before<3 then raise exception 'missing payment fixtures'; end if;
+ result:=public.run_paid_delivery_jobs(w,a,20);
+ if (result->>'prepared')::int<>count_before or (result->>'failed')::int<>0 then raise exception 'paid preparation failed: %',result; end if;
+ if (select count(*) from public.agent_tasks where workspace_id=w and source_job_id is not null)<>count_before then raise exception 'paid task missing'; end if;
+ result:=public.run_paid_delivery_jobs(w,a,20);
+ if (result->>'prepared')::int<>0 then raise exception 'duplicate paid preparation'; end if;
+ begin
+  perform public.run_paid_delivery_jobs(w,u,10);
+  raise exception 'expected owner restriction';
+ exception when others then if sqlerrm<>'owner_required' then raise; end if; end;
+ if has_function_privilege('authenticated','public.run_paid_delivery_jobs(uuid,uuid,integer)','execute') then raise exception 'unsafe paid preparation privilege'; end if;
+end $$;
+select 'Paid delivery task worker regression checks passed' as result;
