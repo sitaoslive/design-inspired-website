@@ -250,7 +250,7 @@ export async function runCustomerStudioJob(input: {
     };
     const assetType: StudioAssetRow["asset_type"] = STUDIO_ASSET_TYPE_MAP[input.studio] ?? "text";
 
-    const { data: asset } = await db
+    const { data: asset, error: assetError } = await db
       .from("studio_assets")
       .insert({
         user_id: userId,
@@ -263,6 +263,8 @@ export async function runCustomerStudioJob(input: {
       })
       .select("id")
       .single();
+
+    if (assetError || !asset) throw new Error("Could not persist studio deliverable");
 
     let externalJob: ExternalMediaJobRef | undefined;
     if (input.studio === "Cinema Studio" && process.env["LTX_STUDIO_API_KEY"]) {
@@ -333,6 +335,8 @@ export async function runCustomerStudioJob(input: {
         updated_at: new Date().toISOString(),
       })
       .eq("id", jobId);
+    const { error: refundError } = await db.rpc("refund_studio_credits", { p_user: userId, p_job: jobId });
+    if (refundError) console.error("Studio credit refund requires reconciliation", jobId);
     throw err;
   }
 }
