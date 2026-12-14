@@ -251,11 +251,29 @@ export async function listGmailThreads(
   return { threads };
 }
 
+function hasHeaderControlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
+export function assertSafeGmailDraftHeaders(to: string, subject: string): void {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) {
+    throw new Error("Invalid Gmail draft recipient");
+  }
+  if (hasHeaderControlCharacters(subject)) {
+    throw new Error("Gmail draft subject contains invalid header characters");
+  }
+}
+
 export async function createGmailDraft(params: {
   to: string;
   subject: string;
   body: string;
 }): Promise<{ id: string }> {
+  assertSafeGmailDraftHeaders(params.to, params.subject);
   const token = process.env["GMAIL_ACCESS_TOKEN"];
   if (!token) throw new Error("Missing GMAIL_ACCESS_TOKEN");
 
@@ -284,7 +302,8 @@ export async function createGmailDraft(params: {
   const json: unknown = await res.json();
   const id =
     typeof json === "object" && json !== null && "id" in json && typeof json.id === "string"
-      ? json.id
-      : "draft_created";
+      ? json.id.trim()
+      : "";
+  if (!id) throw new Error("gmail_draft_response_invalid");
   return { id };
 }
