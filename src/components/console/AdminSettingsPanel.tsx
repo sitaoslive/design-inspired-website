@@ -1,3 +1,4 @@
+import {ServiceRecipeEditor} from "./ServiceRecipeEditor";
 import {useState,type FormEvent} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {getConsoleAuthHeaders} from "@/lib/console-client";
@@ -14,7 +15,8 @@ function TextField({name,label,initial,type="text",required=true}:{name:string;l
  return <label className="block text-xs">{label}<input name={name} type={type} defaultValue={initial} required={required} className={field}/></label>;
 }
 function OfferEditor({offer,enabled,onSaved}:{offer?:Offer;enabled:boolean;onSaved:()=>void}){
- const save=useMutation({mutationFn:async(f:FormData)=>saveAdminOfferFn({headers:await getConsoleAuthHeaders(),data:{revision:offer?.revision??0,code:offer?.code??value(f,"code"),name:value(f,"name"),segment:value(f,"segment") as "ecommerce"|"local_premium"|"launch_startup"|"any",priceCents:cents(value(f,"price")),costCents:value(f,"cost")?cents(value(f,"cost")):null,billing:value(f,"billing") as "one_time"|"monthly",deliveryDays:value(f,"days")?Number(value(f,"days")):null,revisions:Number(value(f,"revisions")),stripePriceId:value(f,"stripe"),active:f.has("active"),create:!offer,description:value(f,"description"),deliverables:value(f,"deliverables").split("\n").map(s=>s.trim()).filter(Boolean),intakeRequirements:value(f,"intake").split("\n").map(s=>s.trim()).filter(Boolean)}}),onSuccess:onSaved});
+ const [workflow,setWorkflow]=useState(offer?.workflow??[]);
+ const save=useMutation({mutationFn:async(f:FormData)=>saveAdminOfferFn({headers:await getConsoleAuthHeaders(),data:{revision:offer?.revision??0,code:offer?.code??value(f,"code"),name:value(f,"name"),segment:value(f,"segment") as "ecommerce"|"local_premium"|"launch_startup"|"any",priceCents:cents(value(f,"price")),costCents:value(f,"cost")?cents(value(f,"cost")):null,billing:value(f,"billing") as "one_time"|"monthly",deliveryDays:value(f,"days")?Number(value(f,"days")):null,revisions:Number(value(f,"revisions")),stripePriceId:value(f,"stripe"),active:f.has("active"),create:!offer,description:value(f,"description"),deliverables:value(f,"deliverables").split("\n").map(s=>s.trim()).filter(Boolean),intakeRequirements:value(f,"intake").split("\n").map(s=>s.trim()).filter(Boolean),workflow}}),onSuccess:onSaved});
  return <details className="rounded-xl border border-border bg-background p-3">
   <summary className="cursor-pointer font-medium text-sm">{offer?offer.name+" · $"+(offer.priceCents/100).toFixed(2)+(offer.active?"":" · Inactive"):"＋ Create a service"}</summary>
   <form onSubmit={(e:FormEvent<HTMLFormElement>)=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="mt-3 space-y-3">
@@ -29,6 +31,7 @@ function OfferEditor({offer,enabled,onSaved}:{offer?:Offer;enabled:boolean;onSav
     <label className="text-xs sm:col-span-2">Service description<textarea name="description" rows={3} maxLength={2000} defaultValue={offer?.description??""} className={field}/></label>
     <label className="text-xs">Included deliverables (one per line)<textarea name="deliverables" rows={4} defaultValue={offer?.deliverables.join("\n")??""} className={field} placeholder="One 30-second brand film"/></label>
     <label className="text-xs">Customer intake requirements (one per line)<textarea name="intake" rows={4} defaultValue={offer?.intakeRequirements.join("\n")??""} className={field} placeholder="Approved logo and brand colors"/></label>
+    <ServiceRecipeEditor steps={workflow} onChange={setWorkflow}/>
     <TextField name="stripe" label="Stripe price ID (optional; verify separately)" initial={offer?.stripePriceId??""} required={false}/>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={offer?.active??false}/>Available for new proposals</label>
     <button className={action} type="submit">{save.isPending?"Saving…":"Save service"}</button>

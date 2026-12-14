@@ -1,6 +1,7 @@
+import {serviceWorkflowSchema} from "./service-workflow";
 import {z} from "zod";
 
-export const serviceScopeSnapshotSchema=z.object({offerCode:z.string(),offerName:z.string(),description:z.string(),deliverables:z.array(z.string()),intakeRequirements:z.array(z.string()),priceCents:z.number().int().positive(),creditCents:z.number().int().nonnegative(),billing:z.enum(["one_time","monthly"]),deliveryDays:z.number().int().positive().nullable(),revisionRounds:z.number().int().nonnegative()}).refine(s=>s.creditCents<s.priceCents);
+export const serviceScopeSnapshotSchema=z.object({offerCode:z.string(),offerName:z.string(),description:z.string(),deliverables:z.array(z.string()),intakeRequirements:z.array(z.string()),priceCents:z.number().int().positive(),creditCents:z.number().int().nonnegative(),billing:z.enum(["one_time","monthly"]),deliveryDays:z.number().int().positive().nullable(),revisionRounds:z.number().int().nonnegative(),workflow:serviceWorkflowSchema.optional(),catalogueRevision:z.number().int().positive().optional(),estimatedCostCents:z.number().int().nonnegative().nullable().optional()}).refine(s=>s.creditCents<s.priceCents);
 export type ServiceScopeSnapshot=z.infer<typeof serviceScopeSnapshotSchema>;
 // Pure 6-slide proposal generator for Trinity AI Studio deals.
 

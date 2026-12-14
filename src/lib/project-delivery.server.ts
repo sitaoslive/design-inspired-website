@@ -36,6 +36,6 @@ export async function stageProjectDeliverable(input:{projectId:string;title:stri
 export async function publishProjectDeliverables(projectId:string){
  const {ctx}=await ownerProject(projectId);
  const {data,error}=await ctx.db.rpc("publish_project_deliverables",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_project:projectId});
- if(error||data!==true)throw new Error(error?.message.includes("scope_incomplete")?"Upload every agreed deliverable before releasing the review.":error?.message.includes("revision_incomplete")?"Upload a new version of each requested revision.":"Cannot release review. Check project status and new files.");
+ if(error||data!==true)throw new Error(error?.message.includes("production_workflow_incomplete")?"Complete the agreed production workflow first.":error?.message.includes("production_evidence_outdated")?"Review the latest file versions in the production workflow before release.":error?.message.includes("scope_incomplete")?"Upload every agreed deliverable before releasing the review.":error?.message.includes("revision_incomplete")?"Upload a new version of each requested revision.":"Cannot release review. Check project status and new files.");
  return {ok:true};
 }

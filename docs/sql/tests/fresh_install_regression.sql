@@ -464,12 +464,12 @@ end $$;
 select 'Customer subscription renewal regression checks passed' as result;
 
 do $$
-declare w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; code text; req uuid:=gen_random_uuid(); rows jsonb; r jsonb; d uuid;
+declare w uuid:='00000000-0000-4000-8000-000000000024'; a uuid:='00000000-0000-4000-8000-000000000021'; v_offer_code text; req uuid:=gen_random_uuid(); rows jsonb; r jsonb; d uuid;
 begin
  insert into public.workspace_members(workspace_id,user_id,role) values(w,a,'owner') on conflict do nothing;
- select o.code into code from public.offers o where active and segment in ('any','ecommerce') order by o.code limit 1;
- update public.offers set estimated_internal_cost_cents=1 where offers.code=code;
- rows:=jsonb_build_array(jsonb_build_object('company','Acquisition fixture','domain','acquisition.example','email','sales@acquisition.example','sourceUrl','https://acquisition.example','contactSourceUrl','https://acquisition.example/contact','segment','ecommerce','offerCode',code,'opportunity','Documented campaign need','designScore',5,'opportunityScore',5,'rationale','Owner reviewed published campaign evidence'));
+ select o.code into v_offer_code from public.offers o where active and segment in ('any','ecommerce') order by o.code limit 1;
+ update public.offers set estimated_internal_cost_cents=1 where offers.code=v_offer_code;
+ rows:=jsonb_build_array(jsonb_build_object('company','Acquisition fixture','domain','acquisition.example','email','sales@acquisition.example','sourceUrl','https://acquisition.example','contactSourceUrl','https://acquisition.example/contact','segment','ecommerce','offerCode',v_offer_code,'opportunity','Documented campaign need','designScore',5,'opportunityScore',5,'rationale','Owner reviewed published campaign evidence'));
  r:=public.import_acquisition_evidence(w,a,req,rows);
  if (r->>'qualified')::int<>1 then raise exception 'qualification failed'; end if;
  perform public.import_acquisition_evidence(w,a,req,rows);
@@ -484,3 +484,45 @@ begin
  if has_function_privilege('authenticated','public.import_acquisition_evidence(uuid,uuid,uuid,jsonb)','execute') then raise exception 'unsafe acquisition privilege'; end if;
 end $$;
 select 'Acquisition evidence pipeline regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; v_code text; v_price integer; pr uuid; c uuid; d uuid; p uuid; st1 uuid; st2 uuid; recipe jsonb;
+begin
+ select code,price_usd_cents into v_code,v_price from public.offers where billing='one_time' and active order by code limit 1;
+ recipe:='[{"title":"Strategy","role":"strategy","minutes":20,"instructions":"Review brief","deliverable":null},{"title":"Quality","role":"quality","minutes":10,"instructions":"Inspect the latest file","deliverable":"Fixture file"}]';
+ update public.offers set included_deliverables=array['Fixture file'],intake_requirements='{}',production_workflow=recipe where code=v_code;
+ insert into public.prospects(workspace_id,company_name,domain,segment,source,source_url,status) values(w,'Recipe fixture','recipe.example','ecommerce','manual','https://recipe.example','proposal_sent') returning id into pr;
+ insert into public.clients(workspace_id,prospect_id,name,email) values(w,pr,'Recipe fixture','recipe@example.com') returning id into c;
+ insert into public.deals(workspace_id,prospect_id,offer_code,amount_usd_cents,stage) values(w,pr,v_code,v_price,'proposal_sent') returning id into d;
+ update public.offers set production_workflow='[]' where code=v_code;
+ if (select service_scope_snapshot->'workflow' from public.deals where id=d) is distinct from recipe then raise exception 'recipe snapshot changed'; end if;
+ insert into public.projects(workspace_id,client_id,deal_id,offer_code) values(w,c,d,v_code) returning id into p;
+ insert into public.project_intakes(project_id,brief,answers) values(p,'Fixture brief','[]');
+ perform public.accept_project_intake(w,a,p,1);
+ select id into st1 from public.project_service_steps where project_id=p and step_number=1;
+ select id into st2 from public.project_service_steps where project_id=p and step_number=2;
+ begin
+  perform public.complete_project_service_step(w,a,st2,'Reviewed');
+  raise exception 'expected dependency rejection';
+ exception when others then if sqlerrm<>'previous_steps_required' then raise; end if; end;
+ perform public.complete_project_service_step(w,a,st1,'Reviewed strategy');
+ begin
+  perform public.complete_project_service_step(w,a,st2,'Reviewed');
+  raise exception 'expected file requirement';
+ exception when others then if sqlerrm<>'required_file_missing' then raise; end if; end;
+ perform public.stage_project_deliverable(w,a,p,'Fixture file',w::text||'/'||p::text||'/first.png','image/png',100);
+ begin
+  perform public.publish_project_deliverables(w,a,p);
+  raise exception 'expected workflow gate';
+ exception when others then if sqlerrm<>'production_workflow_incomplete' then raise; end if; end;
+ perform public.complete_project_service_step(w,a,st2,'Reviewed first version');
+ perform public.stage_project_deliverable(w,a,p,'Fixture file',w::text||'/'||p::text||'/second.png','image/png',100);
+ begin
+  perform public.publish_project_deliverables(w,a,p);
+  raise exception 'expected outdated evidence gate';
+ exception when others then if sqlerrm<>'production_evidence_outdated' then raise; end if; end;
+ perform public.complete_project_service_step(w,a,st2,'Reviewed second version');
+ perform public.publish_project_deliverables(w,a,p);
+ if (select status from public.projects where id=p)<>'in_review' then raise exception 'release failed'; end if;
+end $$;
+select 'Service factory workflow regression checks passed' as result;

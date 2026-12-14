@@ -1,3 +1,4 @@
+import {ProjectWorkflowPanel} from "./ProjectWorkflowPanel";
 import {ProjectDeliveryPanel} from "./ProjectDeliveryPanel";
 import {useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
@@ -21,6 +22,7 @@ export function ProjectIntakePanel({projectId}:{projectId:string}){
  {d.deliverables.map((item,i)=><p key={i}>Deliverable: {item}</p>)}
  {d.submittedAt&&<><p className="whitespace-pre-wrap break-words">{d.brief}</p>{d.requirements.map((q,i)=><div key={i}><p className="font-semibold">{q}</p><p className="whitespace-pre-wrap break-words">{d.answers[i]}</p></div>)}</>}
  {d.status==="onboarding"&&d.version>0&&!d.reviewedAt&&<button type="button" disabled={accept.isPending||query.isFetching} onClick={()=>accept.mutate(d.version)} className="rounded-full bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50">Accept brief & start production</button>}
+ <ProjectWorkflowPanel projectId={projectId}/>
  <ProjectDeliveryPanel projectId={projectId} scope={d.deliverables}/>
  {accept.isSuccess&&<p role="status" className="text-primary">Brief accepted; project is in production.</p>}{accept.isError&&<p role="alert" className="text-destructive">{accept.error.message}</p>}
  </>}
