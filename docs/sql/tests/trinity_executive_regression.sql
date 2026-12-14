@@ -453,3 +453,10 @@ begin
  exception when others then if sqlerrm<>'credit_price_changed' then raise; end if; end;
 end $$;
 select 'TRINITY internal workflow records and billable credit pricing regression passed' as result;
+
+\ir ../apify_research.sql
+do $$
+begin
+ if has_table_privilege('authenticated','public.trinity_apify_research','select') or has_function_privilege('anon','public.claim_apify_research(uuid,uuid,integer)','execute') then raise exception 'research authority exposed'; end if;
+end $$;
+select 'TRINITY research authority regression passed' as result;

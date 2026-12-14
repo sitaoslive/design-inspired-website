@@ -154,16 +154,17 @@ export async function executeNexusCapabilityNodes(params: {
         const res = await runIncrementalResearch({
           db: params.db,
           workspaceId: params.workspaceId,
+          userId: params.userId,
           segment: "general",
           query: params.objective,
-          city: "Global",
           limit: 10,
+          approvedCents: step.estimatedCostCents,
         });
-        nodeStatus = res.apifyRunTriggered ? "waiting_provider" : "blocked";
-        summary = res.apifyRunTriggered
-          ? `Research submitted; results not yet ingested: ${res.message}`
-          : `Research not executed: ${res.message}`;
-        stepCost = res.apifyRunTriggered ? step.estimatedCostCents : 0;
+        nodeStatus = res.completed ? "succeeded" : res.jobId ? "waiting_provider" : "blocked";
+        requestId = res.jobId ?? null;
+        providerModel = "apify/google-search-scraper";
+        summary = res.message;
+        stepCost = 0;
       } else if (step.capabilityId === "ltx_video") {
         const res = await runLtxStudioRender({
           prompt: `${params.objective}\nApproved step: ${step.description}`,

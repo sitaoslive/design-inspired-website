@@ -161,8 +161,8 @@ export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(a
     },
     {
       name: "Apify research",
-      ready: env("APIFY_API_TOKEN"),
-      action: "Configure permitted Actors and explicit research limits.",
+      ready: env("APIFY_API_TOKEN") && on("TRINITY_ENABLE_PAID_RESEARCH") && on("TRINITY_APIFY_RESEARCH_ENABLED") && env("TRINITY_APIFY_MAX_RUN_CENTS") && billing && cash,
+      action: "Deploy research ledger, configure token and explicit spending limits; verify the account from Market Intelligence.",
     },
   ];
   return {

@@ -1,3 +1,4 @@
+import { runApifyResearchTick } from "./apify-research.server";
 import { runQuickOrderTick } from "@/lib/quick-orders.server";
 import { runAgencyInboxTick } from "@/lib/agency-inbox.server";
 import { runSocialProductionTick } from "@/lib/social-production-worker.server";
@@ -29,6 +30,9 @@ const claimSchema = z.object({
 
 export async function runNexusWorkerTick() {
   const db = getConsoleAdminClient();
+  let researchProcessed = false;
+  let researchFailed = false;
+  try { researchProcessed = await runApifyResearchTick(db); } catch { researchFailed = true; }
   let social: Awaited<ReturnType<typeof runInstagramWorkerTick>> | null = null;
   let socialFailed = false;
   let quickOrderProcessed = false;
@@ -82,6 +86,8 @@ export async function runNexusWorkerTick() {
       inboxFailed,
       quickOrderProcessed,
       quickOrderFailed,
+      researchProcessed,
+      researchFailed,
     };
   const job = claimSchema.parse(data);
   const { data: prior, error: priorError } = await db
@@ -127,5 +133,7 @@ export async function runNexusWorkerTick() {
     inboxFailed,
     quickOrderProcessed,
     quickOrderFailed,
+    researchProcessed,
+    researchFailed,
   };
 }

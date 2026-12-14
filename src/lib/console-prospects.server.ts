@@ -355,16 +355,7 @@ export async function dispatchN8nResearchRun(input: {
     },
   });
 
-  if (result.dispatched) {
-    await ctx.db.from("ai_cache_metadata").upsert({
-      workspace_id: ctx.workspaceId,
-      fingerprint: reusable.cacheFingerprint,
-      namespace: "research",
-      model_id: "n8n/research.run",
-      provider: "n8n",
-      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-    });
-  }
+  // Dispatch acceptance is not evidence of completed research.
 
   return result;
 }

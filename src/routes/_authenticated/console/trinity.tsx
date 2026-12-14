@@ -1,3 +1,4 @@
+import { ApifyResearchPanel } from "@/components/console/ApifyResearchPanel";
 import { HqBrandPanel } from "@/components/console/HqBrandPanel";
 import { AgencyReadinessPanel } from "@/components/console/AgencyReadinessPanel";
 import { AgencyInboxPanel } from "@/components/console/AgencyInboxPanel";
@@ -489,6 +490,7 @@ function TrinityAssistantPage() {
       <AgencyReadinessPanel />
       <HqBrandPanel />
       <QuickCommercePanel />
+      <ApifyResearchPanel />
       <AgencyInboxPanel />
       <InstagramOperationsPanel />
       <MuseGmailPanel />
