@@ -8,6 +8,14 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { manualProspectInputSchema } from "@/lib/console-schemas";
 import { readJwtAssuranceLevel } from "@/services/supabase-console.server";
 
+function tokenWithAal(aal: string): string {
+  const payload = btoa(JSON.stringify({ aal }))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+  return `header.${payload}.signature`;
+}
+
 describe("Console & Portal routes", () => {
   it("registers all Console, Portal, and Webhook routes in routeTree", () => {
     const router = createRouter({
@@ -106,14 +114,6 @@ describe("Guardrails & Security", () => {
   });
 
   it("reads the current Supabase session assurance level from its verified JWT", () => {
-    const tokenWithAal = (aal: string) => {
-      const payload = btoa(JSON.stringify({ aal }))
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_")
-        .replace(/=+$/, "");
-      return `header.${payload}.signature`;
-    };
-
     expect(readJwtAssuranceLevel(tokenWithAal("aal2"))).toBe("aal2");
     expect(readJwtAssuranceLevel(tokenWithAal("aal1"))).toBe("aal1");
     expect(readJwtAssuranceLevel("malformed-token")).toBeNull();
