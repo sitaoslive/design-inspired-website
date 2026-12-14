@@ -1,3 +1,4 @@
+import { reserveSocialMediaSpend, accountSocialMediaSpend, configuredSocialMediaCost } from "@/services/social-media-budget.server";
 import { requireCustomerUserId } from "./customer-auth.server";
 import { getConsoleAdminClient } from "@/services/supabase-console.server";
 import { getStudioPrice } from "./studio-prices.server";
@@ -123,6 +124,7 @@ export async function renderSocialImage(input: Input) {
     });
     if (reserve.error || reserve.data !== true)
       throw new Error("Not enough credits or reservation unavailable");
+    const reservation = await reserveSocialMediaSpend(db, configuredSocialMediaCost("image"));
     submissionStarted = true;
     const result = await runFalModel(SOCIAL_IMAGE_MODEL, {
       prompt: unit.prompt,
@@ -142,6 +144,7 @@ export async function renderSocialImage(input: Input) {
         model_id: SOCIAL_IMAGE_MODEL,
       });
     if (saved.error) throw new Error("Provider submission requires reconciliation");
+    await accountSocialMediaSpend(db, reservation, { jobId: id, userId, model: SOCIAL_IMAGE_MODEL });
     return { id, status: "submitted", mediaUrl: null as string | null };
   } catch (err) {
     const failure = submissionStarted
