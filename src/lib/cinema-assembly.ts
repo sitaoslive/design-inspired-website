@@ -13,9 +13,12 @@ export function supportedAssemblyMime(preferMp4 = false) {
   )
     return null;
   return (
-    [...(preferMp4 ? ["video/mp4"] : []), "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) =>
-      MediaRecorder.isTypeSupported(m),
-    ) ?? null
+    [
+      ...(preferMp4 ? ["video/mp4"] : []),
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+    ].find((m) => MediaRecorder.isTypeSupported(m)) ?? null
   );
 }
 function eventOnce(
@@ -62,7 +65,14 @@ export async function assembleCinemaClips(
   social?: { durations: number[]; overlays: string[]; soundtrack?: File | undefined },
 ): Promise<Blob> {
   validateAssemblyFiles(files);
-  if (social && (aspectRatio !== "9:16" || social.durations.length !== files.length || social.overlays.length !== files.length || social.durations.some(d => !Number.isFinite(d) || d <= 0))) throw new Error("Invalid social edit specification");
+  if (
+    social &&
+    (aspectRatio !== "9:16" ||
+      social.durations.length !== files.length ||
+      social.overlays.length !== files.length ||
+      social.durations.some((d) => !Number.isFinite(d) || d <= 0))
+  )
+    throw new Error("Invalid social edit specification");
   const mime = supportedAssemblyMime(!!social);
   if (!mime)
     throw new Error(
@@ -102,8 +112,10 @@ export async function assembleCinemaClips(
       let line = "";
       for (const word of activeOverlay.split(/\s+/)) {
         const next = line ? line + " " + word : word;
-        if (ctx.measureText(next).width > 840 && line) { lines.push(line); line = word; }
-        else line = next;
+        if (ctx.measureText(next).width > 840 && line) {
+          lines.push(line);
+          line = word;
+        } else line = next;
       }
       if (line) lines.push(line);
       const height = lines.length * 66 + 36;
@@ -145,8 +157,20 @@ export async function assembleCinemaClips(
       await load(url);
       const target = social?.durations[i] ?? video.duration;
       const rate = video.duration / target;
-      if (social && (rate < 0.5 || rate > 3 || video.videoWidth / video.videoHeight < 0.53 || video.videoWidth / video.videoHeight > 0.6)) throw new Error("Clip " + (i + 1) + " needs a native portrait edit; retiming or crop exceeds safe limits.");
-      if (social && (video.videoWidth < 1080 || video.videoHeight < 1920)) throw new Error("Clip " + (i + 1) + " is below 1080p portrait resolution.");
+      if (
+        social &&
+        (rate < 0.5 ||
+          rate > 3 ||
+          video.videoWidth / video.videoHeight < 0.53 ||
+          video.videoWidth / video.videoHeight > 0.6)
+      )
+        throw new Error(
+          "Clip " +
+            (i + 1) +
+            " needs a native portrait edit; retiming or crop exceeds safe limits.",
+        );
+      if (social && (video.videoWidth < 1080 || video.videoHeight < 1920))
+        throw new Error("Clip " + (i + 1) + " is below 1080p portrait resolution.");
       duration += target;
       if (duration > MAX_ASSEMBLY_SECONDS)
         throw new Error("Combined duration exceeds two minutes.");
@@ -156,13 +180,15 @@ export async function assembleCinemaClips(
       destination = audio.createMediaStreamDestination();
     if (!social) source.connect(destination);
     if (soundtrack && social?.soundtrack) {
-      if (!social.soundtrack.type.startsWith("audio/") || social.soundtrack.size > 30 * 1024 * 1024) throw new Error("Choose an approved audio file under 30 MB");
+      if (!social.soundtrack.type.startsWith("audio/") || social.soundtrack.size > 30 * 1024 * 1024)
+        throw new Error("Choose an approved audio file under 30 MB");
       soundtrackUrl = URL.createObjectURL(social.soundtrack);
       const ready = eventOnce(soundtrack, "loadedmetadata", signal);
       soundtrack.src = soundtrackUrl;
       soundtrack.load();
       await ready;
-      if (!Number.isFinite(soundtrack.duration) || soundtrack.duration < duration - 0.25) throw new Error("Master audio must cover the complete edit");
+      if (!Number.isFinite(soundtrack.duration) || soundtrack.duration < duration - 0.25)
+        throw new Error("Master audio must cover the complete edit");
       audio.createMediaElementSource(soundtrack).connect(destination);
     }
     canvasStream = canvas.captureStream(30);
@@ -203,7 +229,12 @@ export async function assembleCinemaClips(
       }
       onProgress("Encoding clip " + (i + 1) + " of " + urls.length + " (keep this tab open)");
       video.playbackRate = social ? video.duration / social.durations[i]! : 1;
-      const ended = eventOnce(video, "ended", signal, Math.ceil((social?.durations[i] ?? video.duration) * 1000) + 20000);
+      const ended = eventOnce(
+        video,
+        "ended",
+        signal,
+        Math.ceil((social?.durations[i] ?? video.duration) * 1000) + 20000,
+      );
       try {
         await video.play();
       } catch (err) {
@@ -215,7 +246,9 @@ export async function assembleCinemaClips(
     const stopped = eventOnce(recorder, "stop", signal);
     recorder.stop();
     await stopped;
-    const blob = new Blob(chunks, { type: mime.startsWith("video/mp4") ? "video/mp4" : "video/webm" });
+    const blob = new Blob(chunks, {
+      type: mime.startsWith("video/mp4") ? "video/mp4" : "video/webm",
+    });
     if (!blob.size) throw new Error("No video was recorded.");
     return blob;
   } finally {
