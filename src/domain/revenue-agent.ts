@@ -36,7 +36,8 @@ export function analyzeRevenueGap(input: {
   collectedMonthCents: number;
   activeMrrCents: number;
   repliesWaiting: number;
-  wowUpgradeEligibleCount: number;
+  wowUpgradeEligibleCount?: number;
+  upgradeEligibleCount?: number;
   targetCents?: number;
   catalogue?: readonly RevenueOffer[];
 }): RevenueGapSnapshot {
@@ -63,9 +64,12 @@ export function analyzeRevenueGap(input: {
       `Respond to ${input.repliesWaiting} waiting prospect ${input.repliesWaiting === 1 ? "reply" : "replies"} under 1h SLA in Pipeline.`,
     );
   }
-  if (input.wowUpgradeEligibleCount > 0) {
+  const upgradeEligibleCount = Math.max(0, input.upgradeEligibleCount ?? input.wowUpgradeEligibleCount ?? 0);
+  if (upgradeEligibleCount > 0) {
     recoveryActions.push(
-      `Present $497 Campaign Pack upgrade credit to ${input.wowUpgradeEligibleCount} eligible WOW Reel client(s).`,
+      input.upgradeEligibleCount !== undefined
+        ? `Review tailored plan/service upgrades for ${upgradeEligibleCount} eligible active customer account(s); prepare offers for owner approval.`
+        : `Present $497 Campaign Pack upgrade credit to ${upgradeEligibleCount} eligible WOW Reel client(s).`,
     );
   }
   if (gapCents > 0) {

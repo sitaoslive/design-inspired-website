@@ -7,6 +7,15 @@ export const museSnapshotSchema = z.object({
   localDay: z.string(),
   targetCents: count,
   collectedCents: z.number().int(),
+  agencyCollectedCents: z.number().int().nonnegative(),
+  saasCollectedCents: z.number().int().nonnegative(),
+  mrrCents: count,
+  agencyMrrCents: count,
+  saasMrrCents: count,
+  upgradeEligibleCount: count,
+  estimatedAiCostCents: count,
+  recordedDirectCostCents: count,
+  recordedContributionCents: z.number().int(),
   gapCents: count,
   replies: count,
   qualified: count,
@@ -28,6 +37,6 @@ export async function readMuseBusinessSnapshot(
     p_workspace: workspaceId,
     p_actor: userId,
   });
-  if (error || !data) throw new Error("Live business snapshot unavailable. Check migration 0033.");
+  if (error || !data) throw new Error("Live business snapshot unavailable. Check migration 0044.");
   return museSnapshotSchema.parse(data);
 }
