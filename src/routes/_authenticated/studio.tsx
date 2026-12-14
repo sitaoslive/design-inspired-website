@@ -1,3 +1,4 @@
+import { SocialProductionPreview } from "@/components/studio/SocialProductionPreview";
 import { CreativeFeedbackPanel } from "@/components/studio/CreativeFeedbackPanel";
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -371,9 +372,7 @@ function InteractiveStudioPage() {
                   Quality Gate: {runMut.data.qualityScore}/100
                 </span>
               </div>
-              <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-4 font-sans text-sm">
-                {runMut.data.outputText}
-              </pre>
+              <SocialProductionPreview text={runMut.data.outputText} />
               {runMut.data.externalJob && (
                 <div className="rounded-xl border border-primary/40 bg-background p-3 text-xs space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -560,9 +559,7 @@ function InteractiveStudioPage() {
               </div>
               <CreativeFeedbackPanel key={asset.id + ":" + asset.reviewRevision} asset={asset} />
               {asset.content_text && (
-                <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 font-sans text-xs text-muted-foreground">
-                  {asset.content_text}
-                </pre>
+                <SocialProductionPreview text={asset.content_text} />
               )}
             </article>
           ))}
