@@ -1,3 +1,4 @@
+import { CustomerBusinessWorkspace } from "@/components/business/CustomerBusinessWorkspace";
 import { AccountProjectsSection } from "@/components/studio/AccountProjectsSection";
 import { CustomerBillingPanel } from "@/components/studio/CustomerBillingPanel";
 import { AccountSecurityPanel } from "@/components/studio/AccountSecurityPanel";
@@ -27,11 +28,11 @@ import { buildCustomerNotifications } from "@/domain/service-catalogue";
 export const Route = createFileRoute("/_authenticated/account")({
   component: Account,
   head: () => ({
-    meta: [{ title: "Your studio workspace — Trinity AI" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Your business workspace — Trinity AI" }, { name: "robots", content: "noindex" }],
   }),
 });
 
-function Account() {
+function AccountSettingsPanel() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const plans = useQuery(plansQuery);
@@ -487,4 +488,8 @@ function Account() {
       </div>
     </section>
   );
+}
+
+function Account() {
+  return <CustomerBusinessWorkspace settings={<AccountSettingsPanel />} />;
 }
