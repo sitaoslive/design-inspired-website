@@ -7,6 +7,7 @@ import {
 } from "@/services/external-adapters.server";
 import { sendTelegramAlert } from "@/services/telegram.server";
 import { requireCustomerUserId } from "./customer-auth.server";
+import { normalizeProviderObservation } from "@/domain/provider-observation";
 import { requireCinemaAccess } from "./cinema.server";
 import type { BrandDnaRow } from "./studios.server";
 import { recordCustomerIntelligenceEvent } from "./customer-intelligence.server";
@@ -158,14 +159,6 @@ export async function extractBrandDnaFromWebsite(
   };
 }
 
-function normalizeProviderStatus(value: unknown): "completed" | "failed" | "processing" {
-  const status = typeof value === "string" ? value.toLowerCase() : "processing";
-  if (["completed", "complete", "succeeded", "success", "ready"].includes(status))
-    return "completed";
-  if (["failed", "error", "cancelled", "canceled", "aborted"].includes(status)) return "failed";
-  return "processing";
-}
-
 export async function pollStudioMediaJob(input: {
   provider: "ltx_studio" | "fal_ai";
   jobId: string;
@@ -264,31 +257,27 @@ export async function pollStudioMediaJob(input: {
 
   if (input.provider === "ltx_studio") {
     const raw: unknown = await getLtxGenerationStatus(input.jobId);
-    const record =
-      raw !== null && typeof raw === "object" && !Array.isArray(raw)
-        ? Object.fromEntries(Object.entries(raw))
-        : {};
-    status = normalizeProviderStatus(record["status"]);
-    providerUrl = typeof record["video_url"] === "string" ? record["video_url"] : null;
+    const observation = normalizeProviderObservation(raw);
+    status =
+      observation.state === "provider_failed"
+        ? "failed"
+        : observation.state === "result_available"
+          ? "completed"
+          : "processing";
+    providerUrl = observation.resultUrl;
   } else {
     const rawStatus: unknown = await getFalRequestStatus(input.modelId, input.jobId);
-    const record =
-      rawStatus !== null && typeof rawStatus === "object" && !Array.isArray(rawStatus)
-        ? Object.fromEntries(Object.entries(rawStatus))
-        : {};
-    status = normalizeProviderStatus(record["status"]);
-    if (status === "completed") {
+    const initial = normalizeProviderObservation(rawStatus);
+    if (initial.state === "provider_failed") {
+      status = "failed";
+    } else if (initial.state === "result_available") {
+      status = "completed";
+      providerUrl = initial.resultUrl;
+    } else if (["COMPLETED", "SUCCEEDED", "READY"].includes(initial.providerStatus)) {
       const rawResult: unknown = await getFalRequestResult(input.modelId, input.jobId);
-      const result =
-        rawResult !== null && typeof rawResult === "object" && !Array.isArray(rawResult)
-          ? Object.fromEntries(Object.entries(rawResult))
-          : {};
-      const images = Array.isArray(result["images"]) ? result["images"] : [];
-      const first =
-        images[0] !== null && typeof images[0] === "object" && !Array.isArray(images[0])
-          ? Object.fromEntries(Object.entries(images[0]))
-          : {};
-      providerUrl = typeof first["url"] === "string" ? first["url"] : null;
+      const finalObservation = normalizeProviderObservation(rawStatus, rawResult);
+      status = finalObservation.state === "result_available" ? "completed" : "processing";
+      providerUrl = finalObservation.resultUrl;
     }
   }
 
