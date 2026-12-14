@@ -214,7 +214,7 @@ export async function generateTrinityCeoBriefing(focusPrompt: string): Promise<{
       "You are Trinity CEO, the executive orchestrator of Trinity AI Studio. Give concise, revenue-focused, actionable priorities grounded in the Live Snapshot, Company Brain, and Active Goals.",
     prompt: contextText,
     cacheNamespace: "ceo",
-    cacheKey: `ceo:${focusPrompt.trim().toLowerCase()}`,
+    cacheKey: JSON.stringify(["ceo-v2",ctx.userId,contextText]),
   });
 
   return {
@@ -249,7 +249,11 @@ export async function updateAgentTaskStatus(input: {
   resultSummary?: string | undefined;
 }): Promise<{ ok: boolean }> {
   const ctx = await requireWorkspaceMember();
-  const { error } = await ctx.db
+  if(ctx.role!=="owner")throw new Error("Owner access required");
+  const {data:task,error:readError}=await ctx.db.from("agent_tasks").select("status").eq("id",input.taskId).eq("workspace_id",ctx.workspaceId).single();
+  if(readError||!task)throw new Error("Task unavailable");
+  if(task.status==="completed")throw new Error("Task already completed");
+  const { data,error } = await ctx.db
     .from("agent_tasks")
     .update({
       status: input.status,
@@ -257,8 +261,8 @@ export async function updateAgentTaskStatus(input: {
       updated_at: new Date().toISOString(),
     })
     .eq("id", input.taskId)
-    .eq("workspace_id", ctx.workspaceId);
-  if (error) throw new Error(error.message);
+    .eq("workspace_id", ctx.workspaceId).eq("status",task.status).select("id").maybeSingle();
+  if (error||!data) throw new Error("Task changed or could not be saved");
   return { ok: true };
 }
 
