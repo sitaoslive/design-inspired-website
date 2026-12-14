@@ -16,6 +16,8 @@ import { assertStudioEntitlement, resolvePlanEntitlement } from "@/domain/entitl
 describe("Trinity One — Personalisation, Universal Routing & SSRF Guards", () => {
   it("matches industry templates dynamically for restaurants, hotels, real estate, and fashion", () => {
     expect(matchIndustryTemplate("Fine dining restaurant").id).toBe("restaurants");
+    expect(matchIndustryTemplate("real_estate").id).toBe("real_estate");
+    expect(matchIndustryTemplate("accounting consultancy").id).toBe("general");
     expect(matchIndustryTemplate("Boutique luxury hotel").id).toBe("hotels");
     expect(matchIndustryTemplate("Architectural real estate").id).toBe("real_estate");
     expect(matchIndustryTemplate("Luxury skincare & fashion").id).toBe("fashion");
@@ -74,6 +76,7 @@ describe("Trinity One — Personalisation, Universal Routing & SSRF Guards", () 
   it("enforces server-side studio entitlements per plan and delivery model", () => {
     const spark = resolvePlanEntitlement("spark");
     expect(assertStudioEntitlement(spark, "Image Studio").allowed).toBe(true);
+    expect(assertStudioEntitlement(spark, "AI Creative Director").allowed).toBe(true);
     expect(assertStudioEntitlement(spark, "Cinema Studio").allowed).toBe(false);
 
     const director = resolvePlanEntitlement("director");
