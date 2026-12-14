@@ -31,7 +31,8 @@ const quickObjectives = [
   },
   {
     label: "Launch a digital product",
-    prompt: "Design a low-ticket personalized digital product pilot with validation and delivery economics.",
+    prompt:
+      "Design a low-ticket personalized digital product pilot with validation and delivery economics.",
   },
 ] as const;
 

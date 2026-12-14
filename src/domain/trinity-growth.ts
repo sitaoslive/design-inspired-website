@@ -9,7 +9,8 @@ export const GROWTH_PILOTS = [
     deliverable: "7-day personalized content plan",
     audience: "Founders and small businesses",
     upsell: "Content Engine or a campaign project",
-    validation: "Sell a limited pilot; measure paid conversion, delivery time and revision requests.",
+    validation:
+      "Sell a limited pilot; measure paid conversion, delivery time and revision requests.",
   },
   {
     code: "brand_opportunity_audit",
@@ -42,14 +43,16 @@ export const GROWTH_PILOTS = [
     deliverable: "Personalized hook library",
     audience: "Founders and content creators",
     upsell: "7-Day Content Sprint",
-    validation: "Compare paid demand with the Content Sprint; do not compete on generic prompt volume.",
+    validation:
+      "Compare paid demand with the Content Sprint; do not compete on generic prompt volume.",
   },
   {
     code: "shorts_blueprint",
     name: "Shorts Channel Blueprint",
     priceCents: 4700,
     segment: "any",
-    outcome: "A channel positioning brief, repeatable formats and ten original short-video outlines.",
+    outcome:
+      "A channel positioning brief, repeatable formats and ten original short-video outlines.",
     deliverable: "Shorts channel strategy",
     audience: "Founders and niche creators",
     upsell: "Content Engine or video production",
@@ -60,7 +63,8 @@ export const GROWTH_PILOTS = [
     name: "AI Automation Opportunity Map",
     priceCents: 7900,
     segment: "local_premium",
-    outcome: "A workflow assessment and automation roadmap, including assumptions and verification needs.",
+    outcome:
+      "A workflow assessment and automation roadmap, including assumptions and verification needs.",
     deliverable: "AI automation roadmap",
     audience: "Service businesses and retailers",
     upsell: "Scoped custom AI agent implementation",
@@ -124,9 +128,12 @@ export function growthNextAction(input: {
 }) {
   if (input.uncertain > 0) return "Reconcile uncertain sends before any further outreach.";
   if (input.overdue > 0) return "Protect delivery commitments and resolve overdue projects.";
-  if (input.replies > 0) return "Respond to existing interested prospects before expanding acquisition.";
+  if (input.replies > 0)
+    return "Respond to existing interested prospects before expanding acquisition.";
   if (input.drafts > 0) return "Review prepared commercial drafts in the approval queue.";
-  if (input.configuredOffers === 0) return "Complete one offer's economics, scope and checkout mapping, then test it.";
-  if (input.qualified > 0) return "Prepare relevant, evidence-backed previews for qualified opportunities.";
+  if (input.configuredOffers === 0)
+    return "Complete one offer's economics, scope and checkout mapping, then test it.";
+  if (input.qualified > 0)
+    return "Prepare relevant, evidence-backed previews for qualified opportunities.";
   return "Validate one offer with original content and a small, measurable acquisition experiment.";
 }

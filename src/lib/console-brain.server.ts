@@ -193,7 +193,8 @@ export async function generateTrinityCeoBriefing(focusPrompt: string): Promise<{
     monthRevCents += Number(p.amount_usd_cents ?? 0) - Number(p.refunded_usd_cents ?? 0);
   }
 
-  const ownerGrowthContext = ctx.role === "owner" ? await readOwnerGrowthContext(ctx.db, ctx.workspaceId, ctx.userId) : "";
+  const ownerGrowthContext =
+    ctx.role === "owner" ? await readOwnerGrowthContext(ctx.db, ctx.workspaceId, ctx.userId) : "";
   const contextText = [
     ownerGrowthContext,
     `Live Snapshot: Month revenue = $${(monthRevCents / 100).toFixed(2)}, Replied prospects waiting = ${repliedCount ?? 0}`,

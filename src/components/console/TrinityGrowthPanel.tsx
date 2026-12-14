@@ -35,14 +35,19 @@ export function TrinityGrowthPanel() {
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
   const stage = useMutation({
-    mutationFn: async (code: string) => stageGrowthPilotFn({ headers: await getConsoleAuthHeaders(), data: { code } }),
+    mutationFn: async (code: string) =>
+      stageGrowthPilotFn({ headers: await getConsoleAuthHeaders(), data: { code } }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: key });
       await qc.invalidateQueries({ queryKey: ["admin-settings"] });
     },
   });
   const check = useMutation({
-    mutationFn: async (provider: Probe) => checkTrinityGrowthConnectionFn({ headers: await getConsoleAuthHeaders(), data: { provider } }),
+    mutationFn: async (provider: Probe) =>
+      checkTrinityGrowthConnectionFn({
+        headers: await getConsoleAuthHeaders(),
+        data: { provider },
+      }),
   });
   const data = query.data;
   if (data?.binding === "not_platform_owner") return null;
@@ -52,24 +57,61 @@ export function TrinityGrowthPanel() {
         <div>
           <p className="eyebrow">— Trinity HQ / Grow our own business</p>
           <h2 className="mt-1 font-display text-3xl">Your revenue command center</h2>
-          <p className="mt-2 text-sm text-muted-foreground">One place to prepare our offers, connect the essential tools and move real opportunities toward paid delivery.</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            One place to prepare our offers, connect the essential tools and move real opportunities
+            toward paid delivery.
+          </p>
         </div>
-        <Link to="/console/trinity" className="rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-primary-foreground">Talk to TRINITY</Link>
+        <Link
+          to="/console/trinity"
+          className="rounded-full bg-primary px-5 py-2.5 text-xs font-bold text-primary-foreground"
+        >
+          Talk to TRINITY
+        </Link>
       </div>
-      {query.isPending && <p role="status" className="text-sm">Checking HQ setup…</p>}
-      {query.isError && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
+      {query.isPending && (
+        <p role="status" className="text-sm">
+          Checking HQ setup…
+        </p>
+      )}
+      {query.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {query.error.message}
+        </p>
+      )}
       {data?.binding === "different_workspace" && (
-        <p className="text-sm text-muted-foreground">Your private HQ is already assigned to another workspace. Switch to it before using Trinity's internal commercial playbook.</p>
+        <p className="text-sm text-muted-foreground">
+          Your private HQ is already assigned to another workspace. Switch to it before using
+          Trinity's internal commercial playbook.
+        </p>
       )}
       {data?.binding === "unbound" && (
         <div className="space-y-3 rounded-xl border border-border bg-background p-4">
-          <p className="text-sm">Assign only your own Trinity AI + Trinity Ad workspace as HQ. This one-time assignment does not connect customer workspaces or launch any campaigns.</p>
+          <p className="text-sm">
+            Assign only your own Trinity AI + Trinity Ad workspace as HQ. This one-time assignment
+            does not connect customer workspaces or launch any campaigns.
+          </p>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={confirm}
+              onChange={(e) => setConfirm(e.target.checked)}
+            />
             This is my private Trinity business, not a customer workspace.
           </label>
-          <button type="button" disabled={!confirm || bind.isPending} onClick={() => bind.mutate()} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">Set up Trinity HQ</button>
-          {bind.isError && <p role="alert" className="text-xs text-destructive">{bind.error.message}</p>}
+          <button
+            type="button"
+            disabled={!confirm || bind.isPending}
+            onClick={() => bind.mutate()}
+            className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50"
+          >
+            Set up Trinity HQ
+          </button>
+          {bind.isError && (
+            <p role="alert" className="text-xs text-destructive">
+              {bind.error.message}
+            </p>
+          )}
         </div>
       )}
       {data?.binding === "bound" && (
@@ -85,60 +127,139 @@ export function TrinityGrowthPanel() {
           </div>
           <div>
             <h3 className="font-semibold">1. Connect the essentials</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Credentials stay in server secrets. A configured tool is not necessarily live.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Credentials stay in server secrets. A configured tool is not necessarily live.
+            </p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
               {data.connections.map((item) => (
                 <div key={item.provider} className="rounded-xl border border-border p-3 text-xs">
                   <p className="font-semibold">{connectionNames[item.provider] ?? item.provider}</p>
-                  <p className="mt-1 text-muted-foreground">{item.configured ? "Configured · test required" : "Setup required"}</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {item.configured ? "Configured · test required" : "Setup required"}
+                  </p>
                   {canProbe(item.provider) && item.configured && (
-                    <button type="button" disabled={check.isPending} onClick={() => { if (canProbe(item.provider)) check.mutate(item.provider); }} className="mt-2 text-primary underline">Test read access</button>
+                    <button
+                      type="button"
+                      disabled={check.isPending}
+                      onClick={() => {
+                        if (canProbe(item.provider)) check.mutate(item.provider);
+                      }}
+                      className="mt-2 text-primary underline"
+                    >
+                      Test read access
+                    </button>
                   )}
-                  {check.data?.provider === item.provider && <p role="status" className="mt-2">{check.data.detail}</p>}
+                  {check.data?.provider === item.provider && (
+                    <p role="status" className="mt-2">
+                      {check.data.detail}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
-            {check.isError && <p role="alert" className="mt-2 text-xs text-destructive">{check.error.message}</p>}
-            <Link to="/console/models" className="mt-3 inline-block text-xs font-semibold text-primary">Open guided connections and pricing settings →</Link>
+            {check.isError && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                {check.error.message}
+              </p>
+            )}
+            <Link
+              to="/console/models"
+              className="mt-3 inline-block text-xs font-semibold text-primary"
+            >
+              Open guided connections and pricing settings →
+            </Link>
           </div>
           <div>
             <h3 className="font-semibold">2. Review our existing offers</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Only the saved catalogue determines current prices. Checkout and delivery must be verified separately.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Only the saved catalogue determines current prices. Checkout and delivery must be
+              verified separately.
+            </p>
             <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
-              {data.offers.filter((offer) => offer.active).map((offer) => (
-                <div key={offer.code} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-xs">
-                  <div>
-                    <p className="font-medium">{offer.name} · {formatUsdFromCents(offer.priceCents)}{offer.billing === "monthly" ? "/mo" : ""}</p>
-                    <p className="mt-1 text-muted-foreground">{offer.readiness.configurationComplete ? "Configuration complete · live test required" : offer.readiness.blockers.join(" · ")}</p>
+              {data.offers
+                .filter((offer) => offer.active)
+                .map((offer) => (
+                  <div
+                    key={offer.code}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-medium">
+                        {offer.name} · {formatUsdFromCents(offer.priceCents)}
+                        {offer.billing === "monthly" ? "/mo" : ""}
+                      </p>
+                      <p className="mt-1 text-muted-foreground">
+                        {offer.readiness.configurationComplete
+                          ? "Configuration complete · live test required"
+                          : offer.readiness.blockers.join(" · ")}
+                      </p>
+                    </div>
+                    <Link to="/console/models" className="text-primary">
+                      Configure
+                    </Link>
                   </div>
-                  <Link to="/console/models" className="text-primary">Configure</Link>
-                </div>
-              ))}
-              {!data.offers.some((offer) => offer.active) && <p className="text-xs text-muted-foreground">No active catalogue offers found.</p>}
+                ))}
+              {!data.offers.some((offer) => offer.active) && (
+                <p className="text-xs text-muted-foreground">No active catalogue offers found.</p>
+              )}
             </div>
           </div>
           <div>
             <h3 className="font-semibold">3. Launch a low-ticket pilot</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Proposed prices to validate, not live offers. Prepare one draft, check quality and delivery economics, then configure and test checkout before launch.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Proposed prices to validate, not live offers. Prepare one draft, check quality and
+              delivery economics, then configure and test checkout before launch.
+            </p>
             <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {data.pilots.map((pilot, index) => (
-                <article key={pilot.code} className="space-y-2 rounded-xl border border-border bg-background p-4">
-                  <p className="eyebrow">{index < 3 ? "Recommended first tests" : "Next experiments"}</p>
+                <article
+                  key={pilot.code}
+                  className="space-y-2 rounded-xl border border-border bg-background p-4"
+                >
+                  <p className="eyebrow">
+                    {index < 3 ? "Recommended first tests" : "Next experiments"}
+                  </p>
                   <div className="flex items-start justify-between gap-2">
                     <h4 className="font-semibold">{pilot.name}</h4>
-                    <span className="font-display text-xl text-primary">{formatUsdFromCents(pilot.priceCents)}</span>
+                    <span className="font-display text-xl text-primary">
+                      {formatUsdFromCents(pilot.priceCents)}
+                    </span>
                   </div>
                   <p className="text-xs text-muted-foreground">{pilot.outcome}</p>
                   <p className="text-xs">Next offer: {pilot.upsell}</p>
-                  <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Validation plan</summary><p className="mt-2">{pilot.validation}</p></details>
-                  <button type="button" disabled={stage.isPending || pilot.exists} onClick={() => stage.mutate(pilot.code)} className="rounded-full border border-primary px-3 py-1.5 text-xs text-primary disabled:opacity-50">{pilot.exists ? "In catalogue · review settings" : "Prepare inactive offer draft"}</button>
+                  <details className="text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">Validation plan</summary>
+                    <p className="mt-2">{pilot.validation}</p>
+                  </details>
+                  <button
+                    type="button"
+                    disabled={stage.isPending || pilot.exists}
+                    onClick={() => stage.mutate(pilot.code)}
+                    className="rounded-full border border-primary px-3 py-1.5 text-xs text-primary disabled:opacity-50"
+                  >
+                    {pilot.exists
+                      ? "In catalogue · review settings"
+                      : "Prepare inactive offer draft"}
+                  </button>
                 </article>
               ))}
             </div>
-            {stage.isError && <p role="alert" className="mt-2 text-xs text-destructive">{stage.error.message}</p>}
-            {stage.isSuccess && <p role="status" className="mt-2 text-xs text-primary">Catalogue draft checked. Nothing published or charged.</p>}
+            {stage.isError && (
+              <p role="alert" className="mt-2 text-xs text-destructive">
+                {stage.error.message}
+              </p>
+            )}
+            {stage.isSuccess && (
+              <p role="status" className="mt-2 text-xs text-primary">
+                Catalogue draft checked. Nothing published or charged.
+              </p>
+            )}
           </div>
-          <p className="text-xs text-muted-foreground">Instagram and YouTube content strategy can be prepared here. Direct publishing, ad spending and automated digital-product fulfillment require their own verified integrations and release tests.</p>
+          <p className="text-xs text-muted-foreground">
+            Instagram and YouTube content strategy can be prepared here. Direct publishing, ad
+            spending and automated digital-product fulfillment require their own verified
+            integrations and release tests.
+          </p>
         </>
       )}
     </section>
