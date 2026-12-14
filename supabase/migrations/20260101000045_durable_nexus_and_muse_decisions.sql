@@ -19,6 +19,7 @@ alter table public.nexus_task_nodes
   add column if not exists last_error text,
   add column if not exists started_at timestamptz,
   add column if not exists completed_at timestamptz,
+  add column if not exists updated_at timestamptz not null default now(),
   add column if not exists actual_cost_cents integer not null default 0,
   add column if not exists provider_request_id text,
   add column if not exists provider_model_id text;
