@@ -9,6 +9,7 @@ import {
   regenerateCustomerBibleScene,
   runCustomerStudioJob,
   saveBrandDna,
+  saveBrandDiscovery,
   submitSupportInquiry,
   uploadBrandMaterial,
 } from "./studios.server";
@@ -130,3 +131,10 @@ export const uploadBrandMaterialFn = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data }) => uploadBrandMaterial(data));
+
+export const saveBrandDiscoveryFn = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({
+    industry: z.string().trim().min(1).max(160),
+    answers: z.record(z.string().max(80), z.string().max(2000)).refine(a => Object.keys(a).length <= 30),
+  }).parse(d))
+  .handler(async ({ data }) => saveBrandDiscovery(data));
