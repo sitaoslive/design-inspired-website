@@ -51,19 +51,22 @@ function PipelinePage() {
     },
     onSuccess: async (res) => {
       const prospect = replied.find((r) => r.id === selectedProspectId);
-      const offer = offers.find((o) => o.code === offerCode);
-      if (prospect && offer) {
-        const netCents =
-          offer.price_usd_cents - (applyWowCredit && offer.code === "campaign_pack" ? 49700 : 0);
+      const scope=res.scope;
+      if (prospect) {
+        const netCents=scope.priceCents-scope.creditCents;
         setProposalSlides(
           buildSixSlideProposal({
             companyName: prospect.company_name,
             domain: prospect.domain,
             visibleOpportunity: null,
-            offerName: offer.name,
+            offerName: scope.offerName,
+            description:scope.description,
+            deliverables:scope.deliverables,
+            intakeRequirements:scope.intakeRequirements,
+            billing:scope.billing,
             netPriceFormatted: formatUsdFromCents(netCents),
-            deliveryDays: offer.delivery_business_days,
-            revisionRounds: offer.revision_rounds,
+            deliveryDays: scope.deliveryDays,
+            revisionRounds: scope.revisionRounds,
             checkoutUrl: res.checkoutUrl,
           }),
         );
