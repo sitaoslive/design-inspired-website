@@ -245,8 +245,8 @@ end $$;
 select 'TRINITY inbound conversion and campaign attribution regression passed' as result;
 
 -- The separate Express product ledger is tested on disposable PostgreSQL only.
-\ir ../0052_agency_inbox.sql
-\ir ../0053_quick_product_orders.sql
+\ir ../migrations/20260101000062_agency_inbox.sql
+\ir ../migrations/20260101000063_quick_product_orders.sql
 do $$
 declare w uuid:='00000000-0000-4000-8000-000000000023'; buyer uuid:='00000000-0000-4000-8000-000000000022'; o uuid:=gen_random_uuid(); campaign uuid:=gen_random_uuid(); obj jsonb; r jsonb;
 begin
@@ -273,3 +273,11 @@ begin
  if not exists(select 1 from public.quick_product_orders where id=o and status='refunded') then raise exception 'late event reopened refunded order'; end if;
 end $$;
 select 'TRINITY Express checkout, refund, mode and private access regression passed' as result;
+
+\ir ../migrations/20260101000064_studio_evidence_authority.sql
+do $$
+begin
+ if has_table_privilege('authenticated','public.studio_jobs','insert') or has_table_privilege('authenticated','public.studio_jobs','update') or has_table_privilege('authenticated','public.studio_assets','update') or has_table_privilege('anon','public.studio_assets','insert') then raise exception 'customer can forge provider evidence'; end if;
+ if not has_table_privilege('authenticated','public.studio_jobs','select') or not has_table_privilege('service_role','public.studio_assets','update') then raise exception 'studio evidence access broken'; end if;
+end $$;
+select 'TRINITY studio evidence authority regression passed' as result;
