@@ -46,7 +46,7 @@ export async function regenerateCustomerBibleScene(input: {
       signal: {
         sceneNumber: input.sceneNumber,
         feedback: input.feedback.slice(0, 1500),
-        scope: "project",
+        scope: bible.brand_id ? "brand" : "none",
         bibleId: input.bibleId,
       },
       provenance: "customer_confirmed",
@@ -192,11 +192,23 @@ export async function pollStudioMediaJob(input: {
       .maybeSingle();
     if (sourceError || !sourceJob) throw new Error("Private media source job unavailable");
     if (sourceJob.cinema_bible_id) {
-      const { error: usageError } = await db.rpc("confirm_customer_service_usage", {
-        p_user: userId,
-        p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
-      });
-      if (usageError) throw new Error("Completed Cinema media requires usage reconciliation");
+      const [{ error: jobError }, { error: usageError }] = await Promise.all([
+        db
+          .from("studio_jobs")
+          .update({
+            status: "succeeded",
+            error: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", ownedJob.studio_job_id)
+          .eq("user_id", userId),
+        db.rpc("confirm_customer_service_usage", {
+          p_user: userId,
+          p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
+        }),
+      ]);
+      if (jobError || usageError)
+        throw new Error("Completed Cinema media requires usage reconciliation");
     }
     return {
       status: "completed",
@@ -204,18 +216,44 @@ export async function pollStudioMediaJob(input: {
     };
   }
   if (ownedJob.status === "failed") {
-    const { data: sourceJob } = await db
+    const { data: sourceJob, error: sourceError } = await db
       .from("studio_jobs")
-      .select("cinema_bible_id")
+      .select("cinema_bible_id,status")
       .eq("id", ownedJob.studio_job_id)
       .eq("user_id", userId)
       .maybeSingle();
-    if (sourceJob?.cinema_bible_id) {
-      const { error: usageError } = await db.rpc("release_customer_service_usage", {
-        p_user: userId,
-        p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
-      });
-      if (usageError) throw new Error("Failed Cinema media requires usage reconciliation");
+    if (sourceError) throw new Error("Failed Cinema source job could not be checked");
+    let sourceJobStatus = sourceJob?.status;
+    if (sourceJob?.cinema_bible_id && sourceJobStatus === "running") {
+      const { data: failedJob, error: updateError } = await db
+        .from("studio_jobs")
+        .update({
+          status: "failed",
+          error: "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ownedJob.studio_job_id)
+        .eq("user_id", userId)
+        .eq("status", "running")
+        .select("id")
+        .maybeSingle();
+      if (updateError || !failedJob)
+        throw new Error("Failed Cinema job status requires reconciliation");
+      sourceJobStatus = "failed";
+    }
+    if (sourceJob?.cinema_bible_id && sourceJobStatus === "failed") {
+      const [usageResult, refundResult] = await Promise.all([
+        db.rpc("release_customer_service_usage", {
+          p_user: userId,
+          p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
+        }),
+        db.rpc("refund_studio_credits", {
+          p_user: userId,
+          p_job: String(ownedJob.studio_job_id),
+        }),
+      ]);
+      if (usageResult.error || refundResult.error || refundResult.data !== true)
+        throw new Error("Failed Cinema media requires credit/usage reconciliation");
     }
     return { status: "failed", mediaUrl: null };
   }
@@ -263,7 +301,8 @@ export async function pollStudioMediaJob(input: {
       .eq("user_id", userId)
       .eq("provider", input.provider)
       .eq("provider_job_id", input.jobId)
-      .eq("model_id", input.modelId);
+      .eq("model_id", input.modelId)
+      .neq("status", "completed");
     if (error) throw new Error("Could not save provider failure state");
     const { data: job } = await db
       .from("studio_jobs")
@@ -272,23 +311,33 @@ export async function pollStudioMediaJob(input: {
       .eq("user_id", userId)
       .maybeSingle();
     if (job?.cinema_bible_id) {
-      const [{ error: jobError }, { error: usageError }] = await Promise.all([
-        db
-          .from("studio_jobs")
-          .update({
-            status: "failed",
-            error: "Provider reported that the scene render failed; cost requires reconciliation.",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", ownedJob.studio_job_id)
-          .eq("user_id", userId),
-        db.rpc("release_customer_service_usage", {
-          p_user: userId,
-          p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
-        }),
-      ]);
-      if (jobError || usageError)
-        throw new Error("Provider failed but Cinema job status requires reconciliation");
+      const { data: failedJob, error: jobError } = await db
+        .from("studio_jobs")
+        .update({
+          status: "failed",
+          error: "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", ownedJob.studio_job_id)
+        .eq("user_id", userId)
+        .eq("status", "running")
+        .select("id")
+        .maybeSingle();
+      if (jobError) throw new Error("Provider failed but Cinema job status requires reconciliation");
+      if (failedJob) {
+        const [usageResult, refundResult] = await Promise.all([
+          db.rpc("release_customer_service_usage", {
+            p_user: userId,
+            p_idempotency: "cinema-render:" + String(ownedJob.studio_job_id),
+          }),
+          db.rpc("refund_studio_credits", {
+            p_user: userId,
+            p_job: String(ownedJob.studio_job_id),
+          }),
+        ]);
+        if (usageResult.error || refundResult.error || refundResult.data !== true)
+          throw new Error("Provider failed but Cinema credit/usage reconciliation is incomplete");
+      }
     }
     return { status, mediaUrl: null };
   }

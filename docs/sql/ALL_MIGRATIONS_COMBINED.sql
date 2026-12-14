@@ -4103,6 +4103,250 @@ revoke all on function public.prepare_cinema_scene_render(uuid,uuid,integer,inte
 grant execute on function public.prepare_cinema_scene_render(uuid,uuid,integer,integer,integer)
   to service_role;
 
+-- Reusable reservations remain idempotent after expiry/release. This prevents a
+-- retry of the same job from colliding with the unique idempotency key.
+create or replace function public.reserve_customer_service_usage(
+  p_user uuid,
+  p_service text,
+  p_units integer,
+  p_idempotency text,
+  p_project uuid default null,
+  p_job uuid default null
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=public,pg_temp
+as $$
+declare
+  e public.customer_service_entitlements%rowtype;
+  existing public.customer_service_usage%rowtype;
+  used_units bigint;
+  has_grant boolean:=false;
+  remaining_units bigint;
+begin
+  if p_user is null or p_service is null or p_service !~ '^[a-z][a-z0-9_]{1,79}$'
+    or p_units is null or p_units not between 1 and 1000
+    or p_idempotency is null or length(p_idempotency) not between 1 and 200
+  then
+    raise exception 'invalid_service_usage';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended('service-usage:'||p_user::text||':'||p_service,0)
+  );
+
+  select *
+    into existing
+    from public.customer_service_usage
+    where user_id=p_user and idempotency_key=p_idempotency
+    for update;
+
+  if found then
+    if existing.service_key<>p_service or existing.units<>p_units then
+      raise exception 'service_usage_idempotency_conflict';
+    end if;
+    if existing.status='consumed'
+      or (existing.status='reserved' and existing.reservation_expires_at>now())
+    then
+      return jsonb_build_object(
+        'allowed',true,'tracked',true,'usageId',existing.id,
+        'status',existing.status,'idempotent',true
+      );
+    end if;
+    if existing.status='reserved' then
+      update public.customer_service_usage
+        set status='released',updated_at=now()
+        where id=existing.id;
+    end if;
+  end if;
+
+  for e in
+    select *
+      from public.customer_service_entitlements
+      where user_id=p_user
+        and service_key=p_service
+        and status='active'
+        and (expires_at is null or expires_at>now())
+      order by created_at,id
+      for update
+  loop
+    has_grant:=true;
+    if e.period_unit='monthly' then
+      select coalesce(sum(u.units),0)
+        into used_units
+        from public.customer_service_usage u
+        where u.entitlement_id=e.id
+          and (
+            u.status='consumed'
+            or (
+              u.status='reserved'
+              and (
+                u.reservation_expires_at>now()
+                or exists(
+                  select 1 from public.studio_jobs j
+                  where j.id=u.studio_job_id and j.status='running'
+                )
+              )
+            )
+          )
+          and u.created_at>=(date_trunc('month',now() at time zone 'UTC') at time zone 'UTC');
+    else
+      select coalesce(sum(u.units),0)
+        into used_units
+        from public.customer_service_usage u
+        where u.entitlement_id=e.id
+          and (
+            u.status='consumed'
+            or (
+              u.status='reserved'
+              and (
+                u.reservation_expires_at>now()
+                or exists(
+                  select 1 from public.studio_jobs j
+                  where j.id=u.studio_job_id and j.status='running'
+                )
+              )
+            )
+          );
+    end if;
+
+    if used_units+p_units<=e.allowance_units then
+      remaining_units:=e.allowance_units-used_units-p_units;
+      if existing.id is not null then
+        update public.customer_service_usage
+          set entitlement_id=e.id,
+              project_id=p_project,
+              studio_job_id=p_job,
+              status='reserved',
+              reservation_expires_at=now()+interval '2 hours',
+              created_at=now(),
+              updated_at=now()
+          where id=existing.id
+          returning id into existing.id;
+      else
+        insert into public.customer_service_usage(
+          entitlement_id,user_id,service_key,idempotency_key,units,
+          project_id,studio_job_id
+        ) values(
+          e.id,p_user,p_service,p_idempotency,p_units,p_project,p_job
+        ) returning id into existing.id;
+      end if;
+      return jsonb_build_object(
+        'allowed',true,'tracked',true,'usageId',existing.id,
+        'remaining',remaining_units,'periodUnit',e.period_unit,'idempotent',false
+      );
+    end if;
+  end loop;
+
+  if not has_grant then
+    return jsonb_build_object(
+      'allowed',true,'tracked',false,'reason','plan_entitlement_applies'
+    );
+  end if;
+  return jsonb_build_object(
+    'allowed',false,'tracked',true,'reason','service_allowance_exhausted'
+  );
+end
+$$;
+
+create or replace function public.release_customer_service_usage(
+  p_user uuid,
+  p_idempotency text
+)
+returns boolean
+language plpgsql
+security invoker
+set search_path=public,pg_temp
+as $$
+begin
+  update public.customer_service_usage
+    set status='released',updated_at=now()
+    where user_id=p_user
+      and idempotency_key=p_idempotency
+      and status='reserved';
+  if found then return true; end if;
+  return exists(
+    select 1
+      from public.customer_service_usage
+      where user_id=p_user
+        and idempotency_key=p_idempotency
+        and status='released'
+  );
+end
+$$;
+
+-- Repair reservation state from durable deliverable/job records. This makes
+-- transient confirmation/release RPC failures self-healing on workspace reads.
+create or replace function public.reconcile_customer_service_usage(p_user uuid)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=public,pg_temp
+as $$
+declare
+  v_consumed integer:=0;
+  v_released integer:=0;
+  v_extended integer:=0;
+begin
+  update public.customer_service_usage u
+    set reservation_expires_at=now()+interval '2 hours',updated_at=now()
+    where u.user_id=p_user
+      and u.status='reserved'
+      and u.reservation_expires_at<=now()
+      and exists(
+        select 1 from public.studio_jobs j
+        where j.id=u.studio_job_id
+          and j.user_id=u.user_id
+          and j.status='running'
+      );
+  get diagnostics v_extended=row_count;
+
+  update public.customer_service_usage u
+    set status='consumed',updated_at=now()
+    where u.user_id=p_user
+      and u.status='reserved'
+      and u.studio_job_id is not null
+      and exists(
+        select 1
+          from public.studio_assets a
+          where a.job_id=u.studio_job_id
+            and a.user_id=u.user_id
+      );
+  get diagnostics v_consumed=row_count;
+
+  update public.customer_service_usage u
+    set status='released',updated_at=now()
+    where u.user_id=p_user
+      and u.status='reserved'
+      and u.studio_job_id is not null
+      and exists(
+        select 1
+          from public.studio_jobs j
+          where j.id=u.studio_job_id
+            and j.user_id=u.user_id
+            and (
+              j.status='failed'
+              or (j.status='succeeded' and u.reservation_expires_at<=now())
+            )
+      )
+      and not exists(
+        select 1
+          from public.studio_assets a
+          where a.job_id=u.studio_job_id
+            and a.user_id=u.user_id
+      );
+  get diagnostics v_released=row_count;
+
+  return jsonb_build_object('consumed',v_consumed,'released',v_released,'extended',v_extended);
+end
+$$;
+
+revoke all on function public.reconcile_customer_service_usage(uuid)
+  from public,anon,authenticated;
+grant execute on function public.reconcile_customer_service_usage(uuid)
+  to service_role;
+
 -- Server-side aggregation keeps the customer workspace from loading the entire
 -- service-usage ledger just to display each active grant's remaining units.
 create or replace function public.customer_service_entitlement_summary(p_user uuid)
@@ -4141,7 +4385,7 @@ as $$
       )
       and (
         e.period_unit='lifetime'
-        or u.created_at>=date_trunc('month',now())
+        or u.created_at>=(date_trunc('month',now() at time zone 'UTC') at time zone 'UTC')
       )
   ) usage_totals
   where e.user_id=p_user

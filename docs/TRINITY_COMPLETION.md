@@ -19,7 +19,7 @@ Migration 0045 creates the Trinity operating-system tables and supporting servic
 
 ## Individual studio allowances
 
-A platform owner can grant a customer an individual service allowance from Console → Customers & access. Each grant has a studio, monthly or lifetime allowance, duration and reason. Studio jobs reserve a unit before generation and confirm it when the deliverable is saved; failed jobs release an unconfirmed reservation. Cinema scene renders reserve the unit in the same database transaction as their credit reservation.
+A platform owner can grant a customer an individual service allowance from Console → Customers & access. Each grant has a studio, monthly or lifetime allowance, duration and reason. Studio jobs reserve a unit before generation and confirm it when the deliverable is saved; failed jobs release an unconfirmed reservation. Cinema scene renders reserve the unit in the same database transaction as their credit reservation. Reusable reservation keys remain safe after expiry, running-job reservations are extended during reconciliation, and workspace reads repair missed confirmations/releases against durable job and asset records. Monthly quotas use the UTC calendar month.
 
 Plan access remains independent: a studio included in a customer's plan does not consume a manual service grant. A managed-delivery plan does not silently gain self-serve access.
 

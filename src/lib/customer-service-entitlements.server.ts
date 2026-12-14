@@ -18,6 +18,11 @@ async function readEntitlements(
   db: EntitlementDb,
   userId: string,
 ): Promise<ContractedServiceGrant[]> {
+  const { error: reconcileError } = await db.rpc("reconcile_customer_service_usage", {
+    p_user: userId,
+  });
+  if (reconcileError)
+    throw new Error("Customer service usage reconciliation unavailable. Apply migration 0046.");
   const { data, error } = await db.rpc("customer_service_entitlement_summary", {
     p_user: userId,
   });
@@ -137,11 +142,12 @@ export async function confirmStudioServiceUsage(
   reservation: ServiceUsageReservation,
 ) {
   if (!reservation.tracked) return;
-  const { error } = await db.rpc("confirm_customer_service_usage", {
+  const { data, error } = await db.rpc("confirm_customer_service_usage", {
     p_user: userId,
     p_idempotency: reservation.idempotencyKey,
   });
-  if (error) console.error("Studio service usage confirmation requires reconciliation");
+  if (error || data !== true)
+    console.error("Studio service usage confirmation requires reconciliation", reservation.idempotencyKey);
 }
 
 export async function releaseStudioServiceUsage(
@@ -150,9 +156,10 @@ export async function releaseStudioServiceUsage(
   reservation: ServiceUsageReservation,
 ) {
   if (!reservation.tracked) return;
-  const { error } = await db.rpc("release_customer_service_usage", {
+  const { data, error } = await db.rpc("release_customer_service_usage", {
     p_user: userId,
     p_idempotency: reservation.idempotencyKey,
   });
-  if (error) console.error("Studio service usage release requires reconciliation");
+  if (error || data !== true)
+    console.error("Studio service usage release requires reconciliation", reservation.idempotencyKey);
 }

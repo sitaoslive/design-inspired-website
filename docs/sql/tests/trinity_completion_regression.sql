@@ -1,4 +1,4 @@
--- Run after migrations 0044 and 0045 in a disposable/staging database.
+-- Run after migrations 0045 and 0046 in a disposable/staging database.
 begin;
 
 do $$
@@ -23,6 +23,7 @@ begin
   end if;
 
   if to_regprocedure('public.customer_service_entitlement_summary(uuid)') is null
+    or to_regprocedure('public.reconcile_customer_service_usage(uuid)') is null
     or to_regprocedure('public.customer_studio_plan_allowed(uuid,text)') is null
     or to_regprocedure('public.customer_studio_allowed(uuid,text)') is null
     or to_regprocedure('public.prepare_cinema_scene_render(uuid,uuid,integer,integer,integer)') is null
