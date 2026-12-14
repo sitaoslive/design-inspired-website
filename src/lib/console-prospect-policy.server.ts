@@ -12,4 +12,3 @@ export function requirePublicHttpsUrl(value: string): URL {
   if (!url) throw new Error("A valid public HTTPS source URL is required");
   return url;
 }
-

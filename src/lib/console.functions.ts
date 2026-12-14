@@ -165,18 +165,21 @@ export const dispatchN8nResearchRunFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => dispatchN8nResearchRun(data));
 
-export const listPaidResearchWorkspaceFn = createServerFn({ method: "GET" })
-  .handler(() => listPaidResearchWorkspace());
+export const listPaidResearchWorkspaceFn = createServerFn({ method: "GET" }).handler(() =>
+  listPaidResearchWorkspace(),
+);
 
 export const startPaidResearchRunFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
-    z.object({
-      segment: z.enum(["ecommerce", "local_premium", "launch_startup", "agency", "saas"]),
-      query: z.string().trim().min(3).max(300),
-      city: z.string().trim().max(160).optional(),
-      countryCode: z.enum(["us", "co", "mx", "ca", "gb", "au"]),
-      limit: z.number().int().min(1).max(50),
-    }).parse(d),
+    z
+      .object({
+        segment: z.enum(["ecommerce", "local_premium", "launch_startup", "agency", "saas"]),
+        query: z.string().trim().min(3).max(300),
+        city: z.string().trim().max(160).optional(),
+        countryCode: z.enum(["us", "co", "mx", "ca", "gb", "au"]),
+        limit: z.number().int().min(1).max(50),
+      })
+      .parse(d),
   )
   .handler(({ data }) => startPaidResearchRun(data));
 
@@ -186,11 +189,13 @@ export const syncPaidResearchRunFn = createServerFn({ method: "POST" })
 
 export const importPaidResearchRecordFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
-    z.object({
-      recordId: z.string().uuid(),
-      domain: z.string().trim().min(3).max(255),
-      companyName: z.string().trim().min(1).max(200),
-    }).parse(d),
+    z
+      .object({
+        recordId: z.string().uuid(),
+        domain: z.string().trim().min(3).max(255),
+        companyName: z.string().trim().min(1).max(200),
+      })
+      .parse(d),
   )
   .handler(({ data }) => importPaidResearchRecord(data));
 
@@ -200,24 +205,28 @@ export const dismissPaidResearchRecordFn = createServerFn({ method: "POST" })
 
 export const addProspectContactFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
-    z.object({
-      prospectId: z.string().uuid(),
-      kind: z.enum(["email", "contact_form", "linkedin_company", "instagram_business"]),
-      value: z.string().trim().min(1).max(500),
-      sourceUrl: z.string().url().max(2048),
-    }).parse(d),
+    z
+      .object({
+        prospectId: z.string().uuid(),
+        kind: z.enum(["email", "contact_form", "linkedin_company", "instagram_business"]),
+        value: z.string().trim().min(1).max(500),
+        sourceUrl: z.string().url().max(2048),
+      })
+      .parse(d),
   )
   .handler(({ data }) => addProspectContact(data));
 
 export const qualifyProspectFn = createServerFn({ method: "POST" })
   .inputValidator((d) =>
-    z.object({
-      prospectId: z.string().uuid(),
-      offerCode: z.string().trim().min(1).max(80),
-      designScore: z.number().int().min(1).max(5),
-      opportunityScore: z.number().int().min(1).max(5),
-      rationale: z.string().trim().min(10).max(2000),
-    }).parse(d),
+    z
+      .object({
+        prospectId: z.string().uuid(),
+        offerCode: z.string().trim().min(1).max(80),
+        designScore: z.number().int().min(1).max(5),
+        opportunityScore: z.number().int().min(1).max(5),
+        rationale: z.string().trim().min(10).max(2000),
+      })
+      .parse(d),
   )
   .handler(({ data }) => qualifyProspect(data));
 

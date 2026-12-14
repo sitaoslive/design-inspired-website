@@ -41,9 +41,7 @@ function readRunReferences(value: unknown): { runId: string | null; datasetId: s
   return {
     runId: typeof runId === "string" && /^[A-Za-z0-9_-]{4,120}$/.test(runId) ? runId : null,
     datasetId:
-      typeof datasetId === "string" && /^[A-Za-z0-9_-]{4,120}$/.test(datasetId)
-        ? datasetId
-        : null,
+      typeof datasetId === "string" && /^[A-Za-z0-9_-]{4,120}$/.test(datasetId) ? datasetId : null,
   };
 }
 
@@ -87,7 +85,8 @@ export function isPublicResearchUrl(rawUrl: string): URL | null {
     hostname.endsWith(".invalid") ||
     hostname.endsWith(".example") ||
     hostname.includes(":")
-  ) return null;
+  )
+    return null;
 
   const ipv4 = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4) {
@@ -97,23 +96,24 @@ export function isPublicResearchUrl(rawUrl: string): URL | null {
     const b = octets[1] ?? 0;
     const third = octets[2] ?? 0;
     if (
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      a >= 224 ||
       (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && (b === 0 || b === 168)) ||
       (a === 198 && (b === 18 || b === 19)) ||
       (a === 203 && b === 0 && third === 113)
-    ) return null;
+    )
+      return null;
   }
   return parsed;
 }
 
 export function normalizeResearchRecord(row: JsonRecord) {
-  const rawUrl = readText(
-    row["url"] ?? row["link"] ?? row["website"] ?? row["resultUrl"],
-    2048,
-  );
+  const rawUrl = readText(row["url"] ?? row["link"] ?? row["website"] ?? row["resultUrl"], 2048);
   const parsed = isPublicResearchUrl(rawUrl);
   if (!parsed) return null;
 
@@ -150,7 +150,8 @@ function collectSearchRows(value: unknown, output: JsonRecord[] = [], depth = 0)
   if (
     !foundNested &&
     ["url", "link", "website", "resultUrl"].some((key) => typeof row[key] === "string")
-  ) output.push(row);
+  )
+    output.push(row);
   return output;
 }
 
@@ -170,11 +171,14 @@ export async function findReusableResearch(params: {
   const cacheFingerprint = buildResearchCacheFingerprint(params);
   const [{ data: prospects, error: prospectError }, { data: activeRun, error: activeError }] =
     await Promise.all([
-      params.db.from("prospects").select("id")
+      params.db
+        .from("prospects")
+        .select("id")
         .eq("workspace_id", params.workspaceId)
         .eq("segment", params.segment)
         .limit(params.limit),
-      params.db.from("research_runs")
+      params.db
+        .from("research_runs")
         .select("provider_run_id,dataset_id,status")
         .eq("workspace_id", params.workspaceId)
         .eq("cache_fingerprint", cacheFingerprint)
@@ -247,7 +251,11 @@ export async function runIncrementalResearch(params: {
   if (!cleanQuery) throw new Error("Research query is required");
   const countryCode = (params.countryCode ?? "us").toLowerCase();
   if (!/^[a-z]{2}$/.test(countryCode)) throw new Error("Select a valid research country");
-  const cacheFingerprint = buildResearchCacheFingerprint({ ...params, query: cleanQuery, countryCode });
+  const cacheFingerprint = buildResearchCacheFingerprint({
+    ...params,
+    query: cleanQuery,
+    countryCode,
+  });
 
   const reusable = await findReusableResearch({
     ...params,
@@ -295,7 +303,8 @@ export async function runIncrementalResearch(params: {
     .maybeSingle();
 
   if (placeholderError || !placeholder) {
-    const active = await params.db.from("research_runs")
+    const active = await params.db
+      .from("research_runs")
       .select("provider_run_id,dataset_id")
       .eq("workspace_id", params.workspaceId)
       .eq("cache_fingerprint", cacheFingerprint)
@@ -311,7 +320,9 @@ export async function runIncrementalResearch(params: {
         ...(active.data.provider_run_id.startsWith("pending_")
           ? {}
           : { runId: active.data.provider_run_id }),
-        ...(typeof active.data.dataset_id === "string" ? { datasetId: active.data.dataset_id } : {}),
+        ...(typeof active.data.dataset_id === "string"
+          ? { datasetId: active.data.dataset_id }
+          : {}),
         message: "Another request already claimed this exact research search; reusing it.",
       };
     }
@@ -329,7 +340,8 @@ export async function runIncrementalResearch(params: {
     const refs = readRunReferences(rawRun);
     if (!refs.runId) throw new Error("Apify returned no verifiable run ID");
 
-    const { error: updateError } = await params.db.from("research_runs")
+    const { error: updateError } = await params.db
+      .from("research_runs")
       .update({
         provider_run_id: refs.runId,
         dataset_id: refs.datasetId,
@@ -337,7 +349,8 @@ export async function runIncrementalResearch(params: {
       })
       .eq("id", placeholder.id)
       .eq("workspace_id", params.workspaceId);
-    if (updateError) throw new Error("Apify run started but its tracking record could not be updated");
+    if (updateError)
+      throw new Error("Apify run started but its tracking record could not be updated");
 
     return {
       source: "apify",
@@ -345,14 +358,19 @@ export async function runIncrementalResearch(params: {
       existingMatches: reusable.existingMatches,
       runId: refs.runId,
       ...(refs.datasetId ? { datasetId: refs.datasetId } : {}),
-      message: "Apify run started and durably recorded. Dataset ingestion and lead review remain pending.",
+      message:
+        "Apify run started and durably recorded. Dataset ingestion and lead review remain pending.",
     };
   } catch (error) {
-    await params.db.from("research_runs").update({
-      status: "failed",
-      error_code: "apify_start_failed",
-      completed_at: new Date().toISOString(),
-    }).eq("id", placeholder.id).eq("workspace_id", params.workspaceId);
+    await params.db
+      .from("research_runs")
+      .update({
+        status: "failed",
+        error_code: "apify_start_failed",
+        completed_at: new Date().toISOString(),
+      })
+      .eq("id", placeholder.id)
+      .eq("workspace_id", params.workspaceId);
     throw error;
   }
 }
@@ -407,7 +425,8 @@ export async function syncApifyResearchRun(params: {
       : null;
 
   if (["FAILED", "ABORTED", "TIMED-OUT", "TIMED_OUT"].includes(providerStatus)) {
-    const { error: updateError } = await params.db.from("research_runs")
+    const { error: updateError } = await params.db
+      .from("research_runs")
       .update({
         status: "failed",
         error_code: "apify_" + providerStatus.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
@@ -423,7 +442,8 @@ export async function syncApifyResearchRun(params: {
   }
 
   if (providerStatus !== "SUCCEEDED" && providerStatus !== "COMPLETED") {
-    const { error: updateError } = await params.db.from("research_runs")
+    const { error: updateError } = await params.db
+      .from("research_runs")
       .update({
         status: "running",
         ...(datasetId ? { dataset_id: datasetId } : {}),
@@ -438,7 +458,8 @@ export async function syncApifyResearchRun(params: {
   }
 
   if (!datasetId) {
-    const { error: updateError } = await params.db.from("research_runs")
+    const { error: updateError } = await params.db
+      .from("research_runs")
       .update({
         status: "failed",
         error_code: "apify_dataset_id_missing",
@@ -484,7 +505,8 @@ export async function syncApifyResearchRun(params: {
       error_code: null,
     })
     .eq("id", run.id);
-  if (finishError) throw new Error("Research run was ingested but completion could not be recorded");
+  if (finishError)
+    throw new Error("Research run was ingested but completion could not be recorded");
 
   if (typeof run.cache_fingerprint === "string" && run.cache_fingerprint) {
     const { error: cacheError } = await params.db.from("ai_cache_metadata").upsert({

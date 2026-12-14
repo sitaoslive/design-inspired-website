@@ -29,14 +29,16 @@ describe("Acquisition evidence", () => {
 
 describe("Owner-reviewed prospect qualification", () => {
   it("qualifies only when evidence score and offer economics both pass", () => {
-    expect(scoreProspectQualification({
-      designScore: 3,
-      opportunityScore: 3,
-      offerSegment: "ecommerce",
-      prospectSegment: "ecommerce",
-      priceUsdCents: 149000,
-      estimatedInternalCostCents: 40000,
-    })).toEqual({ fitScore: 5, total: 11, profitable: true, qualified: true });
+    expect(
+      scoreProspectQualification({
+        designScore: 3,
+        opportunityScore: 3,
+        offerSegment: "ecommerce",
+        prospectSegment: "ecommerce",
+        priceUsdCents: 149000,
+        estimatedInternalCostCents: 40000,
+      }),
+    ).toEqual({ fitScore: 5, total: 11, profitable: true, qualified: true });
   });
 
   it("applies a lower fit score to cross-segment offers", () => {

@@ -290,7 +290,8 @@ export function BusinessHomePanel(props: BusinessHomePanelProps) {
             </div>
             {activeTasks.length === 0 ? (
               <p className="mt-5 rounded-2xl bg-background p-4 text-sm text-muted-foreground">
-                Your recorded task list is clear. Review your daily intelligence for the next priority.
+                Your recorded task list is clear. Review your daily intelligence for the next
+                priority.
               </p>
             ) : (
               <div className="mt-4 space-y-3">

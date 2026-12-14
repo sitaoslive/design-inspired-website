@@ -104,7 +104,9 @@ export async function enforceSessionInactivity(
     if (missingFn && process.env["ENFORCE_IDLE_SESSION_TIMEOUT"] !== "true") {
       return;
     }
-    throw new Error("Unable to verify session activity. Apply migrations 0044 and 0049, then retry.");
+    throw new Error(
+      "Unable to verify session activity. Apply migrations 0044 and 0049, then retry.",
+    );
   }
   if (data !== true) {
     throw new Error("Session expired due to 7 days of inactivity. Please sign in again.");

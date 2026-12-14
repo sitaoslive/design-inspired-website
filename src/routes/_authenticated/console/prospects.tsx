@@ -40,7 +40,6 @@ function ProspectsPage() {
   const [channelSourceUrl, setChannelSourceUrl] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
-
   const listQuery = useQuery({
     queryKey: ["console-prospects", statusFilter, segmentFilter, cityFilter],
     queryFn: async () => {
@@ -413,15 +412,24 @@ function ProspectsPage() {
                 <ul className="mt-2 space-y-2 text-sm">
                   {detailQuery.data.channels.map((ch) => (
                     <li key={String(ch.id)} className="rounded-lg border border-border p-2">
-                      <p>{String(ch.kind)}: <strong>{String(ch.value)}</strong></p>
-                      <a href={String(ch.source_url)} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary underline">
+                      <p>
+                        {String(ch.kind)}: <strong>{String(ch.value)}</strong>
+                      </p>
+                      <a
+                        href={String(ch.source_url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[10px] text-primary underline"
+                      >
                         Evidence source
                       </a>
                     </li>
                   ))}
                 </ul>
                 {detailQuery.data.channels.length === 0 && (
-                  <p className="mt-2 text-xs text-muted-foreground">No contact channel has been verified yet.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    No contact channel has been verified yet.
+                  </p>
                 )}
               </div>
               {detailQuery.data.prospect.status !== "do_not_contact" && (
@@ -431,7 +439,13 @@ function ProspectsPage() {
                     event.preventDefault();
                     const form = new FormData(event.currentTarget);
                     const kind = readFormValue(form, "kind");
-                    if (kind !== "email" && kind !== "contact_form" && kind !== "linkedin_company" && kind !== "instagram_business") return;
+                    if (
+                      kind !== "email" &&
+                      kind !== "contact_form" &&
+                      kind !== "linkedin_company" &&
+                      kind !== "instagram_business"
+                    )
+                      return;
                     addContactMut.mutate({
                       prospectId: String(detailQuery.data.prospect.id),
                       kind,
@@ -442,20 +456,47 @@ function ProspectsPage() {
                 >
                   <p className="text-xs font-semibold">Add a published business contact</p>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <select name="kind" className="rounded-lg border border-border bg-background px-2 py-2 text-xs">
+                    <select
+                      name="kind"
+                      className="rounded-lg border border-border bg-background px-2 py-2 text-xs"
+                    >
                       <option value="email">Business email</option>
                       <option value="contact_form">Contact form</option>
                       <option value="linkedin_company">Company LinkedIn</option>
                       <option value="instagram_business">Business Instagram</option>
                     </select>
-                    <input name="value" required maxLength={500} placeholder="Public email, URL or handle" className="rounded-lg border border-border bg-background px-2 py-2 text-xs" />
+                    <input
+                      name="value"
+                      required
+                      maxLength={500}
+                      placeholder="Public email, URL or handle"
+                      className="rounded-lg border border-border bg-background px-2 py-2 text-xs"
+                    />
                   </div>
-                  <input name="sourceUrl" type="url" required placeholder="HTTPS page where this contact is published" className="w-full rounded-lg border border-border bg-background px-2 py-2 text-xs" />
-                  <button type="submit" disabled={addContactMut.isPending} className="rounded-full border border-primary px-3 py-2 text-xs font-semibold text-primary disabled:opacity-50">
+                  <input
+                    name="sourceUrl"
+                    type="url"
+                    required
+                    placeholder="HTTPS page where this contact is published"
+                    className="w-full rounded-lg border border-border bg-background px-2 py-2 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={addContactMut.isPending}
+                    className="rounded-full border border-primary px-3 py-2 text-xs font-semibold text-primary disabled:opacity-50"
+                  >
                     {addContactMut.isPending ? "Saving…" : "Save verified contact"}
                   </button>
-                  {addContactMut.isError && <p role="alert" className="text-xs text-destructive">{addContactMut.error.message}</p>}
-                  {addContactMut.isSuccess && <p role="status" className="text-xs text-primary">Contact evidence saved.</p>}
+                  {addContactMut.isError && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {addContactMut.error.message}
+                    </p>
+                  )}
+                  {addContactMut.isSuccess && (
+                    <p role="status" className="text-xs text-primary">
+                      Contact evidence saved.
+                    </p>
+                  )}
                 </form>
               )}
             </div>
@@ -486,37 +527,87 @@ function ProspectsPage() {
                   >
                     <label className="block text-xs font-semibold">
                       Profitable offer
-                      <select name="offerCode" required className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs">
-                        {detailQuery.data.offers.filter((offer) => offer.profitable).map((offer) => (
-                          <option key={offer.code} value={offer.code}>{offer.name} · ${(offer.priceUsdCents / 100).toFixed(0)}</option>
-                        ))}
+                      <select
+                        name="offerCode"
+                        required
+                        className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs"
+                      >
+                        {detailQuery.data.offers
+                          .filter((offer) => offer.profitable)
+                          .map((offer) => (
+                            <option key={offer.code} value={offer.code}>
+                              {offer.name} · ${(offer.priceUsdCents / 100).toFixed(0)}
+                            </option>
+                          ))}
                       </select>
                     </label>
                     {detailQuery.data.offers.filter((offer) => offer.profitable).length === 0 && (
-                      <p className="text-xs text-destructive">No active profitable offer matches this segment. Update the offer catalogue first.</p>
+                      <p className="text-xs text-destructive">
+                        No active profitable offer matches this segment. Update the offer catalogue
+                        first.
+                      </p>
                     )}
                     <div className="grid grid-cols-2 gap-2">
                       <label className="text-xs font-semibold">
                         Design / brand opportunity
-                        <select name="designScore" defaultValue="3" className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs">
-                          {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}/5</option>)}
+                        <select
+                          name="designScore"
+                          defaultValue="3"
+                          className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs"
+                        >
+                          {[1, 2, 3, 4, 5].map((value) => (
+                            <option key={value} value={value}>
+                              {value}/5
+                            </option>
+                          ))}
                         </select>
                       </label>
                       <label className="text-xs font-semibold">
                         Commercial opportunity
-                        <select name="opportunityScore" defaultValue="3" className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs">
-                          {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value}/5</option>)}
+                        <select
+                          name="opportunityScore"
+                          defaultValue="3"
+                          className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-xs"
+                        >
+                          {[1, 2, 3, 4, 5].map((value) => (
+                            <option key={value} value={value}>
+                              {value}/5
+                            </option>
+                          ))}
                         </select>
                       </label>
                     </div>
-                    <textarea name="rationale" required minLength={10} maxLength={2000} rows={3} placeholder="Explain the public evidence, fit, visible opportunity and why this offer makes commercial sense." className="w-full rounded-lg border border-border bg-background p-2 text-xs" />
-                    <button type="submit" disabled={qualifyMut.isPending || detailQuery.data.offers.every((offer) => !offer.profitable) || !detailQuery.data.channels.some((channel) => channel.kind === "email")} className="rounded-full bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">
+                    <textarea
+                      name="rationale"
+                      required
+                      minLength={10}
+                      maxLength={2000}
+                      rows={3}
+                      placeholder="Explain the public evidence, fit, visible opportunity and why this offer makes commercial sense."
+                      className="w-full rounded-lg border border-border bg-background p-2 text-xs"
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        qualifyMut.isPending ||
+                        detailQuery.data.offers.every((offer) => !offer.profitable) ||
+                        !detailQuery.data.channels.some((channel) => channel.kind === "email")
+                      }
+                      className="rounded-full bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50"
+                    >
                       {qualifyMut.isPending ? "Scoring…" : "Save owner qualification"}
                     </button>
                     {!detailQuery.data.channels.some((channel) => channel.kind === "email") && (
-                      <p className="text-[10px] text-muted-foreground">Add a published business email with its evidence source before qualification.</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        Add a published business email with its evidence source before
+                        qualification.
+                      </p>
                     )}
-                    {qualifyMut.isError && <p role="alert" className="text-xs text-destructive">{qualifyMut.error.message}</p>}
+                    {qualifyMut.isError && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {qualifyMut.error.message}
+                      </p>
+                    )}
                     {qualifyMut.isSuccess && (
                       <p role="status" className="text-xs text-primary">
                         Score saved: {qualifyMut.data.total}/15 · {qualifyMut.data.status}

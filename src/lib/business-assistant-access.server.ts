@@ -54,7 +54,8 @@ export async function saveAdminBusinessAssistantAccess(input: {
 }
 
 export async function reserveBusinessAssistantRequest(db: Db, userId: string) {
-  if (!enabled()) throw new Error("MUSE is not enabled yet. Your business profile is still available.");
+  if (!enabled())
+    throw new Error("MUSE is not enabled yet. Your business profile is still available.");
   const dailyLimit = Number(process.env["TRINITY_BUSINESS_DAILY_REQUEST_LIMIT"] ?? "200");
   if (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 100000)
     throw new Error("MUSE is paused by the platform usage configuration.");

@@ -40,13 +40,24 @@ export function AdminBusinessAssistantAccess({ userId }: { userId: string }) {
         Activate a time-limited MUSE pilot without Stripe. This is separate from creative credits
         and never records a payment. Changing access does not reset usage already consumed.
       </p>
-      {access.isError && <p role="alert" className="text-xs text-destructive">{access.error.message}</p>}
-      {access.isPending && <p role="status" className="text-xs">Checking assistant access…</p>}
+      {access.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          {access.error.message}
+        </p>
+      )}
+      {access.isPending && (
+        <p role="status" className="text-xs">
+          Checking assistant access…
+        </p>
+      )}
       {access.data && (
         <>
           <p className="rounded-lg border border-border p-3 text-xs">
-            {access.data.status.replaceAll("_", " ")} · {access.data.remaining} of {access.data.monthlyLimit} requests left
-            {access.data.expiresAt ? ` · Expires ${new Date(access.data.expiresAt).toLocaleDateString()}` : ""}
+            {access.data.status.replaceAll("_", " ")} · {access.data.remaining} of{" "}
+            {access.data.monthlyLimit} requests left
+            {access.data.expiresAt
+              ? ` · Expires ${new Date(access.data.expiresAt).toLocaleDateString()}`
+              : ""}
             {!access.data.enabled ? " · Platform execution paused" : ""}
           </p>
           <form
@@ -59,11 +70,27 @@ export function AdminBusinessAssistantAccess({ userId }: { userId: string }) {
             <fieldset disabled={save.isPending} className="grid gap-3 sm:grid-cols-2">
               <label className="text-xs">
                 Monthly request allowance
-                <input name="monthlyRequests" type="number" min={1} max={10000} required defaultValue={access.data.monthlyLimit || 100} className={adminFieldClass} />
+                <input
+                  name="monthlyRequests"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  required
+                  defaultValue={access.data.monthlyLimit || 100}
+                  className={adminFieldClass}
+                />
               </label>
               <label className="text-xs">
                 Duration in days
-                <input name="days" type="number" min={1} max={365} required defaultValue={30} className={adminFieldClass} />
+                <input
+                  name="days"
+                  type="number"
+                  min={1}
+                  max={365}
+                  required
+                  defaultValue={30}
+                  className={adminFieldClass}
+                />
               </label>
               <label className="text-xs">
                 Action
@@ -83,8 +110,16 @@ export function AdminBusinessAssistantAccess({ userId }: { userId: string }) {
           </form>
         </>
       )}
-      {save.isSuccess && <p role="status" className="text-xs text-primary">Access updated. No payment recorded.</p>}
-      {save.isError && <p role="alert" className="text-xs text-destructive">{save.error.message}</p>}
+      {save.isSuccess && (
+        <p role="status" className="text-xs text-primary">
+          Access updated. No payment recorded.
+        </p>
+      )}
+      {save.isError && (
+        <p role="alert" className="text-xs text-destructive">
+          {save.error.message}
+        </p>
+      )}
     </section>
   );
 }

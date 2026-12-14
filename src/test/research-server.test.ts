@@ -56,7 +56,9 @@ describe("paid research normalization and reuse keys", () => {
       limit: 20,
     };
     const fingerprint = buildResearchCacheFingerprint(base);
-    expect(buildResearchCacheFingerprint({ ...base, query: "premium skincare brands" })).toBe(fingerprint);
+    expect(buildResearchCacheFingerprint({ ...base, query: "premium skincare brands" })).toBe(
+      fingerprint,
+    );
     expect(buildResearchCacheFingerprint({ ...base, countryCode: "co" })).not.toBe(fingerprint);
     expect(buildResearchCacheFingerprint({ ...base, city: "Bogota" })).not.toBe(fingerprint);
     expect(buildResearchCacheFingerprint({ ...base, limit: 30 })).not.toBe(fingerprint);

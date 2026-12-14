@@ -17,7 +17,13 @@ import type { ConsoleHeaderSummary, ProspectRow } from "@/lib/console-types";
 import type { manualProspectInputSchema } from "@/lib/console-schemas";
 import type { z } from "zod";
 
-const prospectSegments = ["ecommerce", "local_premium", "launch_startup", "agency", "saas"] as const;
+const prospectSegments = [
+  "ecommerce",
+  "local_premium",
+  "launch_startup",
+  "agency",
+  "saas",
+] as const;
 
 export async function getConsoleHeaderSummary(): Promise<ConsoleHeaderSummary> {
   try {
@@ -148,23 +154,50 @@ export async function getProspectDetail(prospectId: string) {
   if (prospectError || !prospect) throw new Error("Prospect not found");
 
   const [channels, score, demos, messages, events, offers] = await Promise.all([
-    ctx.db.from("contact_channels").select("*")
-      .eq("prospect_id", prospectId).eq("workspace_id", ctx.workspaceId),
-    ctx.db.from("qualification_scores").select("*")
-      .eq("prospect_id", prospectId).eq("workspace_id", ctx.workspaceId).maybeSingle(),
-    ctx.db.from("demos").select("*")
-      .eq("prospect_id", prospectId).eq("workspace_id", ctx.workspaceId)
+    ctx.db
+      .from("contact_channels")
+      .select("*")
+      .eq("prospect_id", prospectId)
+      .eq("workspace_id", ctx.workspaceId),
+    ctx.db
+      .from("qualification_scores")
+      .select("*")
+      .eq("prospect_id", prospectId)
+      .eq("workspace_id", ctx.workspaceId)
+      .maybeSingle(),
+    ctx.db
+      .from("demos")
+      .select("*")
+      .eq("prospect_id", prospectId)
+      .eq("workspace_id", ctx.workspaceId)
       .order("created_at", { ascending: false }),
-    ctx.db.from("messages").select("*")
-      .eq("prospect_id", prospectId).eq("workspace_id", ctx.workspaceId)
+    ctx.db
+      .from("messages")
+      .select("*")
+      .eq("prospect_id", prospectId)
+      .eq("workspace_id", ctx.workspaceId)
       .order("created_at", { ascending: false }),
-    ctx.db.from("events").select("*")
-      .eq("workspace_id", ctx.workspaceId).eq("entity_id", prospectId)
-      .order("created_at", { ascending: false }).limit(50),
-    ctx.db.from("offers").select("code,name,segment,price_usd_cents,estimated_internal_cost_cents")
-      .eq("active", true).in("segment", ["any", prospect.segment]),
+    ctx.db
+      .from("events")
+      .select("*")
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("entity_id", prospectId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    ctx.db
+      .from("offers")
+      .select("code,name,segment,price_usd_cents,estimated_internal_cost_cents")
+      .eq("active", true)
+      .in("segment", ["any", prospect.segment]),
   ]);
-  if (channels.error || score.error || demos.error || messages.error || events.error || offers.error)
+  if (
+    channels.error ||
+    score.error ||
+    demos.error ||
+    messages.error ||
+    events.error ||
+    offers.error
+  )
     throw new Error("Prospect review details could not be loaded");
 
   return {
@@ -180,7 +213,8 @@ export async function getProspectDetail(prospectId: string) {
       segment: offer.segment,
       priceUsdCents: offer.price_usd_cents,
       estimatedInternalCostCents: offer.estimated_internal_cost_cents,
-      profitable: offer.estimated_internal_cost_cents !== null &&
+      profitable:
+        offer.estimated_internal_cost_cents !== null &&
         offer.estimated_internal_cost_cents < offer.price_usd_cents,
     })),
   };
@@ -403,7 +437,8 @@ export async function syncPaidResearchRun(runId: string) {
 export async function listPaidResearchWorkspace() {
   const ctx = await requireProspectOwner();
   const staleBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-  const { error: staleError } = await ctx.db.from("research_runs")
+  const { error: staleError } = await ctx.db
+    .from("research_runs")
     .update({
       status: "failed",
       error_code: "stale_start_placeholder",
@@ -415,21 +450,36 @@ export async function listPaidResearchWorkspace() {
     .lt("created_at", staleBefore);
   if (staleError) throw new Error("Stale research starts could not be reconciled");
   const [runs, records] = await Promise.all([
-    ctx.db.from("research_runs")
-      .select("id,provider_run_id,segment,query,city,country_code,status,records_ingested,error_code,created_at,completed_at")
-      .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(10),
-    ctx.db.from("research_records")
+    ctx.db
+      .from("research_runs")
+      .select(
+        "id,provider_run_id,segment,query,city,country_code,status,records_ingested,error_code,created_at,completed_at",
+      )
+      .eq("workspace_id", ctx.workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    ctx.db
+      .from("research_records")
       .select("id,research_run_id,source_url,domain,company_name,title,snippet,status,created_at")
-      .eq("workspace_id", ctx.workspaceId).eq("status", "needs_review")
-      .order("created_at", { ascending: false }).limit(50),
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("status", "needs_review")
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
   if (runs.error || records.error) throw new Error("Paid research workspace could not be loaded");
   return {
     runs: (runs.data ?? []).map((run) => ({
-      id: run.id, runId: run.provider_run_id, segment: run.segment, query: run.query,
-      city: run.city, countryCode: run.country_code, status: run.status,
-      recordsIngested: run.records_ingested, errorCode: run.error_code,
-      createdAt: run.created_at, completedAt: run.completed_at,
+      id: run.id,
+      runId: run.provider_run_id,
+      segment: run.segment,
+      query: run.query,
+      city: run.city,
+      countryCode: run.country_code,
+      status: run.status,
+      recordsIngested: run.records_ingested,
+      errorCode: run.error_code,
+      createdAt: run.created_at,
+      completedAt: run.completed_at,
     })),
     records: records.data ?? [],
   };
@@ -441,39 +491,56 @@ export async function importPaidResearchRecord(input: {
   companyName: string;
 }) {
   const ctx = await requireProspectOwner();
-  const { data: record, error: recordError } = await ctx.db.from("research_records")
+  const { data: record, error: recordError } = await ctx.db
+    .from("research_records")
     .select("id,research_run_id,source_url,domain,company_name,snippet,status")
-    .eq("id", input.recordId).eq("workspace_id", ctx.workspaceId).maybeSingle();
+    .eq("id", input.recordId)
+    .eq("workspace_id", ctx.workspaceId)
+    .maybeSingle();
   if (recordError || !record || record.status !== "needs_review")
     throw new Error("Research record is unavailable or already reviewed");
 
-  const { data: run, error: runError } = await ctx.db.from("research_runs")
+  const { data: run, error: runError } = await ctx.db
+    .from("research_runs")
     .select("segment,city,country_code,status")
-    .eq("id", record.research_run_id).eq("workspace_id", ctx.workspaceId).maybeSingle();
+    .eq("id", record.research_run_id)
+    .eq("workspace_id", ctx.workspaceId)
+    .maybeSingle();
   if (runError || !run || run.status !== "succeeded")
     throw new Error("Only completed research can be imported");
   if (!(prospectSegments as readonly string[]).includes(String(run.segment)))
     throw new Error("Research segment is no longer supported");
 
   const companyName = input.companyName.trim();
-  if (!companyName || companyName.length > 200)
-    throw new Error("Enter a valid company name");
-  const domain = input.domain.trim().toLowerCase().replace(/^www\./, "");
+  if (!companyName || companyName.length > 200) throw new Error("Enter a valid company name");
+  const domain = input.domain
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, "");
   const domainLabels = domain.split(".");
   if (
     domainLabels.length < 2 ||
     domainLabels.some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
     !/^[a-z]{2,63}$/.test(domainLabels[domainLabels.length - 1] ?? "")
-  ) throw new Error("Enter a valid public company domain");
+  )
+    throw new Error("Enter a valid public company domain");
   requirePublicHttpsUrl(String(record.source_url));
 
-  const { data: suppression, error: suppressionError } = await ctx.db.from("suppression_list")
-    .select("id").eq("workspace_id", ctx.workspaceId).eq("value", domain).maybeSingle();
+  const { data: suppression, error: suppressionError } = await ctx.db
+    .from("suppression_list")
+    .select("id")
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("value", domain)
+    .maybeSingle();
   if (suppressionError) throw new Error("Suppression list could not be checked");
   if (suppression) throw new Error("This domain is on the suppression list and cannot be imported");
 
-  const { data: existing, error: existingError } = await ctx.db.from("prospects")
-    .select("id").eq("workspace_id", ctx.workspaceId).eq("domain", domain).maybeSingle();
+  const { data: existing, error: existingError } = await ctx.db
+    .from("prospects")
+    .select("id")
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("domain", domain)
+    .maybeSingle();
   if (existingError) throw new Error("Existing prospect check failed");
 
   let prospectId: string;
@@ -481,34 +548,45 @@ export async function importPaidResearchRecord(input: {
   if (existing) {
     prospectId = String(existing.id);
   } else {
-    const { data: prospect, error } = await ctx.db.from("prospects").insert({
-      workspace_id: ctx.workspaceId,
-      company_name: companyName,
-      website: "https://" + domain,
-      domain,
-      segment: run.segment,
-      source: "apify_research",
-      source_url: record.source_url,
-      country: typeof run.country_code === "string" ? run.country_code.toUpperCase() : null,
-      city: run.city,
-      visible_opportunity: String(record.snippet ?? "").slice(0, 1000) || null,
-      status: "new",
-      next_action: "Verify a published business contact and complete human qualification before queuing a demo.",
-    }).select("id").single();
+    const { data: prospect, error } = await ctx.db
+      .from("prospects")
+      .insert({
+        workspace_id: ctx.workspaceId,
+        company_name: companyName,
+        website: "https://" + domain,
+        domain,
+        segment: run.segment,
+        source: "apify_research",
+        source_url: record.source_url,
+        country: typeof run.country_code === "string" ? run.country_code.toUpperCase() : null,
+        city: run.city,
+        visible_opportunity: String(record.snippet ?? "").slice(0, 1000) || null,
+        status: "new",
+        next_action:
+          "Verify a published business contact and complete human qualification before queuing a demo.",
+      })
+      .select("id")
+      .single();
     if (error || !prospect) throw new Error("Research prospect could not be created");
     prospectId = String(prospect.id);
     created = true;
   }
 
-  const { data: reviewed, error: updateError } = await ctx.db.from("research_records")
-    .update({ status: "imported" }).eq("id", record.id)
-    .eq("workspace_id", ctx.workspaceId).eq("status", "needs_review")
-    .select("id").maybeSingle();
+  const { data: reviewed, error: updateError } = await ctx.db
+    .from("research_records")
+    .update({ status: "imported" })
+    .eq("id", record.id)
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("status", "needs_review")
+    .select("id")
+    .maybeSingle();
   if (updateError || !reviewed)
     throw new Error("Prospect saved but research review status needs reconciliation");
 
   await appendConsoleEvent(ctx.db, {
-    workspaceId: ctx.workspaceId, actor: "user:" + ctx.userId, entity: "prospect",
+    workspaceId: ctx.workspaceId,
+    actor: "user:" + ctx.userId,
+    entity: "prospect",
     entityId: prospectId,
     type: created ? "prospect.imported_from_apify_research" : "prospect.research_matched_existing",
     payload: { researchRecordId: record.id, sourceUrl: record.source_url, domain },
@@ -518,13 +596,16 @@ export async function importPaidResearchRecord(input: {
 
 export async function dismissPaidResearchRecord(recordId: string) {
   const ctx = await requireProspectOwner();
-  const { data, error } = await ctx.db.from("research_records")
-    .update({ status: "dismissed" }).eq("id", recordId)
-    .eq("workspace_id", ctx.workspaceId).eq("status", "needs_review")
-    .select("id").maybeSingle();
+  const { data, error } = await ctx.db
+    .from("research_records")
+    .update({ status: "dismissed" })
+    .eq("id", recordId)
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("status", "needs_review")
+    .select("id")
+    .maybeSingle();
   if (error || !data) throw new Error("Research record unavailable or already reviewed");
   return { ok: true };
 }
-
 
 export { addProspectContact, qualifyProspect } from "./console-prospect-qualification.server";

@@ -59,7 +59,8 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
     queryKey: ["business-assistant-access"],
     queryFn: async () => getBusinessAssistantAccessFn({ headers: await getConsoleAuthHeaders() }),
   });
-  const canSend = assistantAccess.data?.enabled === true && assistantAccess.data.status === "active";
+  const canSend =
+    assistantAccess.data?.enabled === true && assistantAccess.data.status === "active";
   const refreshWorkspace = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["customer-business-os"] }),
@@ -210,8 +211,15 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
   if (!profile) {
     return (
       <main className="min-h-screen bg-background px-4 py-12">
-        {notice && <p role="status" className="mx-auto mb-4 max-w-5xl text-sm">{notice}</p>}
-        <BusinessWelcome saving={profileMutation.isPending} onSave={(input) => profileMutation.mutate(input)} />
+        {notice && (
+          <p role="status" className="mx-auto mb-4 max-w-5xl text-sm">
+            {notice}
+          </p>
+        )}
+        <BusinessWelcome
+          saving={profileMutation.isPending}
+          onSave={(input) => profileMutation.mutate(input)}
+        />
       </main>
     );
   }
@@ -292,7 +300,8 @@ export function CustomerBusinessWorkspace({ settings }: { settings: ReactNode })
             canSend={canSend}
             onMessageChange={setMessage}
             onSend={() => {
-              if (canSend && message.trim() && !sendMutation.isPending) sendMutation.mutate(message.trim());
+              if (canSend && message.trim() && !sendMutation.isPending)
+                sendMutation.mutate(message.trim());
             }}
             onQuickPrompt={(prompt) => {
               if (canSend && !sendMutation.isPending) sendMutation.mutate(prompt);

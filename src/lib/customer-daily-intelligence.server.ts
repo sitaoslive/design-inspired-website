@@ -12,30 +12,46 @@ const evidenceSchema = z.object({
   connectedApps: z.number().int().nonnegative(),
   unhealthyApps: z.number().int().nonnegative(),
   completedToday: z.number().int().nonnegative(),
-  nextTasks: z.array(z.object({
-    id: z.string().uuid(),
-    title: z.string(),
-    department: z.string(),
-    status: z.string(),
-  })).max(5),
+  nextTasks: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        title: z.string(),
+        department: z.string(),
+        status: z.string(),
+      }),
+    )
+    .max(5),
 });
 
 export async function readCustomerDailyIntelligence() {
   const userId = await requireCustomerUserId();
   const db = getConsoleAdminClient();
   const [settings, briefing] = await Promise.all([
-    db.from("customer_business_review_settings").select("enabled,local_hour").eq("user_id", userId).maybeSingle(),
-    db.from("customer_business_briefings").select("local_day,observed_at,evidence").eq("user_id", userId).order("local_day", { ascending: false }).limit(1).maybeSingle(),
+    db
+      .from("customer_business_review_settings")
+      .select("enabled,local_hour")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    db
+      .from("customer_business_briefings")
+      .select("local_day,observed_at,evidence")
+      .eq("user_id", userId)
+      .order("local_day", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   if (settings.error || briefing.error) throw new Error("Daily intelligence is unavailable.");
   return {
     enabled: settings.data?.enabled === true,
     hour: Number(settings.data?.local_hour ?? 8),
-    briefing: briefing.data ? {
-      localDay: String(briefing.data.local_day),
-      observedAt: String(briefing.data.observed_at),
-      evidence: evidenceSchema.parse(briefing.data.evidence),
-    } : null,
+    briefing: briefing.data
+      ? {
+          localDay: String(briefing.data.local_day),
+          observedAt: String(briefing.data.observed_at),
+          evidence: evidenceSchema.parse(briefing.data.evidence),
+        }
+      : null,
   };
 }
 
