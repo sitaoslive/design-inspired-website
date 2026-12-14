@@ -13,6 +13,10 @@ export interface IndustryTemplate {
 }
 
 export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
+  { id: "general", label: "Other businesses", recommendations: [
+    { title: "Brand strategy", studio: "AI Creative Director", promptTemplate: "Develop a creative strategy around my confirmed business goals, audience and offer. Ask for missing information rather than inventing facts." },
+    { title: "Business campaign", studio: "Campaign Studio", promptTemplate: "Prepare a campaign for my business using my brand profile and conversion objective." },
+  ] },
   {
     id: "restaurants",
     label: "Restaurants & Fine Dining",
@@ -128,11 +132,13 @@ export const INDUSTRY_TEMPLATES: readonly IndustryTemplate[] = [
 function pickIndustryById(id: string): IndustryTemplate {
   const found = INDUSTRY_TEMPLATES.find((t) => t.id === id);
   if (found) return found;
-  return { id: "ecommerce", label: "E-Commerce & Retail", recommendations: [] };
+  return { id: "general", label: "Other businesses", recommendations: [] };
 }
 
 export function matchIndustryTemplate(industryOrNiche: string): IndustryTemplate {
-  const lower = industryOrNiche.toLowerCase();
+  const lower = industryOrNiche.trim().toLowerCase();
+  const exact = INDUSTRY_TEMPLATES.find(t => t.id === lower);
+  if (exact) return exact;
   if (/restaurant|dining|food|cafe|bistro|culinary/.test(lower)) {
     return pickIndustryById("restaurants");
   }
@@ -145,7 +151,8 @@ export function matchIndustryTemplate(industryOrNiche: string): IndustryTemplate
   if (/fashion|beauty|cosmetic|skincare|jewelry|luxury|apparel/.test(lower)) {
     return pickIndustryById("fashion");
   }
-  return pickIndustryById("ecommerce");
+  if (/e.?commerce|retail|shop|store|product/.test(lower)) return pickIndustryById("ecommerce");
+  return pickIndustryById("general");
 }
 
 export interface UniversalCreativeRouteResult {
