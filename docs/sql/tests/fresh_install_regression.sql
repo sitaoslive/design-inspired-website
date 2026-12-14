@@ -147,3 +147,25 @@ begin
  if has_function_privilege('authenticated','public.prepare_commercial_drafts(uuid,uuid,integer)','execute') then raise exception 'unauthorized draft privilege'; end if;
 end $$;
 select 'Provider observation and commercial draft regression checks passed' as result;
+
+do $$
+declare a uuid:='00000000-0000-4000-8000-000000000021'; u uuid:='00000000-0000-4000-8000-000000000022'; b uuid; j uuid; r jsonb;
+begin
+ insert into public.customer_access_grants(user_id,plan_slug,granted_by,reason,expires_at) values(u,'director',a,'Fixture',now()+interval '1 day');
+ insert into public.credit_ledger(user_id,delta,reason) values(u,10,'Fixture');
+ insert into public.video_production_bibles(user_id,title,scenes) values(u,'Fixture film','[{"sceneNumber":1,"title":"Shot","prompt":"Test prompt","durationSec":5,"status":"approved"},{"sceneNumber":2,"title":"Draft","prompt":"Not approved","durationSec":5,"status":"planned"}]') returning id into b;
+ begin
+  perform public.prepare_cinema_scene_render(u,b,2,1);
+  raise exception 'expected scene_not_approved';
+ exception when others then if sqlerrm<>'scene_not_approved' then raise; end if; end;
+ r:=public.prepare_cinema_scene_render(u,b,1,1);
+ j:=(r->>'jobId')::uuid;
+ if public.customer_credit_balance(u)<>5 or not exists(select 1 from public.studio_jobs where id=j and cinema_bible_id=b and status='running') then raise exception 'scene credit reservation failed'; end if;
+ begin
+  perform public.prepare_cinema_scene_render(u,b,1,1);
+  raise exception 'expected duplicate render rejection';
+ exception when others then if sqlerrm<>'scene_already_submitted' then raise; end if; end;
+ if public.customer_credit_balance(u)<>5 then raise exception 'duplicate scene debit'; end if;
+ if has_function_privilege('authenticated','public.prepare_cinema_scene_render(uuid,uuid,integer,integer)','execute') then raise exception 'unsafe render preparation privilege'; end if;
+end $$;
+select 'Cinema scene render preparation regression checks passed' as result;

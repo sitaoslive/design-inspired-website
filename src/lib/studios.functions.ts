@@ -4,6 +4,9 @@ import { z } from "zod";
 import {
   createCustomerProductionBible,
   listCinemaPlans,
+  listCinemaRenders,
+  submitCinemaRender,
+  checkCinemaRender,
   saveCinemaScene,
   deleteCustomerAsset,
   extractBrandDnaFromWebsite,
@@ -153,3 +156,7 @@ export const listBrandMaterialsFn=createServerFn({method:"GET"}).inputValidator(
 
 export const listCinemaPlansFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({brandId:z.string().uuid().optional()}).parse(d)).handler(({data})=>listCinemaPlans(data.brandId));
 export const saveCinemaSceneFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({bibleId:z.string().uuid(),sceneNumber:z.number().int().min(1).max(20),revision:z.number().int().positive(),prompt:z.string().trim().min(1).max(8000),durationSec:z.number().int().min(1).max(60),approved:z.boolean()}).parse(d)).handler(({data})=>saveCinemaScene(data));
+
+export const listCinemaRendersFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({bibleId:z.string().uuid()}).parse(d)).handler(({data})=>listCinemaRenders(data.bibleId));
+export const submitCinemaRenderFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({bibleId:z.string().uuid(),sceneNumber:z.number().int().min(1).max(20),revision:z.number().int().positive()}).parse(d)).handler(({data})=>submitCinemaRender(data));
+export const checkCinemaRenderFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({jobId:z.string().uuid()}).parse(d)).handler(({data})=>checkCinemaRender(data.jobId));
