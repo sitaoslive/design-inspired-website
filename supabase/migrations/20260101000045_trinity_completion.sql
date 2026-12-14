@@ -255,7 +255,7 @@ language sql
 stable
 security invoker
 set search_path=public,pg_temp
-as $
+as $$
   select
     e.id,
     e.service_key,
@@ -283,7 +283,7 @@ as $
     and e.status='active'
     and (e.expires_at is null or e.expires_at>now())
   order by e.created_at desc,e.id
-$;
+$$;
 revoke all on function public.customer_service_entitlement_summary(uuid)
   from public,anon,authenticated;
 grant execute on function public.customer_service_entitlement_summary(uuid)
