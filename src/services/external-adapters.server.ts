@@ -245,17 +245,21 @@ export async function listGmailThreads(
   return { threads };
 }
 
+export function assertSafeGmailDraftHeaders(to: string, subject: string): void {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to)) {
+    throw new Error("Invalid Gmail draft recipient");
+  }
+  if (/[\r\n\u0000-\u001f\u007f]/.test(subject)) {
+    throw new Error("Gmail draft subject contains invalid header characters");
+  }
+}
+
 export async function createGmailDraft(params: {
   to: string;
   subject: string;
   body: string;
 }): Promise<{ id: string }> {
-  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(params.to)) {
-    throw new Error("Invalid Gmail draft recipient");
-  }
-  if (/[\r\n\u0000-\u001f\u007f]/.test(params.subject)) {
-    throw new Error("Gmail draft subject contains invalid header characters");
-  }
+  assertSafeGmailDraftHeaders(params.to, params.subject);
   const token = process.env["GMAIL_ACCESS_TOKEN"];
   if (!token) throw new Error("Missing GMAIL_ACCESS_TOKEN");
 
