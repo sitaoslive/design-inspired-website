@@ -101,7 +101,7 @@ export async function executeIntelligentTask(
   if (params.maxInputTokens !== undefined && estInputTokens > params.maxInputTokens)
     throw new Error("Production brief exceeds input-token budget");
   const cacheScope = params.workspaceId ? "workspace:" + params.workspaceId : params.userId ? "customer:" + params.userId : null;
-  const fingerprint = params.cacheKey && cacheScope ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([cacheScope, params.userId ?? null, params.cacheKey, safeInstructions, safePrompt, params.neokensOnly ?? false, params.maxOutputTokens ?? null, mode, manualModelId ?? null])))), b => b.toString(16).padStart(2, "0")).join("") : null;
+  const fingerprint = params.cacheKey && cacheScope ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([cacheScope, params.userId ?? null, params.cacheKey, safeInstructions, safePrompt, params.neokensOnly ?? false, process.env["TRINITY_NEOKENS_ONLY"] ?? "", params.maxOutputTokens ?? null, mode, manualModelId ?? null])))), b => b.toString(16).padStart(2, "0")).join("") : null;
   const namespacedKey = fingerprint ? "intelligence-v2:" + fingerprint : null;
   // Customer and workspace caches are isolated; only cache validated production output.
   if (!params.skipCache && namespacedKey && params.db) {
@@ -295,7 +295,7 @@ export async function executeIntelligentTask(
   if (params.db && (params.workspaceId || params.userId)) {
     await params.db.from("ai_execution_logs").insert({
       request_id: requestId,
-      workspace_id: params.workspaceId,
+      workspace_id: params.workspaceId ?? null,
       user_id: params.userId ?? null,
       project_id: params.projectId ?? null,
       agent_id: params.agentId ?? null,
