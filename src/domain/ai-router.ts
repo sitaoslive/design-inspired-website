@@ -130,12 +130,13 @@ export function selectModelForTask(params: {
   mode: RoutingMode;
   manualModelId?: string | undefined;
 }): RegistryModel | null {
-  const capable = filterCapableModels(params.models, params.requirements);
+  const capable = filterCapableModels(params.models, params.requirements).filter(
+    (model) => !params.requirements.requiresPremiumQuality || model.designation !== "economy",
+  );
   if (capable.length === 0) return null;
 
-  if (params.mode === "manual" && params.manualModelId) {
-    const exact = capable.find((m) => m.modelId === params.manualModelId);
-    if (exact) return exact;
+  if (params.mode === "manual") {
+    return capable.find((m) => m.modelId === params.manualModelId) ?? null;
   }
 
   // Never silently downgrade a task that requires premium quality.

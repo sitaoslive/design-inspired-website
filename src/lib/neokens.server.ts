@@ -257,11 +257,12 @@ export async function testAndSyncNeokens(overrideKey?: string) {
       available: true,
       enabled: true,
       supports_streaming: true,
-      supports_structured_output: !m.id.toLowerCase().includes("mini") ? true : true,
+      supports_structured_output: false,
       pricing_source: "neokens_models_catalogue",
     }));
     await ctx.db.from("ai_model_registry").upsert(rows, {
       onConflict: "workspace_id,provider,model_id",
+      ignoreDuplicates: true,
     });
   }
 

@@ -4,13 +4,12 @@ import {
   estimateModelCostCents,
   estimateTokensFromText,
   redactSensitiveContext,
-  selectModelForTask,
   type RegistryModel,
   type RoutingMode,
   type TaskCategory,
 } from "@/domain/ai-router";
-import { executeNeokensChat, getNeokensConfig } from "./neokens.server";
-import { runRoutedTextTask } from "./model-router.server";
+import { runRegistryRoutedText } from "./registry-routing.server";
+import { isRegistryProviderConfigured } from "./ai-gateway.server";
 import { newRequestId } from "@/lib/logger";
 
 export interface IntelligenceRunParams {
@@ -83,15 +82,14 @@ const DEFAULT_FALLBACK_MODELS: readonly RegistryModel[] = [
   FALLBACK_BALANCED_MODEL,
 ];
 
-// Simple circuit breaker per provider
-const CIRCUIT_OPEN_UNTIL = new Map<string, number>();
-
 export async function executeIntelligentTask(
   params: IntelligenceRunParams,
 ): Promise<IntelligenceRunResult> {
   const requestId = newRequestId();
   const requirements = classifyTask(params.prompt, params.taskCategory);
-  const mode: RoutingMode = params.routingMode ?? "balanced";
+  let mode: RoutingMode = params.routingMode ?? "balanced";
+  let manualModelId = params.manualModelId;
+  let neokensDisconnected = false;
   const safeInstructions = redactSensitiveContext(params.instructions);
   const safePrompt = redactSensitiveContext(params.prompt);
   const estInputTokens = estimateTokensFromText(`${safeInstructions}\n${safePrompt}`);
@@ -153,7 +151,7 @@ export async function executeIntelligentTask(
       await Promise.all([
         params.db
           .from("neokens_gateway_config")
-          .select("daily_limit_cents,weekly_limit_cents,monthly_limit_cents,status")
+          .select("daily_limit_cents,weekly_limit_cents,monthly_limit_cents,status,default_routing_mode,manual_model_id")
           .eq("workspace_id", params.workspaceId)
           .maybeSingle(),
         params.db
@@ -164,6 +162,12 @@ export async function executeIntelligentTask(
       ]);
 
     if (configError || logsError || !cfg) throw new Error("AI spending configuration unavailable");
+    neokensDisconnected = cfg.status === "disconnected";
+    if (cfg.default_routing_mode === "manual" || !params.routingMode) {
+      const configuredMode = cfg.default_routing_mode;
+      if (["economy", "balanced", "premium", "manual"].includes(configuredMode)) mode = configuredMode;
+      if (typeof cfg.manual_model_id === "string") manualModelId = cfg.manual_model_id;
+    }
     if (cfg.weekly_limit_cents === 0 || cfg.monthly_limit_cents === 0)
       throw new Error("AI spending is disabled by the configured budget");
     const dailyLimit = Number(cfg.daily_limit_cents);
@@ -196,13 +200,17 @@ export async function executeIntelligentTask(
   }
 
   // 3. Load Registry Models (or default fallback)
-  let registryModels: RegistryModel[] = [...DEFAULT_FALLBACK_MODELS];
+  let registryModels: RegistryModel[] = [
+    ...DEFAULT_FALLBACK_MODELS,
+    ...(isRegistryProviderConfigured("openai")
+      ? DEFAULT_FALLBACK_MODELS.map((model) => ({ ...model, provider: "openai" }))
+      : []),
+  ];
   if (params.db && params.workspaceId) {
     const { data: rows, error: registryError } = await params.db
       .from("ai_model_registry")
       .select("*")
-      .eq("workspace_id", params.workspaceId)
-      .eq("enabled", true);
+      .eq("workspace_id", params.workspaceId);
     if (registryError) throw new Error("AI model registry unavailable");
     if (rows && rows.length > 0) {
       registryModels = rows.map((r) => ({
@@ -233,79 +241,25 @@ export async function executeIntelligentTask(
     }
   }
 
-  const chosen: RegistryModel =
-    selectModelForTask({
-      models: registryModels,
-      requirements,
-      mode,
-      manualModelId: params.manualModelId,
-    }) ?? FALLBACK_BALANCED_MODEL;
-
-  const neokensCfg = getNeokensConfig();
-  const neokensOpenUntil = CIRCUIT_OPEN_UNTIL.get("neokens") ?? 0;
-  const canUseNeokens =
-    neokensCfg.configured && chosen.provider === "neokens" && Date.now() > neokensOpenUntil;
-
-  let text = "";
-  let usedProvider = chosen.provider;
-  let usedModel = chosen.modelId;
-  let inputTokens = estInputTokens;
-  let outputTokens = 0;
-  let cachedTokens = 0;
-  let latencyMs = 0;
-  let status: "succeeded" | "fallback_succeeded" = "succeeded";
-
-  if (canUseNeokens) {
-    try {
-      const res = await executeNeokensChat({
-        model: chosen.modelId,
-        systemInstructions: safeInstructions,
-        userPrompt: safePrompt,
-      });
-      text = res.text;
-      inputTokens = res.inputTokens || estInputTokens;
-      outputTokens = res.outputTokens || estimateTokensFromText(text);
-      cachedTokens = res.cachedTokens;
-      latencyMs = res.latencyMs;
-    } catch {
-      CIRCUIT_OPEN_UNTIL.set("neokens", Date.now() + 60_000);
-      const started = Date.now();
-      const gw = await runRoutedTextTask({
-        ...(params.db ? { db: params.db } : {}),
-        ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}),
-        taskKind: requirements.category,
-        tier: requirements.requiresPremiumQuality ? "high_reasoning" : "balanced",
-        instructions: safeInstructions,
-        prompt: safePrompt,
-      });
-      text = gw.text;
-      usedProvider = "neokens";
-      usedModel = gw.model;
-      outputTokens = estimateTokensFromText(text);
-      latencyMs = Date.now() - started;
-      status = "fallback_succeeded";
-    }
-  } else {
-    const started = Date.now();
-    const gw = await runRoutedTextTask({
-      ...(params.db ? { db: params.db } : {}),
-      ...(params.workspaceId ? { workspaceId: params.workspaceId } : {}),
-      taskKind: requirements.category,
-      tier:
-        mode === "economy" && !requirements.requiresPremiumQuality
-          ? "fast_cheap"
-          : requirements.requiresPremiumQuality
-            ? "high_reasoning"
-            : "balanced",
-      instructions: safeInstructions,
-      prompt: safePrompt,
-    });
-    text = gw.text;
-    usedProvider = "neokens";
-    usedModel = gw.model;
-    outputTokens = estimateTokensFromText(text);
-    latencyMs = Date.now() - started;
-  }
+  if (neokensDisconnected) registryModels = registryModels.filter((m) => m.provider !== "neokens");
+  const routed = await runRegistryRoutedText({
+    db: params.db,
+    workspaceId: params.workspaceId,
+    models: registryModels,
+    requirements,
+    mode,
+    manualModelId,
+    instructions: safeInstructions,
+    prompt: safePrompt,
+  });
+  const text = routed.text;
+  const usedProvider = routed.provider;
+  const usedModel = routed.model;
+  const inputTokens = routed.inputTokens || estInputTokens;
+  const outputTokens = routed.outputTokens || estimateTokensFromText(text);
+  const cachedTokens = routed.cachedTokens;
+  const latencyMs = routed.latencyMs;
+  const status = routed.usedFallback ? "fallback_succeeded" : "succeeded";
 
   const actualModel = registryModels.find(
     (m) => m.provider === usedProvider && m.modelId === usedModel,

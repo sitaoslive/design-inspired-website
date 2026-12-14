@@ -2,6 +2,7 @@
 // Zero external platform lock-in; fails closed when server API keys are absent.
 
 import { getNeokensConfig } from "./neokens.server";
+import type { RegistryProvider } from "@/domain/registry-provider";
 
 export class GatewayError extends Error {
   status: number;
@@ -32,6 +33,7 @@ export type GatewayContentPart =
 
 export interface StreamResponseParams {
   model: string;
+  provider?: RegistryProvider;
   instructions: string;
   input: Array<{
     role: "user" | "assistant" | "system";
@@ -111,6 +113,98 @@ function extractChatText(json: unknown): string {
   return "";
 }
 
+type GatewayTarget = {
+  kind: "openai_compat" | "anthropic";
+  url: string;
+  headers: Record<string, string>;
+  model: string;
+};
+
+function compatibleProviderBase(raw: string | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash
+      ? url.href.replace(/\/+$/, "")
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isRegistryProviderConfigured(provider: RegistryProvider): boolean {
+  switch (provider) {
+    case "neokens":
+      return getNeokensConfig().configured;
+    case "openai":
+      return Boolean(process.env["OPENAI_API_KEY"]?.trim());
+    case "anthropic":
+      return Boolean(process.env["ANTHROPIC_API_KEY"]?.trim());
+    case "openrouter":
+      return Boolean(process.env["OPENROUTER_API_KEY"]?.trim());
+    case "wokey":
+      return Boolean(
+        process.env["WOKEY_API_KEY"]?.trim() &&
+        compatibleProviderBase(process.env["WOKEY_BASE_URL"]),
+      );
+  }
+}
+
+function resolveExplicitGateway(provider: RegistryProvider, requestedModel: string): GatewayTarget {
+  if (!isRegistryProviderConfigured(provider)) {
+    throw new GatewayError("Selected provider configuration required", 503);
+  }
+  if (provider === "anthropic") {
+    return {
+      kind: "anthropic",
+      url: "https://api.anthropic.com/v1/messages",
+      headers: {
+        "x-api-key": process.env["ANTHROPIC_API_KEY"]?.trim() ?? "",
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      model: normalizeModelId(requestedModel),
+    };
+  }
+  const neokens = getNeokensConfig();
+  if (provider === "neokens" && requestedModel.toLowerCase().includes("claude")) {
+    return {
+      kind: "anthropic",
+      url: neokens.anthropicUrl,
+      headers: {
+        "x-api-key": neokens.apiKey ?? "",
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      model: normalizeModelId(requestedModel),
+    };
+  }
+  const base =
+    provider === "neokens"
+      ? neokens.baseUrl
+      : provider === "openai"
+        ? process.env["OPENAI_BASE_URL"] || "https://api.openai.com/v1"
+        : provider === "openrouter"
+          ? process.env["OPENROUTER_BASE_URL"] || "https://openrouter.ai/api/v1"
+          : process.env["WOKEY_BASE_URL"];
+  const safeBase = compatibleProviderBase(base);
+  if (!safeBase) throw new GatewayError("Selected provider HTTPS base URL required", 503);
+  const key =
+    provider === "neokens"
+      ? neokens.apiKey
+      : provider === "openai"
+        ? process.env["OPENAI_API_KEY"]
+        : provider === "openrouter"
+          ? process.env["OPENROUTER_API_KEY"]
+          : process.env["WOKEY_API_KEY"];
+  return {
+    kind: "openai_compat",
+    url: `${safeBase}/chat/completions`,
+    headers: { Authorization: `Bearer ${key?.trim() ?? ""}`, "content-type": "application/json" },
+    model: provider === "openai" ? normalizeModelId(requestedModel) : requestedModel,
+  };
+}
+
 function resolveEndpointAndAuth(requestedModel: string): {
   kind: "openai_compat" | "anthropic";
   url: string;
@@ -185,7 +279,9 @@ function resolveEndpointAndAuth(requestedModel: string): {
 export async function streamResponse(
   params: StreamResponseParams,
 ): Promise<AsyncIterable<StreamDeltaEvent>> {
-  const target = resolveEndpointAndAuth(params.model);
+  const target = params.provider
+    ? resolveExplicitGateway(params.provider, params.model)
+    : resolveEndpointAndAuth(params.model);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45_000);
 
