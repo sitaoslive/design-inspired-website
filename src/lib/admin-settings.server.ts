@@ -49,3 +49,18 @@ export async function saveAdminWorkspace(input:{name:string;dailyDemoQuota:numbe
  if(error||!data) throw new Error("Workspace settings could not be saved");
  return {ok:true};
 }
+
+export async function saveCustomerAccess(input:{userId:string;planSlug:string;days:number;reason:string;revoke:boolean}) {
+ const ctx=await requirePlatformOwner();
+ const {data:user,error:userError}=await ctx.db.auth.admin.getUserById(input.userId);
+ if(userError||!user.user)throw new Error("Customer account not found. Check the customer ID.");
+ if(input.revoke){
+  const {error}=await ctx.db.from("customer_access_grants").delete().eq("user_id",input.userId);
+  if(error)throw new Error("Access could not be revoked");
+ }else{
+  const {error}=await ctx.db.from("customer_access_grants").upsert({user_id:input.userId,plan_slug:input.planSlug,granted_by:ctx.userId,reason:input.reason,expires_at:new Date(Date.now()+input.days*86400000).toISOString(),updated_at:new Date().toISOString()});
+  if(error)throw new Error("Access could not be saved. Check migration 0011.");
+ }
+ await appendConsoleEvent(ctx.db,{workspaceId:ctx.workspaceId,actor:`user:${ctx.userId}`,entity:"customer",entityId:input.userId,type:input.revoke?"access.revoked":"access.granted",payload:{plan_slug:input.planSlug,days:input.days,reason:input.reason}});
+ return {ok:true};
+}
