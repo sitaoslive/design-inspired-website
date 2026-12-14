@@ -1,3 +1,5 @@
+import { getCommercialSettings } from "@/services/commercial-settings.server";
+import type { RevenueOffer } from "@/domain/revenue-agent";
 import {
   appendConsoleEvent,
   isMissingTableError,
@@ -358,6 +360,8 @@ export async function markProspectLost(
 }
 
 export async function getDashboardData(): Promise<{
+  targetCents: number;
+  catalogue: RevenueOffer[];
   revenueThisMonthCents: number;
   mrrCents: number;
   demosSentTotal: number;
@@ -380,6 +384,7 @@ export async function getDashboardData(): Promise<{
   }>;
 }> {
   const ctx = await requireWorkspaceMember();
+  const commercial = await getCommercialSettings(ctx.db,ctx.workspaceId);
   const monthStart = `${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`;
 
   const [
@@ -468,6 +473,7 @@ export async function getDashboardData(): Promise<{
   }
 
   return {
+    ...commercial,
     revenueThisMonthCents,
     mrrCents,
     demosSentTotal,
