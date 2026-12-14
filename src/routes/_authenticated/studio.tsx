@@ -84,6 +84,11 @@ function InteractiveStudioPage() {
     },
   });
 
+  const [recoveredMedia, setRecoveredMedia] = useState<{ jobId: string; status: string; mediaUrl: string | null } | null>(null);
+  const recoverMut = useMutation({
+    mutationFn: async (job: { provider: "ltx_studio" | "fal_ai"; jobId: string; modelId: string }) => ({ jobId: job.jobId, ...await pollStudioMediaJobFn({data:job,headers:await getConsoleAuthHeaders()}) }),
+    onSuccess: setRecoveredMedia,
+  });
   const pollMut = useMutation({
     mutationFn: async (job: { provider: "ltx_studio" | "fal_ai"; jobId: string; modelId: string }) => {
       const headers = await getConsoleAuthHeaders();
@@ -358,6 +363,12 @@ function InteractiveStudioPage() {
 
       {selectedStudio === "Cinema Studio" && <CinemaBiblePanel />}
 
+      {!!extras?.mediaJobs.length && <section className="rounded-2xl border border-border bg-card p-5 space-y-3">
+        <h2 className="font-display text-2xl">Saved render jobs</h2>
+        <p className="text-xs text-muted-foreground">Resume a submitted render after returning to your workspace. Provider links may expire.</p>
+        {extras.mediaJobs.map(job=><div key={`${job.provider}:${job.jobId}`} className="flex flex-wrap items-center gap-3 text-sm"><span>{job.provider} · {job.modelId}</span><button type="button" disabled={recoverMut.isPending} onClick={()=>recoverMut.mutate(job)} className="rounded-full border border-border px-3 py-1 text-xs">Check render</button>{recoveredMedia?.jobId===job.jobId && <><span>{recoveredMedia.status}</span>{recoveredMedia.mediaUrl && <a href={recoveredMedia.mediaUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Open provider output</a>}</>}</div>)}
+        {recoverMut.isError && <p role="alert" className="text-sm text-destructive">{recoverMut.error.message}</p>}
+      </section>}
       <div className="space-y-4">
         <p className="eyebrow">— Private Asset Library ({extras?.assets.length ?? 0})</p>
         <div className="grid gap-4 md:grid-cols-2">
