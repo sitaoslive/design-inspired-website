@@ -47,7 +47,7 @@ begin
    return jsonb_build_object('handled',true,'status','duplicate');
  end if;
  if p_kind in ('checkout.session.completed','checkout.session.async_payment_succeeded') then
-   if o.stripe_session_id is null or o.stripe_session_id<>p_object->>'id' then raise exception 'quick_checkout_not_linked'; end if;
+   if o.stripe_session_id is null or o.stripe_session_id<>(p_object->>'id') then raise exception 'quick_checkout_not_linked'; end if;
    if p_object->>'payment_status'='paid' then
      pi:=p_object->>'payment_intent';
      if coalesce(p_object->>'currency','')<>'usd' or (p_object->>'amount_total')::int is distinct from o.price_cents or coalesce(p_object->>'mode','')<>'payment' or pi is null then raise exception 'quick_payment_mismatch'; end if;
@@ -70,4 +70,18 @@ begin
 end $$;
 revoke all on function public.apply_quick_product_event(text,text,timestamptz,jsonb) from public,anon,authenticated;
 grant execute on function public.apply_quick_product_event(text,text,timestamptz,jsonb) to service_role;
+-- Authoritative month-to-date totals, including direct campaign-tagged paid orders.
+create or replace function public.quick_product_revenue_snapshot(p_workspace uuid,p_since timestamptz)
+returns jsonb language sql security invoker set search_path=public,pg_temp as $
+  select jsonb_build_object(
+    'netCents',coalesce(sum(price_cents-refund_cents),0),
+    'paidOrders',count(*),
+    'campaigns',coalesce((select jsonb_agg(jsonb_build_object('campaignId',campaign_id,'orders',orders,'netCents',net_cents) order by net_cents desc)
+      from (select campaign_id,count(*) orders,sum(price_cents-refund_cents) net_cents
+        from public.quick_product_orders where workspace_id=p_workspace and paid_at>=p_since and campaign_id is not null
+        group by campaign_id order by net_cents desc limit 30) t),'[]'::jsonb)
+  ) from public.quick_product_orders where workspace_id=p_workspace and paid_at>=p_since;
+$;
+revoke all on function public.quick_product_revenue_snapshot(uuid,timestamptz) from public,anon,authenticated;
+grant execute on function public.quick_product_revenue_snapshot(uuid,timestamptz) to service_role;
 commit;
