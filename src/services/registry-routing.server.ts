@@ -70,6 +70,7 @@ export async function runRegistryRoutedText(params: {
   instructions: string;
   prompt: string;
   maxOutputTokens?: number | undefined;
+  disableFallback?: boolean | undefined;
 }) {
   const blocked = new Set<string>();
   if (params.db && params.workspaceId) {
@@ -101,7 +102,7 @@ export async function runRegistryRoutedText(params: {
       registryModelKey(m.provider, m.modelId) !== registryModelKey(first.provider, first.modelId),
   );
   const backup =
-    params.mode === "manual"
+    params.mode === "manual" || params.disableFallback
       ? null
       : selectModelForTask({
           models: candidates,
