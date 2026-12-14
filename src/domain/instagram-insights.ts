@@ -34,7 +34,7 @@ export function parseInstagramDaily(raw: unknown, account: string, from: string,
       throw new Error("Invalid insights scope");
     seen.add(row.date);
   }
-  return rows.sort((a, b) => a.date.localeCompare(b.date));
+  return rows.toSorted((a, b) => a.date.localeCompare(b.date));
 }
 
 export const instagramSnapshotSchema = z.object({

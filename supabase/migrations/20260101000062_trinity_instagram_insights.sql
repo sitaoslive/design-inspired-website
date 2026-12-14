@@ -28,7 +28,7 @@ begin
  select * into r from public.trinity_instagram_insights where workspace_id=w for update;
  if found then
   if r.account_id<>p_account then raise exception 'instagram_account_changed'; end if;
-  if r.lease_expires_at>now() or r.last_attempt_at>now()-case when p_manual then interval '1 hour' else interval '6 hours' end then return null; end if;
+  if r.lease_expires_at>now() or r.last_attempt_at>now()-(case when p_manual then interval '1 hour' else interval '6 hours' end) then return null; end if;
   update public.trinity_instagram_insights set last_attempt_at=now(),lease_token=tok,lease_expires_at=now()+interval '3 minutes' where workspace_id=w;
  else
   insert into public.trinity_instagram_insights(workspace_id,account_id,lease_token,lease_expires_at) values(w,p_account,tok,now()+interval '3 minutes');
