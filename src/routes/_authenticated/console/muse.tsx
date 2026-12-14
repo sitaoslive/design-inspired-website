@@ -166,10 +166,7 @@ function MuseAssistantPage() {
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {(state?.proactiveDecisions ?? []).map((decision) => (
-              <article
-                key={decision.id}
-                className="rounded-xl border border-border bg-background p-4"
-              >
+              <article key={decision.id} className="rounded-xl border border-border bg-background p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-widest text-primary">
                     {decision.category}
