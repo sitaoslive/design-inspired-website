@@ -1,7 +1,7 @@
 import {streamResponse} from "@lovable.dev/ai-gateway";
 import {requireBrandCustomer} from "./customer-brands.server";
 import {checkRateLimitEdge} from "./rate-limit.server";
-import {semanticReferenceSchema,semanticReferenceJsonSchema} from "@/domain/visual-reference";
+import {semanticReferenceSchema,semanticReferenceJsonSchema,visualProfileSchema,type VisualProfile} from "@/domain/visual-reference";
 export async function getReferenceVisionAvailability(){
  await requireBrandCustomer();
  return {enabled:process.env["TRINITY_ENABLE_REFERENCE_VISION"]==="true"};
@@ -19,7 +19,8 @@ export async function analyzeReferenceImage(referenceId:string){
  const {data:ref,error}=await db.from("brand_reference_profiles").select("storage_path,brand_id,analysis_status").eq("id",referenceId).eq("user_id",userId).single();
  if(error||!ref||ref.analysis_status!=="not_started")throw new Error("Image unavailable or already submitted");
  const path=String(ref.storage_path);
- if(!path.startsWith(userId+"/"+(ref.brand_id??"primary")+"/"))throw new Error("Invalid private reference");
+ const parts=path.split("/");
+ if(parts[0]!==userId||parts.some(p=>!p||p==="."||p===".."||p.includes("\\"))||(ref.brand_id?parts.length!==3||parts[1]!==ref.brand_id:!(parts.length===2||parts.length===3&&parts[1]==="primary")))throw new Error("Invalid private reference");
  const {data:blob,error:downloadError}=await db.storage.from("brand-materials").download(path);
  if(downloadError||!blob||blob.size>5242880||!blob.size)throw new Error("Could not retrieve a supported private image");
  const bytes=Buffer.from(await blob.arrayBuffer());
@@ -41,4 +42,29 @@ export async function analyzeReferenceImage(referenceId:string){
   await db.from("studio_jobs").update({status:"failed",error:"Analysis outcome requires review; do not automatically retry.",updated_at:new Date().toISOString()}).eq("id",job).eq("user_id",userId).eq("status","running");
   throw new Error("Image interpretation could not be confirmed. Your file remains saved; contact studio support before retrying.");
  }
+}
+
+/** Client-derived pixel observations, scoped to an existing private image. */
+export async function registerLegacyVisualProfile(input:{path:string;brandId?:string|undefined;profile:VisualProfile}){
+ const {db,userId}=await requireBrandCustomer();
+ if(!(await checkRateLimitEdge(db,"legacy-reference:"+userId,10)).allowed)throw new Error("Please wait before analyzing more files");
+ if(input.brandId){
+  const {data,error}=await db.from("customer_brands").select("id").eq("id",input.brandId).eq("user_id",userId).single();
+  if(error||!data)throw new Error("Brand unavailable");
+ }
+ const parts=input.path.split("/");
+ if(parts[0]!==userId||parts.some(p=>!p||p==="."||p===".."||p.includes("\\"))||
+ (input.brandId?parts.length!==3||parts[1]!==input.brandId:!(parts.length===2||parts.length===3&&parts[1]==="primary")))throw new Error("Reference unavailable");
+ const {data:existing,error:existingError}=await db.from("brand_reference_profiles").select("id").eq("storage_path",input.path).eq("user_id",userId).maybeSingle();
+ if(existingError)throw new Error("Could not check reference profile");
+ if(existing)return {id:String(existing.id)};
+ const {data:blob,error:downloadError}=await db.storage.from("brand-materials").download(input.path);
+ if(downloadError||!blob||!blob.size||blob.size>5242880)throw new Error("Saved reference unavailable");
+ const bytes=Buffer.from(await blob.arrayBuffer());
+ const isImage=bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||bytes.subarray(0,3).equals(Buffer.from([255,216,255]))||bytes.subarray(0,4).toString()==="RIFF"&&bytes.subarray(8,12).toString()==="WEBP";
+ if(!isImage)throw new Error("Choose a saved PNG, JPEG or WebP image");
+ const p=visualProfileSchema.parse(input.profile);
+ const {data,error}=await db.from("brand_reference_profiles").insert({user_id:userId,brand_id:input.brandId??null,storage_path:input.path,file_name:parts.at(-1),width:p.width,height:p.height,palette:p.palette,brightness:p.brightness}).select("id").single();
+ if(error||!data)throw new Error("Profile could not be saved. Refresh to check for an existing profile.");
+ return {id:String(data.id)};
 }

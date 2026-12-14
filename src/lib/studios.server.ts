@@ -707,7 +707,7 @@ export async function listBrandMaterials(brandId?:string){
  const owned=db.from("brand_reference_profiles").select("id,storage_path,width,height,palette,brightness,semantic_analysis,analysis_status,use_in_context").eq("user_id",userId);
  const {data:profiles,error:profileError}=await (brandId?owned.eq("brand_id",brandId):owned.is("brand_id",null));
  if(profileError)throw new Error("Reference profiles unavailable. Check migration 0023.");
- const result:{name:string;url:string;profile:(VisualProfile&{id:string;semantic:SemanticReference|null;analysisStatus:string;useInContext:boolean})|null}[]=[];
+ const result:{name:string;url:string;path:string;isImage:boolean;profile:(VisualProfile&{id:string;semantic:SemanticReference|null;analysisStatus:string;useInContext:boolean})|null}[]=[];
  for(const folder of folders){
   const {data,error}=await db.storage.from("brand-materials").list(folder,{limit:100,sortBy:{column:"name",order:"asc"}});
   if(error)throw new Error("Brand materials unavailable");
@@ -716,7 +716,7 @@ export async function listBrandMaterials(brandId?:string){
    const {data:link,error:linkError}=await db.storage.from("brand-materials").createSignedUrl(folder+"/"+file.name,300);
    if(linkError||!link?.signedUrl)throw new Error("Could not prepare private file access");
    const row=profiles?.find(p=>p.storage_path===folder+"/"+file.name);
-   result.push({name:file.name.replace(/^[a-f0-9-]{36}_|^\d+_/,""),url:link.signedUrl,profile:row?{...visualProfileSchema.parse(row),id:String(row.id),semantic:row.semantic_analysis?semanticReferenceSchema.parse(row.semantic_analysis):null,analysisStatus:String(row.analysis_status),useInContext:row.use_in_context===true}:null});
+   result.push({name:file.name.replace(/^[a-f0-9-]{36}_|^\d+_/,""),url:link.signedUrl,path:folder+"/"+file.name,isImage:/\.(png|jpe?g|webp)$/i.test(file.name)||["image/png","image/jpeg","image/webp"].includes(String(file.metadata?.["mimetype"])),profile:row?{...visualProfileSchema.parse(row),id:String(row.id),semantic:row.semantic_analysis?semanticReferenceSchema.parse(row.semantic_analysis):null,analysisStatus:String(row.analysis_status),useInContext:row.use_in_context===true}:null});
   }
  }
  return result;

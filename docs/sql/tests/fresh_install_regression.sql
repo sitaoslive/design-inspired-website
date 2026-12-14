@@ -228,3 +228,17 @@ begin
  if public.customer_credit_balance(u)<>4 then raise exception 'repeated analysis debit'; end if;
 end $$;
 select 'Visual reference semantic analysis regression checks passed' as result;
+
+do $$
+declare u uuid:='00000000-0000-4000-8000-000000000022'; r uuid; j uuid;
+begin
+ insert into public.brand_reference_profiles(user_id,storage_path,file_name,width,height,palette,brightness) values(u,u::text||'/legacy.png','legacy.png',10,10,array['#112233'],45) returning id into r;
+ j:=public.prepare_visual_reference_analysis(u,r);
+ if not exists(select 1 from public.brand_reference_profiles where id=r and analysis_job_id=j) then raise exception 'legacy reference not accepted'; end if;
+ insert into public.brand_reference_profiles(user_id,storage_path,file_name,width,height,palette,brightness) values(u,'00000000-0000-4000-8000-000000000021/foreign.png','foreign.png',10,10,array['#112233'],45) returning id into r;
+ begin
+  perform public.prepare_visual_reference_analysis(u,r);
+  raise exception 'expected foreign path rejection';
+ exception when others then if sqlerrm<>'invalid_reference_path' then raise; end if; end;
+end $$;
+select 'Legacy reference path regression checks passed' as result;
