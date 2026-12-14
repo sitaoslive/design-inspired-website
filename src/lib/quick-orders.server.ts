@@ -95,7 +95,7 @@ export async function runQuickOrderTick(db: SupabaseClient) {
     const product = QUICK_PRODUCTS.find(p => p.code === row.offer_code);
     if (!product || (row.kind !== "website" && row.kind !== "marketing")) throw new Error("Product configuration unavailable");
     const brief = customerBriefSchema.parse(row.brief);
-    const output = await buildQuickProductForUser({ kind: row.kind, brief }, { db, workspaceId: cfg.workspace, userId: String(row.user_id) });
+    const output = await buildQuickProductForUser({ kind: row.kind, brief }, { db, workspaceId: cfg.workspace, userId: String(row.user_id) }, product.costCeilingCents);
     const done = await db.from("quick_product_orders").update({ status: "delivered", output_text: output.output, output_mime: output.mime, updated_at: new Date().toISOString() }).eq("id", row.id).eq("workspace_id", cfg.workspace).eq("status", "producing").eq("refund_cents", 0).select("id").maybeSingle();
     if (done.error || !done.data) throw new Error("Delivery not committed; payment or state changed");
   } catch {
