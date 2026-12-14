@@ -6,7 +6,6 @@ import { getConsoleAuthHeaders } from "@/lib/console-client";
 import { getDashboardFn } from "@/lib/console.functions";
 import { getSaasFunnelSummaryFn } from "@/lib/customer-projects.functions";
 import { formatUsdFromCents, MONTHLY_REVENUE_TARGET_CENTS } from "@/domain/pricing";
-import { UNIVERSAL_SERVICE_CATALOGUE } from "@/domain/service-catalogue";
 import { analyzeRevenueGap, planRevenueRecovery } from "@/domain/revenue-agent";
 
 export const Route = createFileRoute("/_authenticated/console/dashboard")({
@@ -46,9 +45,11 @@ function ConsoleDashboardPage() {
     activeMrrCents: data?.mrrCents ?? 0,
     repliesWaiting: 0,
     wowUpgradeEligibleCount: 0,
+    targetCents:data?.targetCents??MONTHLY_REVENUE_TARGET_CENTS,
+    catalogue:data?.catalogue??[],
   });
 
-  const scenario = data ? planRevenueRecovery({gapCents:revAgent.gapCents,availableUnits:capacity}) : null;
+  const scenario = data ? planRevenueRecovery({gapCents:revAgent.gapCents,availableUnits:capacity,catalogue:data.catalogue}) : null;
   if (query.isPending) return <p role="status" className="text-sm text-muted-foreground">Loading workspace financial data…</p>;
   if (query.isError || !data) return <div role="alert" className="rounded-xl border border-border bg-card p-5"><p>Financial data unavailable.</p><button type="button" onClick={()=>void query.refetch()} className="mt-3 text-primary underline">Retry</button></div>;
   return (
@@ -60,7 +61,7 @@ function ConsoleDashboardPage() {
             {formatUsdFromCents(data?.revenueThisMonthCents ?? 0)}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Target: {formatUsdFromCents(MONTHLY_REVENUE_TARGET_CENTS)}
+            Target: {formatUsdFromCents(revAgent.targetCents)}
           </p>
         </div>
         <div className="rounded-2xl border border-border bg-card p-5">
@@ -94,7 +95,7 @@ function ConsoleDashboardPage() {
           <div>
             <p className="eyebrow">— Autonomous Revenue Agent</p>
             <h3 className="mt-1 font-display text-2xl">
-              $40,000 Monthly Target · Gap:{" "}
+              {formatUsdFromCents(revAgent.targetCents)} Monthly Target · Gap:{" "}
               <span className="text-primary">{formatUsdFromCents(revAgent.gapCents)}</span>
             </h3>
           </div>
@@ -107,7 +108,7 @@ function ConsoleDashboardPage() {
             <div key={m.code} className="rounded-xl border border-border bg-background p-3 text-xs">
               <p className="font-semibold">{m.name}</p>
               <p className="mt-1 font-mono text-primary">
-                {m.unitsNeeded} deals if using only this offer · {m.marginPct}% estimated margin
+                {m.unitsNeeded} deals if using only this offer · {m.marginPct===null?"Cost estimate required":`${m.marginPct}% estimated margin`}
               </p>
             </div>
           ))}
@@ -122,9 +123,9 @@ function ConsoleDashboardPage() {
       <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
         <p className="eyebrow">— Revenue recovery planner</p>
         <h3 className="font-display text-2xl">Plan within your delivery capacity</h3>
-        <p className="text-xs text-muted-foreground">Enter the number of additional projects your team can deliver this month. These are planning assumptions, not booked sales. No outreach or payment is triggered.</p>
-        <div className="grid gap-3 md:grid-cols-2">{UNIVERSAL_SERVICE_CATALOGUE.map(offer=><label key={offer.code} className="block rounded-xl border border-border p-3 text-sm">{offer.name}<input type="number" min={0} max={10000} step={1} value={capacity[offer.code]??0} onChange={e=>setCapacity(prev=>({...prev,[offer.code]:Math.min(10000,Math.max(0,Math.floor(Number(e.target.value)||0)))}))} className="mt-2 w-full rounded-lg border border-border bg-background p-2"/></label>)}</div>
-        {scenario && <div className="space-y-2 text-sm"><p>Potential revenue: <strong>{formatUsdFromCents(scenario.potentialRevenueCents)}</strong> · Remaining gap: <strong>{formatUsdFromCents(scenario.uncoveredGapCents)}</strong></p>{scenario.allocations.map(row=><p key={row.code}>{UNIVERSAL_SERVICE_CATALOGUE.find(o=>o.code===row.code)?.name}: {row.units} projects · {formatUsdFromCents(row.potentialRevenueCents)} potential revenue · {formatUsdFromCents(row.estimatedCostCents)} estimated internal cost</p>)}<p className="text-xs text-muted-foreground">Scenario only. Owner approval required before any sales action.</p></div>}
+        <p className="text-xs text-muted-foreground">Enter the number of additional projects your team can deliver this month. These are planning assumptions, not booked sales. No outreach or payment is triggered. Services without an estimated delivery cost are excluded from margin-constrained recovery. Enter costs under Business Settings & Pricing.</p>
+        <div className="grid gap-3 md:grid-cols-2">{data.catalogue.map(offer=><label key={offer.code} className="block rounded-xl border border-border p-3 text-sm">{offer.name}<input type="number" min={0} max={10000} step={1} value={capacity[offer.code]??0} onChange={e=>setCapacity(prev=>({...prev,[offer.code]:Math.min(10000,Math.max(0,Math.floor(Number(e.target.value)||0)))}))} className="mt-2 w-full rounded-lg border border-border bg-background p-2"/></label>)}</div>
+        {scenario && <div className="space-y-2 text-sm"><p>Potential revenue: <strong>{formatUsdFromCents(scenario.potentialRevenueCents)}</strong> · Remaining gap: <strong>{formatUsdFromCents(scenario.uncoveredGapCents)}</strong></p>{scenario.allocations.map(row=><p key={row.code}>{data.catalogue.find(o=>o.code===row.code)?.name}: {row.units} projects · {formatUsdFromCents(row.potentialRevenueCents)} potential revenue · {formatUsdFromCents(row.estimatedCostCents)} estimated internal cost</p>)}<p className="text-xs text-muted-foreground">Scenario only. Owner approval required before any sales action.</p></div>}
       </section>
       <div className="grid gap-6 md:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-5">
