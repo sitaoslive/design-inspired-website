@@ -164,6 +164,7 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
   reason?: string;
 }> {
   const ctx = await requireWorkspaceMember();
+  if(ctx.role!=="owner")throw new Error("Owner approval required");
   const { data: msg, error } = await ctx.db
     .from("messages")
     .select("*, contact_channels(value, kind), prospects(status)")
@@ -172,6 +173,8 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
     .single();
 
   if (error || !msg) throw new Error("Message not found");
+  if(msg.status!=="draft")throw new Error("Only a draft can be approved; check existing send status before retrying.");
+  if(msg.scheduled_for&&new Date(String(msg.scheduled_for)).getTime()>Date.now())throw new Error("Follow-up is not due yet");
 
   const ch =
     typeof msg.contact_channels === "object" &&
@@ -184,7 +187,7 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
   const nowIso = new Date().toISOString();
   moveMessage(msg.status, "approved", { footerIncluded: true, approvedBy: ctx.userId });
 
-  const { error: approveErr } = await ctx.db
+  const { data:approved,error: approveErr } = await ctx.db
     .from("messages")
     .update({
       status: "approved",
@@ -192,19 +195,20 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
       approved_by: ctx.userId,
       approved_at: nowIso,
     })
-    .eq("id", messageId);
-  if (approveErr) {
-    return { sent: false, reason: approveErr.message };
+    .eq("id", messageId).eq("workspace_id",ctx.workspaceId).eq("status","draft").eq("updated_at",msg.updated_at).select("id").maybeSingle();
+  if (approveErr||!approved) {
+    return { sent: false, reason: approveErr?.message??"Draft already changed or approved" };
   }
 
-  const { error: sendingErr } = await ctx.db
+  const { data:claimed,error: sendingErr } = await ctx.db
     .from("messages")
     .update({ status: "sending" })
-    .eq("id", messageId);
-  if (sendingErr) {
-    return { sent: false, reason: sendingErr.message };
+    .eq("id", messageId).eq("workspace_id",ctx.workspaceId).eq("status","approved").eq("approved_by",ctx.userId).select("id").maybeSingle();
+  if (sendingErr||!claimed) {
+    return { sent: false, reason: sendingErr?.message??"Send already claimed or cancelled" };
   }
 
+  let providerConfirmed=false;
   try {
     const ghl = await sendEmailViaGhl({
       messageStatus: "sending",
@@ -214,14 +218,16 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
       idempotencyKey: String(msg.idempotency_key),
     });
 
-    await ctx.db
+    providerConfirmed=true;
+    const {data:sent,error:sentError}=await ctx.db
       .from("messages")
       .update({
         status: "sent",
         sent_at: new Date().toISOString(),
         ghl_message_id: ghl.ghlMessageId,
       })
-      .eq("id", messageId);
+      .eq("id", messageId).eq("workspace_id",ctx.workspaceId).eq("status","sending").select("id").maybeSingle();
+    if(sentError||!sent)throw new Error("Provider accepted message; reconcile send before retrying");
 
     if (msg.demo_id) {
       await ctx.db
@@ -287,11 +293,9 @@ export async function approveAndSendQueueMessage(messageId: string): Promise<{
     return { sent: true };
   } catch (sendErr) {
     const errText = sendErr instanceof Error ? sendErr.message : "send_failed";
-    await ctx.db
-      .from("messages")
-      .update({ status: "failed", error: errText })
-      .eq("id", messageId);
-    return { sent: false, reason: errText };
+    // Transport errors may mean the provider received the message. Never automatically retry.
+    await ctx.db.from("messages").update({error:errText}).eq("id",messageId).eq("workspace_id",ctx.workspaceId).eq("status","sending");
+    return {sent:providerConfirmed,reason:"Send outcome requires reconciliation. Do not resend automatically."};
   }
 }
 
