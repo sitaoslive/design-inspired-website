@@ -102,7 +102,12 @@ export async function prepareChannelDraft(id: string | null = null) {
 
 export async function runChannelSalesTick() {
   const auto = await runAuthorizedReplyTick();
-  if (auto.attempted) return { processed: true, autoReplyAttempted: true, status: auto.accepted ? "accepted" : "review" };
+  if (auto.attempted)
+    return {
+      processed: true,
+      autoReplyAttempted: true,
+      status: auto.accepted ? "accepted" : "review",
+    };
   if (process.env["TRINITY_CHANNEL_DRAFT_WORKER_ENABLED"] !== "true") return { processed: false };
   return prepareChannelDraft();
 }
