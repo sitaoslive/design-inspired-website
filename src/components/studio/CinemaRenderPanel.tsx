@@ -199,7 +199,10 @@ export function CinemaRenderPanel({
       )}
       {poll.data && (
         <p role="status" className="text-xs">
-          Provider status: {"providerStatus" in poll.data ? poll.data.providerStatus : "completed media saved privately"}
+          Provider status:{" "}
+          {"providerStatus" in poll.data
+            ? poll.data.providerStatus
+            : "completed media saved privately"}
         </p>
       )}
     </section>

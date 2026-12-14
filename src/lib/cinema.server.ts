@@ -106,7 +106,10 @@ export async function saveCinemaScene(input: {
         confidence: 1,
       });
     } catch (signalError) {
-      console.error("Cinema storyboard approval could not be added to intelligence history", signalError);
+      console.error(
+        "Cinema storyboard approval could not be added to intelligence history",
+        signalError,
+      );
     }
   }
   return { ok: true };
@@ -308,7 +311,8 @@ export async function checkCinemaRender(jobId: string) {
         .from("studio_jobs")
         .update({
           status: "failed",
-          error: "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
+          error:
+            "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
           updated_at: new Date().toISOString(),
         })
         .eq("id", jobId)
@@ -379,7 +383,8 @@ export async function checkCinemaRender(jobId: string) {
       .from("studio_jobs")
       .update({
         status: "failed",
-        error: "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
+        error:
+          "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
         updated_at: new Date().toISOString(),
       })
       .eq("id", jobId)

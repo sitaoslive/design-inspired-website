@@ -50,7 +50,10 @@ export async function setReferenceCreativeUsage(referenceId: string, enabled: bo
         confidence: 1,
       });
     } catch (signalError) {
-      console.error("Selected visual reference could not be added to intelligence history", signalError);
+      console.error(
+        "Selected visual reference could not be added to intelligence history",
+        signalError,
+      );
     }
   }
   return { ok: true };

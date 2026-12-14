@@ -158,7 +158,10 @@ export async function confirmStudioServiceUsage(
     p_idempotency: reservation.idempotencyKey,
   });
   if (error || data !== true)
-    console.error("Studio service usage confirmation requires reconciliation", reservation.idempotencyKey);
+    console.error(
+      "Studio service usage confirmation requires reconciliation",
+      reservation.idempotencyKey,
+    );
 }
 
 export async function releaseStudioServiceUsage(
@@ -172,5 +175,8 @@ export async function releaseStudioServiceUsage(
     p_idempotency: reservation.idempotencyKey,
   });
   if (error || data !== true)
-    console.error("Studio service usage release requires reconciliation", reservation.idempotencyKey);
+    console.error(
+      "Studio service usage release requires reconciliation",
+      reservation.idempotencyKey,
+    );
 }

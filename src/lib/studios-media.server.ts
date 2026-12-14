@@ -229,7 +229,8 @@ export async function pollStudioMediaJob(input: {
         .from("studio_jobs")
         .update({
           status: "failed",
-          error: "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
+          error:
+            "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
           updated_at: new Date().toISOString(),
         })
         .eq("id", ownedJob.studio_job_id)
@@ -315,7 +316,8 @@ export async function pollStudioMediaJob(input: {
         .from("studio_jobs")
         .update({
           status: "failed",
-          error: "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
+          error:
+            "Provider reported that the scene render failed; customer credits and contracted usage require reconciliation.",
           updated_at: new Date().toISOString(),
         })
         .eq("id", ownedJob.studio_job_id)
@@ -323,7 +325,8 @@ export async function pollStudioMediaJob(input: {
         .eq("status", "running")
         .select("id")
         .maybeSingle();
-      if (jobError) throw new Error("Provider failed but Cinema job status requires reconciliation");
+      if (jobError)
+        throw new Error("Provider failed but Cinema job status requires reconciliation");
       if (failedJob) {
         const [usageResult, refundResult] = await Promise.all([
           db.rpc("release_customer_service_usage", {
