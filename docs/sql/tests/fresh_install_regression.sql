@@ -127,3 +127,23 @@ begin
  if has_function_privilege('authenticated','public.prepare_nexus_execution(uuid,uuid,text,jsonb,text)','execute') then raise exception 'unsafe preparation privilege'; end if;
 end $$;
 select 'Nexus atomic preparation regression checks passed' as result;
+
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; g uuid; n uuid; p uuid; c uuid; d uuid; r jsonb;
+begin
+ insert into public.nexus_task_graphs(workspace_id,objective,mode,status) values(w,'Provider check','EXECUTE','waiting_provider') returning id into g;
+ insert into public.nexus_task_nodes(workspace_id,graph_id,capability_id,assigned_agent,status,provider_request_id) values(w,g,'ltx_video','video_director','waiting_provider','fixture-request') returning id into n;
+ if public.record_nexus_provider_observation(w,a,g,n,'wrong-request','{"state":"result_available"}') then raise exception 'incorrect request accepted'; end if;
+ if not public.record_nexus_provider_observation(w,a,g,n,'fixture-request','{"state":"result_available","resultUrl":"https://example.com/test.mp4"}') then raise exception 'observation not saved'; end if;
+ if (select status from public.nexus_task_graphs where id=g)<>'waiting_provider' then raise exception 'provider observation prematurely finalized'; end if;
+ insert into public.prospects(workspace_id,company_name,domain,segment,source,source_url,status) values(w,'Draft fixture','draft.example','ecommerce','manual','https://draft.example','demo_ready') returning id into p;
+ insert into public.qualification_scores(prospect_id,workspace_id,design_score,opportunity_score,fit_score,rationale,model) values(p,w,4,4,4,'Fixture','test');
+ insert into public.contact_channels(workspace_id,prospect_id,kind,value,source_url) values(w,p,'email','hello@draft.example','https://draft.example') returning id into c;
+ insert into public.demos(workspace_id,prospect_id,kind,status,storage_path,quality_score) values(w,p,'spec_ad','ready','fixture/path.mp4',0.9) returning id into d;
+ r:=public.prepare_commercial_drafts(w,a,5);
+ if (r->>'created')::int<>1 or not exists(select 1 from public.messages where prospect_id=p and status='draft' and approved_at is null) then raise exception 'eligible draft not saved'; end if;
+ r:=public.prepare_commercial_drafts(w,a,5);
+ if (r->>'created')::int<>0 then raise exception 'duplicate commercial draft'; end if;
+ if has_function_privilege('authenticated','public.prepare_commercial_drafts(uuid,uuid,integer)','execute') then raise exception 'unauthorized draft privilege'; end if;
+end $$;
+select 'Provider observation and commercial draft regression checks passed' as result;

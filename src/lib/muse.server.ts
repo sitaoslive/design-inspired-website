@@ -1,3 +1,6 @@
+import {normalizeProviderObservation} from "@/domain/provider-observation";
+import {getFalRequestStatus,getFalRequestResult,getLtxGenerationStatus} from "@/services/external-adapters.server";
+import {checkRateLimitEdge} from "@/lib/rate-limit.server";
 import { getCommercialSettings } from "@/services/commercial-settings.server";
 import { isMissingTableError, requireWorkspaceMember } from "@/services/supabase-console.server";
 import {
@@ -358,14 +361,39 @@ export async function getNexusExecutionDetails(graphId:string){
  const {data:graph,error}=await ctx.db.from("nexus_task_graphs").select("id,status").eq("workspace_id",ctx.workspaceId).eq("id",graphId).single();
  if(error||!graph)throw new Error("Execution unavailable");
  const [steps,reservations]=await Promise.all([
- ctx.db.from("nexus_task_nodes").select("id,step_order,capability_id,status,input_summary,output_summary,estimated_cost_cents,actual_cost_cents").eq("workspace_id",ctx.workspaceId).eq("graph_id",graphId).order("step_order"),
+ ctx.db.from("nexus_task_nodes").select("id,step_order,capability_id,status,input_summary,output_summary,estimated_cost_cents,actual_cost_cents,provider_request_id,provider_observation,provider_checked_at").eq("workspace_id",ctx.workspaceId).eq("graph_id",graphId).order("step_order"),
  ctx.db.from("budget_reservations").select("reserved_cents,status").eq("workspace_id",ctx.workspaceId).eq("graph_id",graphId),
  ]);
  if(steps.error||reservations.error)throw new Error("Could not load execution evidence");
- return {status:String(graph.status),canRecover:ctx.role==="owner"&&graph.status==="running",reservedCents:(reservations.data??[]).filter(r=>r.status==="reserved").reduce((sum,r)=>sum+Number(r.reserved_cents),0),steps:(steps.data??[]).map(s=>({id:String(s.id),order:Number(s.step_order),capability:String(s.capability_id),status:String(s.status),description:String(s.input_summary),result:s.output_summary==null?null:String(s.output_summary),estimatedCents:Number(s.estimated_cost_cents)}))};
+ return {status:String(graph.status),canRecover:ctx.role==="owner"&&graph.status==="running",reservedCents:(reservations.data??[]).filter(r=>r.status==="reserved").reduce((sum,r)=>sum+Number(r.reserved_cents),0),steps:(steps.data??[]).map(s=>({id:String(s.id),order:Number(s.step_order),capability:String(s.capability_id),status:String(s.status),description:String(s.input_summary),result:s.output_summary==null?null:String(s.output_summary),estimatedCents:Number(s.estimated_cost_cents),canPoll:ctx.role==="owner"&&graph.status==="waiting_provider"&&s.status==="waiting_provider"&&!!s.provider_request_id&&["ltx_video","fal_image"].includes(String(s.capability_id))&&!["result_available","provider_failed"].includes(String(s.provider_observation?.state)),observation:s.provider_observation?normalizeSavedObservation(s.provider_observation):null,checkedAt:s.provider_checked_at?String(s.provider_checked_at):null}))};
 }
 export async function recoverNexusOutcome(graphId:string){
  const ctx=await requireWorkspaceMember();
  if(ctx.role!=="owner")throw new Error("Owner access required");
  return finishNexusGraph(ctx.db,ctx.workspaceId,graphId);
+}
+
+function normalizeSavedObservation(raw:Record<string,unknown>){
+ const state=String(raw["state"]??"unknown");
+ const url=typeof raw["resultUrl"]==="string"&&raw["resultUrl"].startsWith("https://")?raw["resultUrl"]:null;
+ return {state,providerStatus:String(raw["providerStatus"]??"UNKNOWN"),resultUrl:url};
+}
+export async function checkNexusProviderResult(graphId:string,nodeId:string){
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data:g,error:gError}=await ctx.db.from("nexus_task_graphs").select("status").eq("id",graphId).eq("workspace_id",ctx.workspaceId).single();
+ if(gError||g?.status!=="waiting_provider")throw new Error("Workflow is not waiting for a provider");
+ const {data:n,error}=await ctx.db.from("nexus_task_nodes").select("status,capability_id,provider_request_id,provider_model_id,provider_observation").eq("id",nodeId).eq("graph_id",graphId).eq("workspace_id",ctx.workspaceId).single();
+ if(error||!n||n.status!=="waiting_provider"||typeof n.provider_request_id!=="string"||["result_available","provider_failed"].includes(String(n.provider_observation?.state)))throw new Error("No recoverable provider request");
+ if(!(await checkRateLimitEdge(ctx.db,"nexus-poll:"+nodeId,3)).allowed)throw new Error("Please wait before checking again");
+ let observation;
+ if(n.capability_id==="ltx_video")observation=normalizeProviderObservation(await getLtxGenerationStatus(n.provider_request_id));
+ else if(n.capability_id==="fal_image"&&n.provider_model_id==="fal-ai/flux/schnell"){
+  const status=await getFalRequestStatus(n.provider_model_id,n.provider_request_id);
+  const r=status&&typeof status==="object"&&"status" in status&&status.status==="COMPLETED"?await getFalRequestResult(n.provider_model_id,n.provider_request_id):undefined;
+  observation=normalizeProviderObservation(status,r);
+ }else throw new Error("Provider recovery is not implemented for this capability");
+ const {data,error:saveError}=await ctx.db.rpc("record_nexus_provider_observation",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_graph:graphId,p_node:nodeId,p_request:n.provider_request_id,p_observation:observation});
+ if(saveError||data!==true)throw new Error("Provider evidence not saved; refresh before retrying");
+ return observation;
 }

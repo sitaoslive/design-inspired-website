@@ -6,6 +6,7 @@ import {
   fetchMuseGmailInbox,
   getMuseWorkspaceState,
   getNexusExecutionDetails,
+  checkNexusProviderResult,
   recoverNexusOutcome,
   sendMuseMessage,
 } from "./muse.server";
@@ -56,3 +57,5 @@ export const createMuseGmailDraftFn = createServerFn({ method: "POST" })
 
 export const getNexusExecutionDetailsFn=createServerFn({method:"GET"}).inputValidator(d=>z.object({graphId:z.string().uuid()}).parse(d)).handler(({data})=>getNexusExecutionDetails(data.graphId));
 export const recoverNexusOutcomeFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({graphId:z.string().uuid()}).parse(d)).handler(({data})=>recoverNexusOutcome(data.graphId));
+
+export const checkNexusProviderResultFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({graphId:z.string().uuid(),nodeId:z.string().uuid()}).parse(d)).handler(({data})=>checkNexusProviderResult(data.graphId,data.nodeId));

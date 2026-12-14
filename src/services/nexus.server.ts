@@ -1,3 +1,4 @@
+import {readProviderRequestId} from "@/domain/provider-observation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   buildNexusTaskPlan,
@@ -97,6 +98,8 @@ export async function executeNexusCapabilityNodes(params: {
     let nodeStatus: "succeeded" | "blocked" | "failed" | "waiting_provider" = "succeeded";
     let summary = "";
     let stepCost = 0;
+    let requestId:string|null=null;
+    let providerModel:string|null=null;
 
     try {
       if (!getCapability(step.capabilityId)) {
@@ -127,14 +130,16 @@ export async function executeNexusCapabilityNodes(params: {
           aspect_ratio: "16:9",
         });
         nodeStatus = "waiting_provider";
-        summary = `Submitted LTX render job: ${JSON.stringify(res).slice(0, 180)}`;
+        requestId=readProviderRequestId(res);providerModel="ltx_video";
+        summary=requestId?"Render submitted; use Check provider result.":"Submission returned no verifiable request ID; manual reconciliation required.";
         stepCost = step.estimatedCostCents;
       } else if (step.capabilityId === "fal_image") {
         const res = await runFalModel("fal-ai/flux/schnell", {
           prompt: params.objective,
         });
         nodeStatus = "waiting_provider";
-        summary = `Submitted fal.ai image job: ${JSON.stringify(res).slice(0, 180)}`;
+        requestId=readProviderRequestId(res);providerModel="fal-ai/flux/schnell";
+        summary=requestId?"Image submitted; use Check provider result.":"Submission returned no verifiable request ID; manual reconciliation required.";
         stepCost = step.estimatedCostCents;
       } else if (step.capabilityId === "framer_web") {
         await notifyFramerCms({
@@ -192,6 +197,8 @@ export async function executeNexusCapabilityNodes(params: {
           status: nodeStatus === "succeeded" ? "completed" : nodeStatus,
           output_summary: summary,
           actual_cost_cents: stepCost,
+          provider_request_id:requestId,
+          provider_model_id:providerModel,
         })
         .eq("graph_id", params.graphId)
         .eq("workspace_id",params.workspaceId)
