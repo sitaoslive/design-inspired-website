@@ -6,6 +6,8 @@ import { requirePlatformOwner, saveAdminOffer } from "./admin-settings.server";
 import { getHqBinding, readGrowthOffers } from "@/services/trinity-growth.server";
 import { readMuseBusinessSnapshot } from "@/services/muse-business.server";
 import { getIntegrationsHealth } from "@/services/external-adapters.server";
+import { CHECKABLE_CONNECTIONS, checkGrowthConnection } from "@/services/trinity-connection-check.server";
+import { checkRateLimitEdge } from "./rate-limit.server";
 
 export const getTrinityGrowthFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await requireWorkspaceMember();
@@ -69,4 +71,14 @@ export const stageGrowthPilotFn = createServerFn({ method: "POST" })
       ],
     });
     return { created: true };
+  });
+
+export const checkTrinityGrowthConnectionFn = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ provider: z.enum(CHECKABLE_CONNECTIONS) }).parse(input))
+  .handler(async ({ data }) => {
+    const ctx = await requirePlatformOwner();
+    if (await getHqBinding(ctx.db, ctx.workspaceId, ctx.userId) !== "bound") throw new Error("Select your private Trinity HQ workspace first.");
+    const limit = await checkRateLimitEdge(ctx.db, "hq-connection:" + ctx.workspaceId + ":" + data.provider, 3);
+    if (!limit.allowed) throw new Error("Connection check limit reached. Try again in a minute.");
+    return { provider: data.provider, ...await checkGrowthConnection(data.provider, ctx.workspaceId) };
   });
