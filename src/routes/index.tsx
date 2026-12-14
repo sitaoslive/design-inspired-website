@@ -32,7 +32,10 @@ function TrinityHome() {
   return (
     <>
       <section className="trinity-home-hero relative isolate min-h-[100svh] overflow-hidden bg-background">
-        <div className="division-split grid min-h-[100svh] grid-cols-1 md:grid-cols-2" data-active={active ?? "none"}>
+        <div
+          className="division-split grid min-h-[100svh] grid-cols-1 md:grid-cols-2"
+          data-active={active ?? "none"}
+        >
           <Link
             to="/ai"
             aria-label="Explore Trinity AI — intelligent systems and AI agents"
@@ -69,10 +72,14 @@ function TrinityHome() {
                 </span>
               </div>
               <div className="division-bottomline">
-                <span>AI AGENTS</span><i /> <span>AUTOMATION</span><i /> <span>INTELLIGENT SYSTEMS</span>
+                <span>AI AGENTS</span>
+                <i /> <span>AUTOMATION</span>
+                <i /> <span>INTELLIGENT SYSTEMS</span>
               </div>
             </div>
-            <span className="division-corner-mark" aria-hidden="true">T / 01</span>
+            <span className="division-corner-mark" aria-hidden="true">
+              T / 01
+            </span>
           </Link>
 
           <Link
@@ -111,10 +118,14 @@ function TrinityHome() {
                 </span>
               </div>
               <div className="division-bottomline">
-                <span>BRAND STRATEGY</span><i /> <span>CAMPAIGNS</span><i /> <span>EXPERIENCES</span>
+                <span>BRAND STRATEGY</span>
+                <i /> <span>CAMPAIGNS</span>
+                <i /> <span>EXPERIENCES</span>
               </div>
             </div>
-            <span className="division-corner-mark" aria-hidden="true">T / 02</span>
+            <span className="division-corner-mark" aria-hidden="true">
+              T / 02
+            </span>
           </Link>
         </div>
 
@@ -122,9 +133,13 @@ function TrinityHome() {
           <span>+</span>
         </div>
         <div className="division-hero-brand" aria-label="Trinity">
-          <span className="division-brand-symbol"><Sparkles className="size-4" /></span>
+          <span className="division-brand-symbol">
+            <Sparkles className="size-4" />
+          </span>
           <span>TRINITY</span>
-          <span className="division-brand-sub">AI <b>×</b> AD</span>
+          <span className="division-brand-sub">
+            AI <b>×</b> AD
+          </span>
         </div>
         <div className="division-scroll-cue">
           <span>SCROLL TO DISCOVER</span>
@@ -147,9 +162,9 @@ function TrinityHome() {
               understanding, taste and strategy. Trinity brings both together.
             </p>
             <p className="mt-6 max-w-xl text-sm leading-7 text-muted-foreground">
-              Trinity Ad finds the story, the positioning and the experience that make your
-              business matter. Trinity AI turns that intelligence into agents and systems that
-              work across your customer journey.
+              Trinity Ad finds the story, the positioning and the experience that make your business
+              matter. Trinity AI turns that intelligence into agents and systems that work across
+              your customer journey.
             </p>
           </div>
         </div>
@@ -194,10 +209,16 @@ function TrinityHome() {
             </article>
           </div>
           <div className="mt-10 flex flex-wrap gap-3">
-            <Link to="/ai" className="inline-flex items-center gap-3 rounded-full bg-primary px-6 py-3.5 text-xs font-bold uppercase tracking-[.16em] text-primary-foreground transition hover:brightness-110">
+            <Link
+              to="/ai"
+              className="inline-flex items-center gap-3 rounded-full bg-primary px-6 py-3.5 text-xs font-bold uppercase tracking-[.16em] text-primary-foreground transition hover:brightness-110"
+            >
               Build with Trinity AI <ArrowRight className="size-4" />
             </Link>
-            <Link to="/ad" className="inline-flex items-center gap-3 rounded-full border border-white/20 px-6 py-3.5 text-xs font-bold uppercase tracking-[.16em] transition hover:border-primary hover:text-primary">
+            <Link
+              to="/ad"
+              className="inline-flex items-center gap-3 rounded-full border border-white/20 px-6 py-3.5 text-xs font-bold uppercase tracking-[.16em] transition hover:border-primary hover:text-primary"
+            >
               Create with Trinity Ad <ArrowRight className="size-4" />
             </Link>
           </div>
@@ -205,7 +226,12 @@ function TrinityHome() {
       </section>
 
       <section className="relative overflow-hidden px-5 py-24 md:py-32">
-        <img src={header.url} alt="" aria-hidden="true" className="absolute inset-0 size-full object-cover opacity-20" />
+        <img
+          src={header.url}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 size-full object-cover opacity-20"
+        />
         <div className="absolute inset-0 bg-gradient-to-r from-background via-background/90 to-background/70" />
         <div className="relative mx-auto max-w-7xl">
           <p className="eyebrow">The next move is yours</p>
@@ -214,10 +240,15 @@ function TrinityHome() {
             <span className="block text-primary">Change the game.</span>
           </h2>
           <div className="mt-10 flex flex-wrap items-center gap-6">
-            <Link to="/contact" className="inline-flex items-center gap-3 rounded-full bg-primary px-7 py-4 text-xs font-bold uppercase tracking-[.18em] text-primary-foreground transition hover:brightness-110">
+            <Link
+              to="/contact"
+              className="inline-flex items-center gap-3 rounded-full bg-primary px-7 py-4 text-xs font-bold uppercase tracking-[.18em] text-primary-foreground transition hover:brightness-110"
+            >
               Start a conversation <ArrowUpRight className="size-4" />
             </Link>
-            <span className="text-xs uppercase tracking-[.18em] text-muted-foreground">One Trinity. More possibility.</span>
+            <span className="text-xs uppercase tracking-[.18em] text-muted-foreground">
+              One Trinity. More possibility.
+            </span>
           </div>
         </div>
       </section>

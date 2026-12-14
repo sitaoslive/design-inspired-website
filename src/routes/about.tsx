@@ -26,9 +26,18 @@ export const Route = createFileRoute("/about")({
 });
 
 const values = [
-  ["Human intelligence", "Every meaningful solution starts with understanding the business, the customer and the outcome."],
-  ["Creative ambition", "We use technology to expand what is possible, without losing taste, craft or a point of view."],
-  ["Connected execution", "Brand strategy, agents, automation and creative production work from one shared understanding."],
+  [
+    "Human intelligence",
+    "Every meaningful solution starts with understanding the business, the customer and the outcome.",
+  ],
+  [
+    "Creative ambition",
+    "We use technology to expand what is possible, without losing taste, craft or a point of view.",
+  ],
+  [
+    "Connected execution",
+    "Brand strategy, agents, automation and creative production work from one shared understanding.",
+  ],
 ];
 
 function About() {

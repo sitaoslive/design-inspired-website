@@ -35,7 +35,9 @@ export function SiteHeader() {
           </span>
           <span className="flex flex-col leading-none">
             <span className="font-display text-[19px] tracking-[.12em]">TRINITY</span>
-            <span className="mt-1 font-mono text-[9px] tracking-[.28em] text-muted-foreground">AI <b className="text-primary">×</b> AD</span>
+            <span className="mt-1 font-mono text-[9px] tracking-[.28em] text-muted-foreground">
+              AI <b className="text-primary">×</b> AD
+            </span>
           </span>
         </Link>
 
@@ -45,12 +47,18 @@ export function SiteHeader() {
               key={item.to}
               to={item.to}
               className="trinity-nav-link text-[11px] font-semibold uppercase tracking-[.16em] text-white/65 transition hover:text-white"
-              activeProps={{ className: "trinity-nav-link is-active text-[11px] font-semibold uppercase tracking-[.16em] text-primary" }}
+              activeProps={{
+                className:
+                  "trinity-nav-link is-active text-[11px] font-semibold uppercase tracking-[.16em] text-primary",
+              }}
             >
               {item.label}
             </Link>
           ))}
-          <Link to="/pricing" className="text-[11px] font-semibold uppercase tracking-[.16em] text-white/65 transition hover:text-white">
+          <Link
+            to="/pricing"
+            className="text-[11px] font-semibold uppercase tracking-[.16em] text-white/65 transition hover:text-white"
+          >
             Pricing
           </Link>
         </nav>
@@ -89,12 +97,27 @@ export function SiteHeader() {
                 onClick={() => setOpen(false)}
                 className="flex items-center justify-between border-b border-white/10 py-4 font-display text-2xl"
               >
-                <span><span className="mr-4 font-mono text-xs text-primary">0{index + 1}</span>{item.label}</span>
+                <span>
+                  <span className="mr-4 font-mono text-xs text-primary">0{index + 1}</span>
+                  {item.label}
+                </span>
                 <ArrowUpRight className="size-5 text-primary" />
               </Link>
             ))}
-            <Link to="/pricing" onClick={() => setOpen(false)} className="border-b border-white/10 py-4 font-display text-2xl">Pricing</Link>
-            <Link to="/contact" onClick={() => setOpen(false)} className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-xs font-bold uppercase tracking-[.16em] text-primary-foreground">Start a conversation <ArrowUpRight className="size-4" /></Link>
+            <Link
+              to="/pricing"
+              onClick={() => setOpen(false)}
+              className="border-b border-white/10 py-4 font-display text-2xl"
+            >
+              Pricing
+            </Link>
+            <Link
+              to="/contact"
+              onClick={() => setOpen(false)}
+              className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-4 text-xs font-bold uppercase tracking-[.16em] text-primary-foreground"
+            >
+              Start a conversation <ArrowUpRight className="size-4" />
+            </Link>
           </div>
         </nav>
       )}

@@ -46,10 +46,20 @@ function Pricing() {
         <div className="flex flex-col gap-5 rounded-2xl border border-primary/30 bg-card p-7 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="eyebrow">Looking for business AI agents?</p>
-            <h2 className="mt-2 font-display text-2xl md:text-3xl">Agent subscriptions are a different product.</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Explore sales, booking and customer experience agents, or request a custom system designed around your workflows.</p>
+            <h2 className="mt-2 font-display text-2xl md:text-3xl">
+              Agent subscriptions are a different product.
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Explore sales, booking and customer experience agents, or request a custom system
+              designed around your workflows.
+            </p>
           </div>
-          <Link to="/ai" className="inline-flex shrink-0 items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary">Explore Trinity AI <ArrowRight className="size-4" /></Link>
+          <Link
+            to="/ai"
+            className="inline-flex shrink-0 items-center gap-2 text-xs font-bold uppercase tracking-widest text-primary"
+          >
+            Explore Trinity AI <ArrowRight className="size-4" />
+          </Link>
         </div>
       </section>
       <section className="mx-auto grid max-w-7xl gap-4 px-5 py-20 md:grid-cols-3">
