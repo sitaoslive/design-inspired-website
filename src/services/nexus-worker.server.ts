@@ -32,7 +32,11 @@ export async function runNexusWorkerTick() {
   const db = getConsoleAdminClient();
   let researchProcessed = false;
   let researchFailed = false;
-  try { researchProcessed = await runApifyResearchTick(db); } catch { researchFailed = true; }
+  try {
+    researchProcessed = await runApifyResearchTick(db);
+  } catch {
+    researchFailed = true;
+  }
   let social: Awaited<ReturnType<typeof runInstagramWorkerTick>> | null = null;
   let socialFailed = false;
   let quickOrderProcessed = false;
