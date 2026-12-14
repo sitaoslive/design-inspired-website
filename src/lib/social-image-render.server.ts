@@ -12,7 +12,7 @@ import {
 } from "@/domain/social-image-render";
 import { runFalModel } from "@/services/external-adapters.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
-import { pollStudioMediaJob } from "./studios-media.server";
+import { pollOwnedStudioMediaJob } from "./studios-media.server";
 
 type Input = {
   assetId: string;
@@ -22,7 +22,10 @@ type Input = {
   expectedCredits: number;
 };
 export async function renderSocialImage(input: Input) {
-  const userId = await requireCustomerUserId();
+  return renderOwnedSocialImage(input, await requireCustomerUserId());
+}
+
+export async function renderOwnedSocialImage(input: Input, userId: string) {
   const db = getConsoleAdminClient();
   if (process.env["TRINITY_SOCIAL_RENDER_ENABLED"] !== "true" || !process.env["FAL_KEY"])
     throw new Error(
@@ -113,7 +116,7 @@ export async function renderSocialImage(input: Input) {
     })
     .select("id")
     .maybeSingle();
-  if (inserted.error?.code === "23505") return readSocialImageJob(id);
+  if (inserted.error?.code === "23505") return readOwnedSocialImageJob(id, userId);
   if (inserted.error || !inserted.data) throw new Error("Could not create production job");
   let submissionStarted = false;
   try {
@@ -165,7 +168,10 @@ export async function renderSocialImage(input: Input) {
   }
 }
 export async function readSocialImageJob(id: string) {
-  const userId = await requireCustomerUserId();
+  return readOwnedSocialImageJob(id, await requireCustomerUserId());
+}
+
+export async function readOwnedSocialImageJob(id: string, userId: string) {
   const db = getConsoleAdminClient();
   const { data: job, error } = await db
     .from("studio_jobs")
@@ -190,11 +196,11 @@ export async function readSocialImageJob(id: string) {
       status: job.status === "failed" ? "failed" : "reconciliation_required",
       mediaUrl: null,
     };
-  const result = await pollStudioMediaJob({
+  const result = await pollOwnedStudioMediaJob({
     provider: "fal_ai",
     jobId: String(media.provider_job_id),
     modelId: SOCIAL_IMAGE_MODEL,
-  });
+  }, userId);
   if (result.mediaUrl && result.status === "COMPLETED") {
     const saved = await db
       .from("studio_jobs")
