@@ -14,6 +14,67 @@ export function sanitizeUntrustedScrapedText(raw: string): string {
   return redactSensitiveContext(withoutScripts).slice(0, 4000);
 }
 
+export interface ResearchReuseCheck {
+  reused: boolean;
+  source: "existing_db" | "cache" | "miss";
+  existingMatches: number;
+  cacheFingerprint: string;
+  message: string;
+}
+
+export async function findReusableResearch(params: {
+  db: SupabaseClient;
+  workspaceId: string;
+  segment: string;
+  query: string;
+  city?: string | undefined;
+  limit: number;
+}): Promise<ResearchReuseCheck> {
+  const { data: existing } = await params.db
+    .from("prospects")
+    .select("id")
+    .eq("workspace_id", params.workspaceId)
+    .eq("segment", params.segment)
+    .limit(params.limit);
+
+  const count = existing?.length ?? 0;
+  const cacheFingerprint = `research:${params.segment}:${params.query.trim().toLowerCase()}:${(params.city ?? "").toLowerCase()}`;
+  if (count >= params.limit) {
+    return {
+      reused: true,
+      source: "existing_db",
+      existingMatches: count,
+      cacheFingerprint,
+      message: `Skipped external research: ${count} matching ${params.segment} prospects already in database.`,
+    };
+  }
+
+  const { data: cacheHit } = await params.db
+    .from("ai_cache_metadata")
+    .select("expires_at")
+    .eq("workspace_id", params.workspaceId)
+    .eq("fingerprint", cacheFingerprint)
+    .maybeSingle();
+
+  if (cacheHit && new Date(String(cacheHit.expires_at)).getTime() > Date.now()) {
+    return {
+      reused: true,
+      source: "cache",
+      existingMatches: count,
+      cacheFingerprint,
+      message: "Skipped external research: fresh 24h research cache entry exists.",
+    };
+  }
+
+  return {
+    reused: false,
+    source: "miss",
+    existingMatches: count,
+    cacheFingerprint,
+    message: "No fresh cached research found.",
+  };
+}
+
 /**
  * Checks existing prospects and research cache before spending Apify credits.
  */
@@ -25,37 +86,13 @@ export async function runIncrementalResearch(params: {
   city?: string | undefined;
   limit: number;
 }): Promise<IncrementalResearchResult> {
-  const { data: existing } = await params.db
-    .from("prospects")
-    .select("id, domain")
-    .eq("workspace_id", params.workspaceId)
-    .eq("segment", params.segment)
-    .limit(params.limit);
-
-  const count = existing?.length ?? 0;
-  if (count >= params.limit) {
+  const check = await findReusableResearch(params);
+  if (check.reused) {
     return {
-      source: "existing_db",
+      source: check.source === "cache" ? "cache" : "existing_db",
       apifyRunTriggered: false,
-      existingMatches: count,
-      message: `Skipped Apify run: ${count} matching ${params.segment} prospects already in database.`,
-    };
-  }
-
-  const cacheFingerprint = `research:${params.segment}:${params.query.trim().toLowerCase()}:${(params.city ?? "").toLowerCase()}`;
-  const { data: cacheHit } = await params.db
-    .from("ai_cache_metadata")
-    .select("expires_at")
-    .eq("workspace_id", params.workspaceId)
-    .eq("fingerprint", cacheFingerprint)
-    .maybeSingle();
-
-  if (cacheHit && new Date(String(cacheHit.expires_at)).getTime() > Date.now()) {
-    return {
-      source: "cache",
-      apifyRunTriggered: false,
-      existingMatches: count,
-      message: "Skipped Apify run: fresh research cache entry exists.",
+      existingMatches: check.existingMatches,
+      message: check.message,
     };
   }
 
@@ -63,7 +100,7 @@ export async function runIncrementalResearch(params: {
     return {
       source: "existing_db",
       apifyRunTriggered: false,
-      existingMatches: count,
+      existingMatches: check.existingMatches,
       message: "APIFY_API_TOKEN not configured; external scrape skipped safely.",
     };
   }
@@ -76,7 +113,7 @@ export async function runIncrementalResearch(params: {
 
   await params.db.from("ai_cache_metadata").upsert({
     workspace_id: params.workspaceId,
-    fingerprint: cacheFingerprint,
+    fingerprint: check.cacheFingerprint,
     namespace: "research",
     model_id: "apify/google-search-scraper",
     provider: "apify",
@@ -86,7 +123,7 @@ export async function runIncrementalResearch(params: {
   return {
     source: "apify",
     apifyRunTriggered: true,
-    existingMatches: count,
+    existingMatches: check.existingMatches,
     message: "Apify research actor triggered for missing records.",
   };
 }

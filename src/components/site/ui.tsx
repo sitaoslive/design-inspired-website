@@ -41,7 +41,7 @@ export function SectionHead({
   return (
     <div className="max-w-3xl">
       <p className="eyebrow">— {eyebrow}</p>
-      <h2 className="mt-4 font-display text-5xl md:text-7xl">
+      <h2 className="mt-4 max-w-full break-words font-display text-4xl sm:text-5xl md:text-7xl">
         {title} {accent && <span className="text-primary">{accent}</span>}
       </h2>
       {text && <p className="mt-5 text-lg text-muted-foreground">{text}</p>}

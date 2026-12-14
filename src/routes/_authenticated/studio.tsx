@@ -2,7 +2,7 @@ import { CreativeFeedbackPanel } from "@/components/studio/CreativeFeedbackPanel
 import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { Coins, Download, Sparkles, Trash2 } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
@@ -57,6 +57,15 @@ function InteractiveStudioPage() {
     status: string;
     mediaUrl: string | null;
   } | null>(null);
+
+  useEffect(() => {
+    const matched = studios.find((s) => s.name === name)?.name;
+    if (matched) setSelectedStudio(matched);
+    if (searchProjectId !== undefined) setSelectedProjectId(searchProjectId);
+    if (prefillTitle !== undefined) setTitle(prefillTitle);
+    if (prefillPrompt !== undefined) setPrompt(prefillPrompt);
+    if (quality !== undefined) setQualityMode(quality);
+  }, [name, searchProjectId, prefillTitle, prefillPrompt, quality]);
 
   const projectsQuery = useQuery({
     queryKey: ["customer-projects"],
@@ -466,19 +475,35 @@ function InteractiveStudioPage() {
                 Check render
               </button>
               {recoveredMedia?.jobId === job.jobId && (
-                <>
-                  <span>{recoveredMedia.status}</span>
-                  {recoveredMedia.mediaUrl && (
-                    <a
-                      href={recoveredMedia.mediaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline"
-                    >
-                      Open provider output
-                    </a>
+                <div className="w-full space-y-2 pt-2">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span>{recoveredMedia.status}</span>
+                    {recoveredMedia.mediaUrl && (
+                      <a
+                        href={recoveredMedia.mediaUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary underline"
+                      >
+                        Open provider output
+                      </a>
+                    )}
+                  </div>
+                  {recoveredMedia.mediaUrl && job.provider === "fal_ai" && (
+                    <img
+                      src={recoveredMedia.mediaUrl}
+                      alt="Recovered studio output"
+                      className="max-h-64 rounded-lg border border-border object-contain"
+                    />
                   )}
-                </>
+                  {recoveredMedia.mediaUrl && job.provider === "ltx_studio" && (
+                    <video
+                      controls
+                      src={recoveredMedia.mediaUrl}
+                      className="max-h-64 w-full rounded-lg border border-border"
+                    />
+                  )}
+                </div>
               )}
             </div>
           ))}

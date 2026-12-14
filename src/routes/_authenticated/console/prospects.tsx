@@ -217,13 +217,11 @@ function ProspectsPage() {
         />
         <button
           type="button"
-          disabled
+          disabled={!researchQuery.trim() || researchMut.isPending}
           onClick={() => researchMut.mutate()}
           className="rounded-full border border-primary px-4 py-2 text-xs font-bold uppercase tracking-wider text-primary hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
         >
-          {researchMut.isPending
-            ? "Dispatching…"
-            : "External research disabled — use sourced import"}
+          {researchMut.isPending ? "Dispatching…" : "Run n8n Research"}
         </button>
         {researchMsg && <p className="w-full text-xs text-muted-foreground">{researchMsg}</p>}
       </div>

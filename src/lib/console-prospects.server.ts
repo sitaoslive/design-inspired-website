@@ -1,4 +1,7 @@
 import { queueAcquisition } from "./acquisition.server";
+import { checkRateLimitEdge } from "@/lib/rate-limit.server";
+import { dispatchN8nJob } from "@/services/n8n.server";
+import { findReusableResearch } from "@/services/research.server";
 import {
   appendConsoleEvent,
   isMissingTableError,
@@ -302,10 +305,66 @@ export async function dispatchN8nResearchRun(input: {
 }): Promise<{ jobId: string; dispatched: boolean; reason?: string | undefined }> {
   const ctx = await requireWorkspaceMember();
   if (ctx.role !== "owner") throw new Error("Owner access required");
-  if (!input.query.trim()) throw new Error("Research query is required");
-  return {
-    jobId: "not_started",
-    dispatched: false,
-    reason: "Use the reviewed acquisition import; paid research is not enabled.",
-  };
+  const cleanQuery = input.query.trim();
+  if (!cleanQuery) throw new Error("Research query is required");
+  if (!(await checkRateLimitEdge(ctx.db, "n8n-research:" + ctx.workspaceId, 5)).allowed) {
+    throw new Error("Please wait before starting another external research run");
+  }
+  if (process.env["TRINITY_ENABLE_PAID_RESEARCH"] !== "true") {
+    return {
+      jobId: "not_started",
+      dispatched: false,
+      reason:
+        "External research is disabled (set TRINITY_ENABLE_PAID_RESEARCH=true with N8N_BASE_URL and N8N_HMAC_SECRET), or use reviewed import above.",
+    };
+  }
+  if (!process.env["N8N_BASE_URL"] || !process.env["N8N_HMAC_SECRET"]) {
+    return {
+      jobId: "not_started",
+      dispatched: false,
+      reason: "Configure N8N_BASE_URL and N8N_HMAC_SECRET before dispatching external research.",
+    };
+  }
+
+  const reusable = await findReusableResearch({
+    db: ctx.db,
+    workspaceId: ctx.workspaceId,
+    segment: input.segment,
+    query: cleanQuery,
+    city: input.city,
+    limit: input.limit,
+  });
+  if (reusable.reused) {
+    return {
+      jobId: "cache_hit",
+      dispatched: false,
+      reason: reusable.message,
+    };
+  }
+
+  const result = await dispatchN8nJob({
+    db: ctx.db,
+    workspaceId: ctx.workspaceId,
+    kind: "research.run",
+    idempotencyKey: crypto.randomUUID(),
+    input: {
+      segment: input.segment,
+      query: cleanQuery,
+      city: input.city?.trim() || null,
+      limit: input.limit,
+    },
+  });
+
+  if (result.dispatched) {
+    await ctx.db.from("ai_cache_metadata").upsert({
+      workspace_id: ctx.workspaceId,
+      fingerprint: reusable.cacheFingerprint,
+      namespace: "research",
+      model_id: "n8n/research.run",
+      provider: "n8n",
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    });
+  }
+
+  return result;
 }
