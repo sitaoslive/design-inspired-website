@@ -1,3 +1,4 @@
+import {DailyOperationsPanel} from "@/components/console/DailyOperationsPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -54,6 +55,7 @@ function ConsoleDashboardPage() {
   if (query.isError || !data) return <div role="alert" className="rounded-xl border border-border bg-card p-5"><p>Financial data unavailable.</p><button type="button" onClick={()=>void query.refetch()} className="mt-3 text-primary underline">Retry</button></div>;
   return (
     <div className="space-y-6">
+      <DailyOperationsPanel/>
       <div className="grid gap-4 md:grid-cols-5">
         <div className="rounded-2xl border border-border bg-card p-5">
           <p className="eyebrow">— Revenue (Month)</p>
