@@ -290,31 +290,39 @@ export async function executeIntelligentTask(
       .eq("workspace_id", billingWorkspaceId);
     if (registryError) throw new Error("AI model registry unavailable");
     if (rows && rows.length > 0) {
-      registryModels = rows.filter(r => !cappedSocial || (r.last_pricing_verified_at && r.designation !== 'none' && (r.max_output == null || Number(r.max_output) >= params.maxOutputTokens!))).map((r) => ({
-        provider: String(r.provider),
-        modelId: String(r.model_id),
-        displayName: String(r.display_name),
-        modelFamily: String(r.model_family ?? "general"),
-        supportsTools: Boolean(r.supports_tools),
-        supportsStreaming: Boolean(r.supports_streaming),
-        supportsImage: Boolean(r.supports_image),
-        supportsAudio: Boolean(r.supports_audio),
-        supportsStructuredOutput: Boolean(r.supports_structured_output),
-        available: Boolean(r.available),
-        enabled: Boolean(r.enabled),
-        designation:
-          r.designation === "preferred" ||
-          r.designation === "backup" ||
-          r.designation === "economy" ||
-          r.designation === "premium" ||
-          r.designation === "restricted"
-            ? r.designation
-            : "none",
-        inputPricePer1mCents:
-          typeof r.input_price_per_1m_cents === "number" ? r.input_price_per_1m_cents : null,
-        outputPricePer1mCents:
-          typeof r.output_price_per_1m_cents === "number" ? r.output_price_per_1m_cents : null,
-      }));
+      registryModels = rows
+        .filter(
+          (r) =>
+            !cappedSocial ||
+            (r.last_pricing_verified_at &&
+              r.designation !== "none" &&
+              (r.max_output == null || Number(r.max_output) >= params.maxOutputTokens!)),
+        )
+        .map((r) => ({
+          provider: String(r.provider),
+          modelId: String(r.model_id),
+          displayName: String(r.display_name),
+          modelFamily: String(r.model_family ?? "general"),
+          supportsTools: Boolean(r.supports_tools),
+          supportsStreaming: Boolean(r.supports_streaming),
+          supportsImage: Boolean(r.supports_image),
+          supportsAudio: Boolean(r.supports_audio),
+          supportsStructuredOutput: Boolean(r.supports_structured_output),
+          available: Boolean(r.available),
+          enabled: Boolean(r.enabled),
+          designation:
+            r.designation === "preferred" ||
+            r.designation === "backup" ||
+            r.designation === "economy" ||
+            r.designation === "premium" ||
+            r.designation === "restricted"
+              ? r.designation
+              : "none",
+          inputPricePer1mCents:
+            typeof r.input_price_per_1m_cents === "number" ? r.input_price_per_1m_cents : null,
+          outputPricePer1mCents:
+            typeof r.output_price_per_1m_cents === "number" ? r.output_price_per_1m_cents : null,
+        }));
     }
   }
 
@@ -400,28 +408,35 @@ export async function executeIntelligentTask(
   const actualModel = registryModels.find(
     (m) => m.provider === usedProvider && m.modelId === usedModel,
   );
-  const estCost = routed.accountedCostCents ?? (actualModel ? estimateModelCostCents(inputTokens, outputTokens, actualModel) : null);
+  const estCost =
+    routed.accountedCostCents ??
+    (actualModel ? estimateModelCostCents(inputTokens, outputTokens, actualModel) : null);
 
   if (params.db && (billingWorkspaceId || params.userId)) {
-    const usageWrite = routed.accountedCostCents === null ? await params.db.from("ai_execution_logs").insert({
-      request_id: requestId,
-      workspace_id: billingWorkspaceId ?? null,
-      user_id: params.userId ?? null,
-      project_id: params.projectId ?? null,
-      agent_id: params.agentId ?? null,
-      task_category: requirements.category,
-      routing_mode: mode,
-      provider: usedProvider,
-      model_id: usedModel,
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
-      cached_tokens: cachedTokens,
-      estimated_cost_usd_cents: reservationId ? Math.max(1, estCost ?? reservedCents) : estCost,
-      actual_cost_usd_cents: null,
-      latency_ms: latencyMs,
-      status,
-      cache_hit: false,
-    }) : { error: null };
+    const usageWrite =
+      routed.accountedCostCents === null
+        ? await params.db.from("ai_execution_logs").insert({
+            request_id: requestId,
+            workspace_id: billingWorkspaceId ?? null,
+            user_id: params.userId ?? null,
+            project_id: params.projectId ?? null,
+            agent_id: params.agentId ?? null,
+            task_category: requirements.category,
+            routing_mode: mode,
+            provider: usedProvider,
+            model_id: usedModel,
+            input_tokens: inputTokens,
+            output_tokens: outputTokens,
+            cached_tokens: cachedTokens,
+            estimated_cost_usd_cents: reservationId
+              ? Math.max(1, estCost ?? reservedCents)
+              : estCost,
+            actual_cost_usd_cents: null,
+            latency_ms: latencyMs,
+            status,
+            cache_hit: false,
+          })
+        : { error: null };
     if (reservationId) {
       if (usageWrite.error)
         throw new Error("Usage accounting requires reconciliation; reservation retained");

@@ -14,7 +14,11 @@ export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(a
       .select("id", { head: true })
       .eq("workspace_id", ctx.workspaceId)
       .limit(1),
-    ctx.db.from("trinity_channel_inbox").select("id", { head: true }).eq("workspace_id", ctx.workspaceId).limit(1),
+    ctx.db
+      .from("trinity_channel_inbox")
+      .select("id", { head: true })
+      .eq("workspace_id", ctx.workspaceId)
+      .limit(1),
     ctx.db
       .from("quick_product_orders")
       .select("id", { head: true })
@@ -75,7 +79,13 @@ export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(a
     },
     {
       name: "Meta direct-message inbox",
-      ready: on("TRINITY_META_INBOX_ENABLED") && !channels.error && hq === "bound" && env("TRINITY_META_APP_SECRET") && env("TRINITY_META_VERIFY_TOKEN") && env("TRINITY_META_GRAPH_VERSION"),
+      ready:
+        on("TRINITY_META_INBOX_ENABLED") &&
+        !channels.error &&
+        hq === "bound" &&
+        env("TRINITY_META_APP_SECRET") &&
+        env("TRINITY_META_VERIFY_TOKEN") &&
+        env("TRINITY_META_GRAPH_VERSION"),
       action: "Enable the signed Channel Sales webhook and verify account credentials.",
     },
     {
@@ -85,9 +95,12 @@ export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(a
         messaging &&
         on("TRINITY_INBOX_ENABLED") &&
         env("TRINITY_META_APP_SECRET") &&
-        (on("TRINITY_META_INBOX_ENABLED") ? env("TRINITY_META_VERIFY_TOKEN") : env("TRINITY_META_WEBHOOK_VERIFY_TOKEN")) &&
+        (on("TRINITY_META_INBOX_ENABLED")
+          ? env("TRINITY_META_VERIFY_TOKEN")
+          : env("TRINITY_META_WEBHOOK_VERIFY_TOKEN")) &&
         env("TRINITY_META_API_VERSION"),
-      action: "Apply inbox migration; configure the designated workspace. When Channel Sales is enabled, this inbox processes comments only.",
+      action:
+        "Apply inbox migration; configure the designated workspace. When Channel Sales is enabled, this inbox processes comments only.",
     },
     {
       name: "WhatsApp Business",
@@ -155,6 +168,8 @@ export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(a
   return {
     checks,
     liveCheckout: on("TRINITY_QUICK_ORDERS_LIVE_MODE"),
-    autoReply: on("TRINITY_META_INBOX_ENABLED") ? on("TRINITY_AUTO_REPLY_ENABLED") && on("TRINITY_META_REPLY_ENABLED") : on("TRINITY_INBOX_AUTOREPLY_ENABLED"),
+    autoReply: on("TRINITY_META_INBOX_ENABLED")
+      ? on("TRINITY_AUTO_REPLY_ENABLED") && on("TRINITY_META_REPLY_ENABLED")
+      : on("TRINITY_INBOX_AUTOREPLY_ENABLED"),
   };
 });

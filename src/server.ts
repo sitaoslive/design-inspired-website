@@ -108,7 +108,8 @@ export default {
           import("./services/channel-sales-worker.server").then((m) => m.runChannelSalesTick()),
           import("./services/content-autopilot.server").then((m) => m.runContentAutopilotTick()),
         ]);
-        const { recordWorkerHealth, workerOutcomeOk, WORKER_NAMES } = await import("./services/operational-health.server");
+        const { recordWorkerHealth, workerOutcomeOk, WORKER_NAMES } =
+          await import("./services/operational-health.server");
         const outcomes = Object.fromEntries(
           WORKER_NAMES.map((name, index) => {
             const result = tasks[index];
@@ -126,7 +127,8 @@ export default {
             { ...outcomes, heartbeatRecorded },
             {
               status:
-                heartbeatRecorded && WORKER_NAMES.every((name, index) => workerOutcomeOk(name, tasks[index]))
+                heartbeatRecorded &&
+                WORKER_NAMES.every((name, index) => workerOutcomeOk(name, tasks[index]))
                   ? 200
                   : 503,
               headers: { "Cache-Control": "no-store" },

@@ -25,10 +25,13 @@ export async function ingestMetaInbound(
   const cfg = metaInboxConfig();
   if (!cfg.enabled || !cfg.workspace || !cfg.owner) throw new Error("Inbox not configured");
   const inbound = normalizeMetaInbound(payload).filter(
-    (item) => !(commentsOnly || process.env["TRINITY_META_INBOX_ENABLED"] === "true") || item.channel === "instagram_comment",
+    (item) =>
+      !(commentsOnly || process.env["TRINITY_META_INBOX_ENABLED"] === "true") ||
+      item.channel === "instagram_comment",
   );
   if (!inbound.length) return 0;
-  if ((await getHqBinding(db, cfg.workspace, cfg.owner)) !== "bound") throw new Error("Inbox HQ binding unavailable");
+  if ((await getHqBinding(db, cfg.workspace, cfg.owner)) !== "bound")
+    throw new Error("Inbox HQ binding unavailable");
   const rows = inbound.map((m) => ({
     workspace_id: cfg.workspace,
     channel: m.channel,
@@ -99,11 +102,9 @@ export async function runAgencyInboxTick(db: SupabaseClient) {
     .select("*")
     .eq("workspace_id", cfg.workspace)
     .eq("status", "queued");
-  if (process.env["TRINITY_META_INBOX_ENABLED"] === "true") pending.eq("channel", "instagram_comment");
-  const { data: row, error } = await pending
-    .order("received_at")
-    .limit(1)
-    .maybeSingle();
+  if (process.env["TRINITY_META_INBOX_ENABLED"] === "true")
+    pending.eq("channel", "instagram_comment");
+  const { data: row, error } = await pending.order("received_at").limit(1).maybeSingle();
   if (error) throw new Error("Inbox queue unavailable");
   if (!row) return false;
   const id = String(row.id);
@@ -263,7 +264,13 @@ export async function sendAgencyDraft(id: string, reply: string) {
     .maybeSingle();
   if (row.error || !row.data) throw new Error("Draft unavailable");
   const inbound = rowInput(row.data);
-  if (process.env["TRINITY_META_INBOX_ENABLED"] === "true" && inbound.channel !== "instagram_comment") throw new Error("Direct messages are managed by the current Channel Sales inbox. Reconcile historical messages on the platform.");
+  if (
+    process.env["TRINITY_META_INBOX_ENABLED"] === "true" &&
+    inbound.channel !== "instagram_comment"
+  )
+    throw new Error(
+      "Direct messages are managed by the current Channel Sales inbox. Reconcile historical messages on the platform.",
+    );
   const opt = await ctx.db
     .from("agency_contact_optouts")
     .select("sender_id")
