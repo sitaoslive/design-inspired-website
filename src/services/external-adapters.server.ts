@@ -250,10 +250,10 @@ export async function createGmailDraft(params: {
   subject: string;
   body: string;
 }): Promise<{ id: string }> {
-  if (!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(params.to)) {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(params.to)) {
     throw new Error("Invalid Gmail draft recipient");
   }
-  if (/[\\r\\n\\u0000-\\u001f\\u007f]/.test(params.subject)) {
+  if (/[\r\n\u0000-\u001f\u007f]/.test(params.subject)) {
     throw new Error("Gmail draft subject contains invalid header characters");
   }
   const token = process.env["GMAIL_ACCESS_TOKEN"];
