@@ -1,3 +1,4 @@
+import {serviceScopeSnapshotSchema,type ServiceScopeSnapshot} from "@/domain/proposal";
 import { getCommercialSettings } from "@/services/commercial-settings.server";
 import type { RevenueOffer } from "@/domain/revenue-agent";
 import {
@@ -251,11 +252,12 @@ export async function createProposalAndCheckout(input: {
   offerCode: string;
   applyWowCredit: boolean;
   origin: string;
-}): Promise<{ dealId: string; checkoutUrl: string | null }> {
+}): Promise<{ dealId: string; checkoutUrl: string | null; scope:ServiceScopeSnapshot }> {
   const ctx = await requireWorkspaceMember();
+  if(ctx.role!=="owner")throw new Error("Owner approval required to prepare a proposal");
 
   const [{ data: offer }, { data: prospect }, { data: channel }] = await Promise.all([
-    ctx.db.from("offers").select("*").eq("code", input.offerCode).single(),
+    ctx.db.from("offers").select("*").eq("code", input.offerCode).eq("active",true).single(),
     ctx.db
       .from("prospects")
       .select("id, status, company_name")
@@ -271,7 +273,8 @@ export async function createProposalAndCheckout(input: {
       .maybeSingle(),
   ]);
 
-  if (!offer || !prospect) throw new Error("Offer or prospect not found");
+  if (!offer || !prospect) throw new Error("Active offer or prospect not found");
+  if(prospect.status!=="replied")throw new Error("Only a replied prospect is eligible for a new proposal");
 
   const priceCents = Number(offer.price_usd_cents);
   const creditCents =
@@ -290,11 +293,12 @@ export async function createProposalAndCheckout(input: {
       credit_usd_cents: creditCents,
       stage: "proposal_sent",
     })
-    .select("id")
+    .select("id,service_scope_snapshot")
     .single();
 
   if (dealErr || !deal) throw new Error(dealErr?.message ?? "Failed to create deal");
   const dealId = String(deal.id);
+  const scope=serviceScopeSnapshotSchema.parse(deal.service_scope_snapshot);
 
   let checkoutUrl: string | null = null;
   if (typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0) {
@@ -334,7 +338,7 @@ export async function createProposalAndCheckout(input: {
     payload: { offer_code: input.offerCode, has_checkout: Boolean(checkoutUrl) },
   });
 
-  return { dealId, checkoutUrl };
+  return { dealId, checkoutUrl,scope };
 }
 
 export async function markProspectLost(
