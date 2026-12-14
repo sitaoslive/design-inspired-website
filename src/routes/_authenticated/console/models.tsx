@@ -1,3 +1,4 @@
+import { AdminSettingsPanel } from "@/components/console/AdminSettingsPanel";
 import { IntegrationSetupPanel } from "@/components/console/IntegrationSetupPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -137,8 +138,8 @@ function ModelCommandCentrePage() {
           dailyLimitCents: Number.isFinite(Number(dailyLimit))
             ? Math.max(0, Math.round(Number(dailyLimit)))
             : 5000,
-          weeklyLimitCents: Number(weeklyLimit) || 25000,
-          monthlyLimitCents: Number(monthlyLimit) || 100000,
+          weeklyLimitCents: Number(weeklyLimit),
+          monthlyLimitCents: Number(monthlyLimit),
         },
         headers,
       });
@@ -180,6 +181,7 @@ function ModelCommandCentrePage() {
         </div>
       )}
 
+      <AdminSettingsPanel />
       <IntegrationSetupPanel />
       {/* A. AI Gateway & Connection Wizard */}
       <div className="grid gap-6 lg:grid-cols-2">
