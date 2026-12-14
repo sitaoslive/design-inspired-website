@@ -175,7 +175,7 @@ export async function readSocialImageJob(id: string) {
     .eq("model", SOCIAL_IMAGE_MODEL)
     .maybeSingle();
   if (error || !job) throw new Error("Production job unavailable");
-  if (job.output_url) return { id, status: "result_available", mediaUrl: String(job.output_url) };
+  if (job.output_url && job.status === "succeeded") return { id, status: "result_available", mediaUrl: String(job.output_url) };
   const { data: media, error: mediaError } = await db
     .from("studio_media_jobs")
     .select("provider_job_id")
