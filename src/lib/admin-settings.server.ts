@@ -11,7 +11,7 @@ export async function getAdminSettings() {
  if(ctx.role!=="owner") throw new Error("Owner access required");
  const [offers,plans,workspace,studioPrices]=await Promise.all([
   ctx.db.from("offers").select("catalogue_revision,code,name,segment,price_usd_cents,estimated_internal_cost_cents,billing,delivery_business_days,revision_rounds,stripe_price_id,active,service_description,included_deliverables,intake_requirements").order("name"),
-  ctx.db.from("plans").select("catalogue_revision,slug,name,monthly_price_cents,tagline,features,featured,sort_order,allowed_studios,delivery_model,allow_manual_quality_selection").order("sort_order"),
+  ctx.db.from("plans").select("catalogue_revision,slug,name,monthly_price_cents,tagline,features,featured,sort_order,allowed_studios,delivery_model,allow_manual_quality_selection,stripe_monthly_price_id,monthly_credits,checkout_enabled").order("sort_order"),
   ctx.db.from("workspaces").select("name,daily_demo_quota,daily_send_cap,timezone,monthly_revenue_target_cents").eq("id",ctx.workspaceId).single(),
   getStudioPrices(ctx.db),
  ]);
@@ -20,7 +20,7 @@ export async function getAdminSettings() {
   canEditCatalogue: !!process.env["TRINITY_PLATFORM_OWNER_USER_ID"] && ctx.userId===process.env["TRINITY_PLATFORM_OWNER_USER_ID"],
   studioPrices,
   offers:(offers.data??[]).map(o=>({revision:Number(o.catalogue_revision),code:String(o.code),name:String(o.name),segment:String(o.segment),priceCents:Number(o.price_usd_cents),costCents:o.estimated_internal_cost_cents==null?null:Number(o.estimated_internal_cost_cents),billing:String(o.billing),deliveryDays:o.delivery_business_days==null?null:Number(o.delivery_business_days),revisions:Number(o.revision_rounds),stripePriceId:typeof o.stripe_price_id==="string"?o.stripe_price_id:"",active:!!o.active,description:String(o.service_description??""),deliverables:(Array.isArray(o.included_deliverables)?o.included_deliverables:[]).map(String),intakeRequirements:(Array.isArray(o.intake_requirements)?o.intake_requirements:[]).map(String)})),
-  plans:(plans.data??[]).map(p=>({revision:Number(p.catalogue_revision),slug:String(p.slug),name:String(p.name),priceCents:p.monthly_price_cents==null?null:Number(p.monthly_price_cents),tagline:String(p.tagline),features:(Array.isArray(p.features)?p.features:[]).map(String),featured:!!p.featured,sortOrder:Number(p.sort_order),allowedStudios:(p.allowed_studios??[]).map(String),deliveryModel:String(p.delivery_model),allowManualQualitySelection:p.allow_manual_quality_selection===true})),
+  plans:(plans.data??[]).map(p=>({revision:Number(p.catalogue_revision),slug:String(p.slug),name:String(p.name),priceCents:p.monthly_price_cents==null?null:Number(p.monthly_price_cents),tagline:String(p.tagline),features:(Array.isArray(p.features)?p.features:[]).map(String),featured:!!p.featured,sortOrder:Number(p.sort_order),allowedStudios:(p.allowed_studios??[]).map(String),deliveryModel:String(p.delivery_model),allowManualQualitySelection:p.allow_manual_quality_selection===true,monthlyCredits:Number(p.monthly_credits),stripeMonthlyPriceId:String(p.stripe_monthly_price_id??""),checkoutEnabled:p.checkout_enabled===true})),
   workspace:{name:String(workspace.data.name),dailyDemoQuota:Number(workspace.data.daily_demo_quota),dailySendCap:Number(workspace.data.daily_send_cap),timezone:String(workspace.data.timezone),revenueTargetCents:Number(workspace.data.monthly_revenue_target_cents)},
  };
 }
@@ -39,9 +39,10 @@ export async function saveAdminOffer(input:{revision:number;code:string;name:str
  await appendConsoleEvent(ctx.db,{workspaceId:ctx.workspaceId,actor:`user:${ctx.userId}`,entity:"offer",type:"offer.updated",payload:{code:input.code,price_cents:input.priceCents,billing:input.billing,active:input.active}});
  return {ok:true,checkoutMappingCleared:!!input.stripePriceId&&!stripePriceId};
 }
-export async function saveAdminPlan(input:{revision:number;slug:string;name:string;priceCents:number|null;tagline:string;features:string[];featured:boolean;sortOrder:number;allowedStudios:string[];deliveryModel:string;allowManualQualitySelection:boolean}) {
+export async function saveAdminPlan(input:{revision:number;slug:string;name:string;priceCents:number|null;tagline:string;features:string[];featured:boolean;sortOrder:number;allowedStudios:string[];deliveryModel:string;allowManualQualitySelection:boolean;monthlyCredits:number;stripeMonthlyPriceId:string;checkoutEnabled:boolean}) {
  const ctx=await requirePlatformOwner();
- const {data,error}=await ctx.db.from("plans").update({name:input.name,monthly_price_cents:input.priceCents,tagline:input.tagline,features:input.features,featured:input.featured,sort_order:input.sortOrder,allowed_studios:input.allowedStudios,delivery_model:input.deliveryModel,allow_manual_quality_selection:input.allowManualQualitySelection}).eq("slug",input.slug).eq("catalogue_revision",input.revision).select("slug").single();
+ if(input.checkoutEnabled&&(!input.stripeMonthlyPriceId||!input.priceCents||!input.monthlyCredits))throw new Error("Paid plans require a price mapping, monthly price and credit allowance");
+ const {data,error}=await ctx.db.from("plans").update({name:input.name,monthly_price_cents:input.priceCents,tagline:input.tagline,features:input.features,featured:input.featured,sort_order:input.sortOrder,allowed_studios:input.allowedStudios,delivery_model:input.deliveryModel,allow_manual_quality_selection:input.allowManualQualitySelection,monthly_credits:input.monthlyCredits,stripe_monthly_price_id:input.stripeMonthlyPriceId||null,checkout_enabled:input.checkoutEnabled}).eq("slug",input.slug).eq("catalogue_revision",input.revision).select("slug").single();
  if(error||!data) throw new Error("Plan could not be saved");
  await appendConsoleEvent(ctx.db,{workspaceId:ctx.workspaceId,actor:`user:${ctx.userId}`,entity:"plan",type:"plan.updated",payload:{slug:input.slug,price_cents:input.priceCents}});
  return {ok:true};

@@ -14,7 +14,7 @@ export const Route=createFileRoute("/api/v1/webhooks/stripe")({server:{handlers:
  if(!(await verifyStripeWebhookSignature(raw,request.headers.get("stripe-signature"),process.env["STRIPE_WEBHOOK_SECRET"]??"")))return Response.json({error:{code:"bad_signature",request_id:requestId}},{status:400});
  let event:z.infer<typeof eventSchema>;
  try{event=eventSchema.parse(JSON.parse(raw));}catch{return Response.json({error:{code:"invalid_event",request_id:requestId}},{status:400});}
- const {data,error}=await db.rpc("apply_stripe_event",{p_event:event.id,p_kind:event.type,p_created:new Date(event.created*1000).toISOString(),p_object:event.data.object});
+ const {data,error}=await db.rpc("apply_trinity_stripe_event",{p_event:event.id,p_kind:event.type,p_created:new Date(event.created*1000).toISOString(),p_object:event.data.object});
  if(error||!data){logEvent("error","stripe_transaction_not_committed",{request_id:requestId,stripe_event:event.id,error_code:error?.code??"unknown"});return Response.json({error:{code:"processing_failed",request_id:requestId}},{status:503});}
  return Response.json({ok:true,status:data.status,request_id:requestId});
 }}}});

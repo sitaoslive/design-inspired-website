@@ -84,7 +84,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
     await Promise.all([
       db.from("brand_dna").select("*").eq("user_id", userId).maybeSingle(),
       db.rpc("customer_credit_balance",{p_user:userId}),
-      db.from("customer_access_grants").select("plan_slug").eq("user_id", userId).gt("expires_at",new Date().toISOString()).maybeSingle(),
+      db.rpc("effective_customer_plan",{p_user:userId}),
       db
         .from("studio_assets")
         .select("id, studio, title, asset_type, content_text, created_at, review_status, reuse_scope, creative_feedback, review_revision")
@@ -95,7 +95,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
     ]);
 
   const studioPrices=Object.fromEntries((await getStudioPrices(db)).map(p=>[p.operation,p.credits]));
-  const planSlug = typeof planSel?.plan_slug === "string" ? planSel.plan_slug : "spark";
+  const planSlug = typeof planSel === "string" ? planSel : "spark";
   const entitlement = await readCustomerEntitlement(db,planSlug);
 
   if (dnaErr && isMissingTableError(dnaErr)) {
@@ -651,9 +651,9 @@ export async function listBrandMaterials(brandId?:string){
 }
 
 async function requireCinemaAccess(db:ReturnType<typeof getConsoleAdminClient>,userId:string){
- const {data,error}=await db.from("customer_access_grants").select("plan_slug").eq("user_id",userId).gt("expires_at",new Date().toISOString()).maybeSingle();
+ const {data,error}=await db.rpc("effective_customer_plan",{p_user:userId});
  if(error)throw new Error("Could not verify Cinema access");
- const allowed=assertStudioEntitlement(await readCustomerEntitlement(db,typeof data?.plan_slug==="string"?data.plan_slug:"spark"),"Cinema Studio");
+ const allowed=assertStudioEntitlement(await readCustomerEntitlement(db,typeof data==="string"?data:"spark"),"Cinema Studio");
  if(!allowed.allowed)throw new Error(allowed.reason);
 }
 export async function listCinemaPlans(brandId?:string){

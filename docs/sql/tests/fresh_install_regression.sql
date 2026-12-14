@@ -438,3 +438,27 @@ begin
  if has_function_privilege('authenticated','public.claim_approved_message(uuid,uuid,uuid,timestamptz,text)','execute') then raise exception 'unsafe send privilege'; end if;
 end $$;
 select 'Transactional outreach regression checks passed' as result;
+
+do $$
+declare u uuid:=gen_random_uuid(); c public.customer_billing_contracts%rowtype; r jsonb; obj jsonb; period_start bigint:=extract(epoch from now())::bigint; period_end bigint:=extract(epoch from now()+interval '30 days')::bigint;
+begin
+ insert into auth.users(id) values(u);
+ update public.plans set monthly_price_cents=9900,monthly_credits=40,stripe_monthly_price_id='price_fixture',checkout_enabled=true where slug='director';
+ c:=public.prepare_customer_checkout(u,'director',(select catalogue_revision from public.plans where slug='director'));
+ if public.effective_customer_plan(u)<>'spark' then raise exception 'unpaid customer granted access'; end if;
+ update public.customer_billing_contracts set session_id='cs_customer_fixture' where id=c.id;
+ obj:=jsonb_build_object('id','cs_customer_fixture','mode','subscription','payment_status','paid','currency','usd','amount_total',9900,'customer','cus_customer_fixture','subscription','sub_customer_fixture','invoice','in_customer_first','metadata',jsonb_build_object('trinity_customer_contract',c.id));
+ perform public.apply_trinity_stripe_event('evt_customer_checkout','checkout.session.completed',now(),obj);
+ obj:=jsonb_build_object('id','in_customer_first','subscription','sub_customer_fixture','customer','cus_customer_fixture','currency','usd','status','paid','amount_paid',9900,'billing_reason','subscription_create','payment_intent','pi_customer_first','lines',jsonb_build_object('data',jsonb_build_array(jsonb_build_object('quantity',1,'price',jsonb_build_object('id','price_fixture'),'period',jsonb_build_object('start',period_start,'end',period_end)))));
+ r:=public.apply_trinity_stripe_event('evt_customer_invoice','invoice.paid',now(),obj);
+ if r->>'status'<>'customer_credits_granted' or public.customer_credit_balance(u)<>40 or public.effective_customer_plan(u)<>'director' then raise exception 'customer activation failed'; end if;
+ perform public.apply_trinity_stripe_event('evt_customer_invoice_repeat','invoice.paid',now(),obj);
+ if public.customer_credit_balance(u)<>40 then raise exception 'duplicate invoice credits'; end if;
+ obj:=jsonb_set(jsonb_set(jsonb_set(jsonb_set(obj,'{id}','"in_customer_second"'),'{billing_reason}','"subscription_cycle"'),'{payment_intent}','"pi_customer_second"'),'{lines,data,0,period}',jsonb_build_object('start',period_end,'end',period_end+2592000));
+ perform public.apply_trinity_stripe_event('evt_customer_renew','invoice.paid',now(),obj);
+ if public.customer_credit_balance(u)<>80 then raise exception 'renewal credits missing'; end if;
+ perform public.apply_trinity_stripe_event('evt_customer_refund','charge.refunded',now(),jsonb_build_object('payment_intent','pi_customer_first','currency','usd','amount_refunded',9900));
+ if public.effective_customer_plan(u)<>'spark' then raise exception 'refund review did not suspend paid access'; end if;
+ if has_function_privilege('authenticated','public.apply_customer_billing_event(text,text,timestamptz,jsonb)','execute') then raise exception 'billing privilege leak'; end if;
+end $$;
+select 'Customer subscription renewal regression checks passed' as result;
