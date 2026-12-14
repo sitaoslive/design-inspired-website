@@ -1,9 +1,4 @@
-import {
-  socialProductionInstructions,
-  validateSocialPackage,
-  SOCIAL_SPEC_VERSION,
-  requestedSocialFormats,
-} from "@/domain/social-production";
+import { generateStudioCreative } from "./studio-creative.server";
 import { getCreativeMemory } from "./creative-memory.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
 import { readCustomerEntitlement } from "./customer-entitlement.server";
@@ -11,13 +6,11 @@ import { getConfirmedBrandKnowledge } from "./brand-knowledge.server";
 import { mapCustomerBrand } from "./customer-brands.server";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
-import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
 import {
   createProductionBible,
-  evaluateDeterministicAssetQuality,
   type VisualIdentitySpec,
 } from "@/services/continuity.server";
-import { mapCustomerModeToRouting, type CustomerQualityMode } from "@/domain/ai-router";
+import { type CustomerQualityMode } from "@/domain/ai-router";
 import { assertStudioEntitlement, type CustomerEntitlement } from "@/domain/entitlements";
 import { runFalModel, runLtxStudioRender } from "@/services/external-adapters.server";
 import { getStudioPrice, getStudioPrices } from "./studio-prices.server";
@@ -398,72 +391,18 @@ export async function runCustomerStudioJob(input: {
       p_cost: creditsCost,
     });
     if (reserveError || reserved !== true) throw new Error("Unable to reserve studio credits");
-    const social = input.studio === "Social Studio";
-    const socialBrief = `${input.title}\n${input.prompt}`;
-    const instructions = `You are Trinity AI's ${input.studio} specialist. Produce concrete, production-ready creative deliverables (scripts, shot lists, prompts, sitemaps, copy, or audio/3D specs) tailored to the user's Brand DNA and reusing prior studio assets where relevant.\n${social ? socialProductionInstructions(socialBrief) + "\n" : ""}${dnaContext}${discoveryContext}${projectContext}${reuseContext}${visualContext}${knowledgeContext}`;
-    const generationParams = {
+    const { res, quality } = await generateStudioCreative(input, {
       db,
       userId,
-      ...(input.projectId ? { projectId: input.projectId } : {}),
-      taskCategory:
-        input.studio === "Cinema Studio"
-          ? ("scriptwriting" as const)
-          : ("creative_direction" as const),
-      routingMode: mapCustomerModeToRouting(qualityMode),
-      instructions,
-      ...(social
-        ? {
-            neokensOnly: true,
-            maxInputTokens: 18000,
-            maxOutputTokens: Math.min(
-              16000,
-              4200 * Math.max(1, requestedSocialFormats(socialBrief).length),
-            ),
-            validateCache: (text: string) => validateSocialPackage(text, socialBrief).passed,
-          }
-        : {}),
-      prompt: social ? socialBrief : input.prompt,
-      cacheKey: JSON.stringify([
-        social ? SOCIAL_SPEC_VERSION : "studio-v3",
-        ...(social ? [input.title] : []),
-        userId,
-        brandId,
-        input.projectId ?? null,
-        input.studio,
-        qualityMode,
-        dnaContext,
-        discoveryContext,
-        projectContext,
-        reuseContext,
-        visualContext,
-        knowledgeContext,
-        input.prompt,
-      ]),
-    };
-    let res = await executeIntelligentTask(generationParams);
-    let socialQuality = social ? validateSocialPackage(res.text, socialBrief) : null;
-    if (socialQuality && !socialQuality.passed) {
-      // One bounded correction. Never turn missing evidence into an invented claim.
-      res = await executeIntelligentTask({
-        ...generationParams,
-        skipCache: true,
-        cacheKey: undefined,
-        prompt: `${socialBrief}\nCorrect these validation failures without inventing evidence or changing the requested format: ${JSON.stringify(socialQuality.issues).slice(0, 2500)}. Produce a complete fresh JSON package. Do not repeat invalid claims.`,
-      });
-      socialQuality = validateSocialPackage(res.text, socialBrief);
-    }
-    if (socialQuality && !socialQuality.passed) {
-      throw new Error(
-        "Social production validation failed: " + socialQuality.issues.slice(0, 5).join("; "),
-      );
-    }
-    if (socialQuality?.data) res = { ...res, text: JSON.stringify(socialQuality.data, null, 2) };
-    const quality =
-      socialQuality ??
-      evaluateDeterministicAssetQuality({
-        studio: input.studio,
-        content: res.text,
-      });
+      brandId,
+      qualityMode,
+      dnaContext,
+      discoveryContext,
+      projectContext,
+      reuseContext,
+      visualContext,
+      knowledgeContext,
+    });
 
     await db
       .from("studio_jobs")
