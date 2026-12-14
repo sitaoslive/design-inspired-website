@@ -205,3 +205,33 @@ begin
  if not exists(select 1 from public.trinity_sprint_orders where id=order_id and status='refunded' and refund_cents=2700) then raise exception 'refund not recorded'; end if;
 end $$;
 select 'TRINITY Content Sprint checkout and fulfillment regression passed' as result;
+
+-- The separate Express product ledger is tested on disposable PostgreSQL only.
+\ir ../0052_agency_inbox.sql
+\ir ../0053_quick_product_orders.sql
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; buyer uuid:='00000000-0000-4000-8000-000000000022'; o uuid:=gen_random_uuid(); campaign uuid:=gen_random_uuid(); obj jsonb; r jsonb;
+begin
+ if has_table_privilege('authenticated','public.agency_inbound','select') or has_table_privilege('authenticated','public.quick_product_orders','select') or has_function_privilege('anon','public.apply_quick_product_event(text,text,timestamptz,jsonb)','execute') then raise exception 'private agency authority exposed'; end if;
+ insert into public.offers(code,name,segment,price_usd_cents,billing,active) values('website_express','Fixture Express','any',19700,'one_time',true);
+ insert into public.quick_product_orders(id,workspace_id,user_id,offer_code,kind,brief,price_cents,stripe_price_id,stripe_session_id,status,campaign_id,live_mode)
+ values(o,w,buyer,'website_express','website','{"business":"Fixture"}',19700,'price_expressfixture','cs_test_expressfixture','awaiting_payment',campaign,false);
+ obj:=jsonb_build_object('id','cs_test_expressfixture','livemode',false,'mode','payment','payment_status','paid','currency','usd','amount_total',19700,'payment_intent','pi_expressfixture','metadata',jsonb_build_object('quick_order_id',o));
+ begin
+ perform public.apply_quick_product_event('evt_quick_bad','checkout.session.completed',now(),obj||'{"amount_total":1}');
+ raise exception 'expected quick_payment_mismatch';
+ exception when others then if sqlerrm<>'quick_payment_mismatch' then raise; end if; end;
+ begin
+ perform public.apply_quick_product_event('evt_quick_mode','checkout.session.completed',now(),obj||'{"livemode":true}');
+ raise exception 'expected quick_event_mode_mismatch';
+ exception when others then if sqlerrm<>'quick_event_mode_mismatch' then raise; end if; end;
+ r:=public.apply_quick_product_event('evt_quick_paid','checkout.session.completed',now(),obj);
+ if r->>'handled'<>'true' or not exists(select 1 from public.quick_product_orders where id=o and status='paid' and paid_at is not null) then raise exception 'paid quick order not recorded'; end if;
+ if public.apply_quick_product_event('evt_quick_paid','checkout.session.completed',now(),obj)->>'status'<>'duplicate' then raise exception 'quick event duplicated'; end if;
+ if (public.quick_product_revenue_snapshot(w,now()-interval '1 day')->>'netCents')::int<>0 then raise exception 'test sale counted as live revenue'; end if;
+ perform public.apply_quick_product_event('evt_quick_refund','charge.refunded',now(),jsonb_build_object('livemode',false,'currency','usd','payment_intent','pi_expressfixture','amount_refunded',19700,'metadata',jsonb_build_object('quick_order_id',o)));
+ if not exists(select 1 from public.quick_product_orders where id=o and status='refunded' and refund_cents=19700) then raise exception 'refund not recorded'; end if;
+ perform public.apply_quick_product_event('evt_quick_late_paid','checkout.session.completed',now(),obj);
+ if not exists(select 1 from public.quick_product_orders where id=o and status='refunded') then raise exception 'late event reopened refunded order'; end if;
+end $$;
+select 'TRINITY Express checkout, refund, mode and private access regression passed' as result;
