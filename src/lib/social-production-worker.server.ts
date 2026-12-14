@@ -99,19 +99,17 @@ export async function queueSocialProduction(input: {
     key: "batch-v1",
     prompt: "unattended",
   });
-  const { error } = await ctx.db
-    .from("studio_jobs")
-    .insert({
-      id,
-      user_id: ctx.userId,
-      studio: STUDIO,
-      prompt: JSON.stringify(state),
-      output_text: JSON.stringify(state),
-      model: "production-batch",
-      provider: "internal",
-      estimated_credits: total,
-      status: "queued",
-    });
+  const { error } = await ctx.db.from("studio_jobs").insert({
+    id,
+    user_id: ctx.userId,
+    studio: STUDIO,
+    prompt: JSON.stringify(state),
+    output_text: JSON.stringify(state),
+    model: "production-batch",
+    provider: "internal",
+    estimated_credits: total,
+    status: "queued",
+  });
   if (error && error.code !== "23505") throw new Error("Unable to queue production");
   return { id, total, existing: error?.code === "23505" };
 }

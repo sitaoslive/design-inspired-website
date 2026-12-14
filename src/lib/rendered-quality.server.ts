@@ -81,18 +81,16 @@ export async function inspectRenderedImageForUser(renderId: string, userId: stri
       return assessRenderedQuality(JSON.parse(String(existing.data.output_text)));
     throw new Error("Inspection already in progress or requires reconciliation");
   }
-  const inserted = await db
-    .from("studio_jobs")
-    .insert({
-      id,
-      user_id: userId,
-      studio: "Image Studio",
-      prompt: "Rendered visual quality inspection: " + renderId,
-      provider: "neokens",
-      model,
-      status: "running",
-      estimated_credits: 0,
-    });
+  const inserted = await db.from("studio_jobs").insert({
+    id,
+    user_id: userId,
+    studio: "Image Studio",
+    prompt: "Rendered visual quality inspection: " + renderId,
+    provider: "neokens",
+    model,
+    status: "running",
+    estimated_credits: 0,
+  });
   if (inserted.error) throw new Error("Inspection already claimed or unavailable");
   try {
     const reservation = await reserveSocialMediaSpend(db, cents);

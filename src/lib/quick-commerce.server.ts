@@ -110,25 +110,25 @@ export async function readQuickCommerceOverview() {
     : null;
   if (quick?.error) throw new Error("Quick order revenue unavailable; refusing incomplete totals");
   const quickRevenueCents = Number(quick?.data?.netCents ?? 0);
-  const campaigns: { campaignId: string; orders: number; netCents: number }[] = (Array.isArray(quick?.data?.campaigns) ? quick.data.campaigns : []).flatMap(
-    (row: unknown) => {
-      if (
-        !row ||
-        typeof row !== "object" ||
-        !("campaignId" in row) ||
-        !("orders" in row) ||
-        !("netCents" in row)
-      )
-        return [];
-      return [
-        {
-          campaignId: String(row.campaignId),
-          orders: Number(row.orders),
-          netCents: Number(row.netCents),
-        },
-      ];
-    },
-  );
+  const campaigns: { campaignId: string; orders: number; netCents: number }[] = (
+    Array.isArray(quick?.data?.campaigns) ? quick.data.campaigns : []
+  ).flatMap((row: unknown) => {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      !("campaignId" in row) ||
+      !("orders" in row) ||
+      !("netCents" in row)
+    )
+      return [];
+    return [
+      {
+        campaignId: String(row.campaignId),
+        orders: Number(row.orders),
+        netCents: Number(row.netCents),
+      },
+    ];
+  });
   const collectedCents = legacyCollectedCents + quickRevenueCents;
   const products = QUICK_PRODUCTS.map((p) => {
     const active = offers.data?.find((o) => o.code === p.code);

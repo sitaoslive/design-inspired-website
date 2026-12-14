@@ -30,12 +30,10 @@ export async function ingestMetaInbound(db: SupabaseClient, payload: unknown) {
     body: m.text,
     received_at: m.receivedAt,
   }));
-  const { error } = await db
-    .from("agency_inbound")
-    .upsert(rows, {
-      onConflict: "workspace_id,channel,account_id,external_id",
-      ignoreDuplicates: true,
-    });
+  const { error } = await db.from("agency_inbound").upsert(rows, {
+    onConflict: "workspace_id,channel,account_id,external_id",
+    ignoreDuplicates: true,
+  });
   if (error) throw new Error("Inbox persistence failed");
   return rows.length;
 }
