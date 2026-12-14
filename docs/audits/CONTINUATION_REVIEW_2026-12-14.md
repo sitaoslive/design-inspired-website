@@ -2,26 +2,27 @@
 
 ## Verified on the current main branch
 
-The latest GitHub verification run completed successfully:
+GitHub Actions verification passed on commit `db3dae57d80dfd77d7c1357f8c34f84d16dc3897`:
 
-- Oxlint: passed.
+- Oxlint: 0 warnings, 0 errors.
 - TypeScript: passed.
-- Vitest: 19 test files, 71 tests passed.
-- Production build: passed.
+- Vitest: 20 test files, 74 tests passed.
+- Production Cloudflare build: passed.
 
 The database-credit regression workflow also passed on the preceding database-only commit. No database migration files were changed during this review.
 
 ## Fixes pushed
 
-- Owner-console MFA enforcement now checks the current, verified Supabase JWT `aal` claim for `aal2`, rather than merely checking whether the account has an enrolled factor. This remains gated by `ENFORCE_OWNER_MFA=true`.
-- Model-router fallback now discards partial output from a failed primary stream instead of concatenating it with the fallback answer. Cache expiry starts after generation completes.
-- Prospect qualification-score reads are restricted to the prospects in the current result page, instead of loading every score in the workspace.
-- Added regression tests for the model-stream fallback and Supabase assurance-level parsing.
-- Removed unused imports and added a guard against blank manual research queries.
-- Split customer authentication, private brand-material storage, and cinema operations into focused server modules.
-- Replaced unsafe external-response/form-value assertions with runtime validation, and removed impure time reads from render paths.
-- Replaced Node `Buffer` file decoding with bounded Web API base64 decoding and byte-signature checks for Cloudflare Worker compatibility.
-- Re-enabled the lint step in CI after clearing the repository-wide findings.
+- Owner-console MFA enforcement checks the current, verified Supabase JWT `aal` claim for `aal2`, rather than merely checking whether the account has an enrolled factor. This remains gated by `ENFORCE_OWNER_MFA=true`.
+- Added account-page TOTP enrollment, QR/manual setup, challenge, verification, and session-assurance status.
+- Added password recovery and passwordless email sign-in to the auth page. The Supabase redirect allow-list must include the app's `/auth` and `/account` destinations.
+- Model-router fallback discards partial output from a failed primary stream instead of concatenating it with the fallback answer. Cache expiry starts after generation completes.
+- Prospect qualification-score reads are restricted to prospects in the current result page.
+- Added regression tests for model-stream fallback, Supabase assurance parsing, and worker-safe base64/file validation.
+- Split customer authentication, private brand-material storage, and cinema operations into focused server modules; consolidated customer session verification.
+- Replaced unsafe external-response/form-value assertions with runtime validation and removed impure time reads from render paths.
+- Replaced Node `Buffer` file handling with bounded Web API base64 encoding/decoding and byte-signature checks for brand materials, acquisition demos, project deliverables, reference analysis, and Gmail draft payloads.
+- Re-enabled the lint step in CI after clearing repository-wide findings.
 
 ## Features now present that older audit notes may still list as missing
 
@@ -29,12 +30,12 @@ The current tree includes a customer studio runner, multi-brand library, confirm
 
 ## Remaining work / not yet verified
 
-1. **MFA experience:** the server gate is correct when enabled, but the auth page still lacks a complete TOTP enrollment/challenge experience. Do not enable `ENFORCE_OWNER_MFA` for production owners until enrollment and challenge UX is available and tested.
-2. **Authentication completeness:** the current auth page provides password sign-up/sign-in; password recovery and magic-link flows are not present in that page.
-3. **Session inactivity:** no server-enforced seven-day idle-session timeout was found in the inspected auth path; token expiry/refresh alone should not be treated as an inactivity policy.
-4. **Live Supabase state:** the Supabase project configured by the repository was not available in the connected Supabase project list. The live schema, applied SQL scripts, RLS policies, storage buckets, and runtime secrets therefore remain unverified. Do not infer that the checked-in SQL has been applied.
-5. **Provider readiness:** Stripe, GoHighLevel, media providers, and other server integrations depend on runtime secrets and provider-side configuration. Those values are intentionally not committed and could not be verified from this repository review.
-6. **End-to-end coverage:** the automated suite is green, but it is not a full browser-level journey suite for signup, checkout, studio generation, portal approval, and refunds.
+1. **Live MFA validation:** the enrollment/challenge UI is implemented, but it still needs a real Supabase TOTP enrollment and sign-in test. Keep `ENFORCE_OWNER_MFA` disabled until the designated owner has enrolled and successfully verified a factor; otherwise console access can be locked out.
+2. **Session inactivity:** no server-enforced seven-day idle-session timeout was found. Token expiry/refresh and client-side timers are not a substitute; a durable server-side activity policy needs a verified database/backend implementation.
+3. **Live Supabase state:** the Supabase project configured by the repository was not available in the connected Supabase project list. The live schema, applied SQL scripts, RLS policies, storage buckets, redirect allow-list, and runtime secrets therefore remain unverified. Do not infer that checked-in SQL has been applied.
+4. **Provider readiness:** Stripe, GoHighLevel, Gmail, Apify, LTX, fal.ai, and other integrations depend on runtime secrets and provider-side configuration. Those values are intentionally not committed and could not be verified from this repository review.
+5. **Paid research workflow:** the owner-console N8N research action intentionally reports that paid research is not enabled; acquisition currently uses reviewed manual imports. Do not present that action as a live research dispatch until the provider/ingestion path is configured and tested end to end.
+6. **End-to-end coverage:** the automated suite is green, but it is not a full browser-level journey suite for signup, email confirmation/recovery, MFA, checkout, studio generation, portal approval, and refunds.
 
 ## Guardrails observed
 

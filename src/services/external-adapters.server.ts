@@ -1,5 +1,6 @@
 // Server-only adapters for Apify, fal.ai, LTX Studio, Gmail, Framer, and integration health.
 // Each adapter checks its required environment credentials, enforces timeouts, and uses standard fetch.
+import { encodeBase64 } from "@/lib/base64.server";
 
 import { getNeokensConfig } from "./neokens.server";
 import { sanitizeUntrustedScrapedText } from "./research.server";
@@ -259,7 +260,10 @@ export async function createGmailDraft(params: {
     "",
     params.body,
   ].join("\r\n");
-  const encoded = Buffer.from(rawMime, "utf8").toString("base64url");
+  const encoded = encodeBase64(new TextEncoder().encode(rawMime))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 
   const res = await fetchWithTimeout("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
     method: "POST",

@@ -1,6 +1,6 @@
-import { getRequest } from "@tanstack/react-start/server";
 import { getConsoleAdminClient, isMissingTableError } from "@/services/supabase-console.server";
 import { studios } from "@/lib/site-content";
+import { requireCustomerUserId } from "./customer-auth.server";
 
 export type StudioStageStatus = "not_started" | "in_progress" | "completed";
 
@@ -22,21 +22,6 @@ export interface CustomerProjectRow {
   studio_progress: Record<string, StudioStageStatus>;
   created_at: string;
   updated_at: string;
-}
-
-async function requireCustomerUserId(): Promise<string> {
-  const request = getRequest();
-  const authHeader = request?.headers.get("authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    throw new Error("Please sign in first");
-  }
-  const token = authHeader.slice("Bearer ".length).trim();
-  const db = getConsoleAdminClient();
-  const { data, error } = await db.auth.getUser(token);
-  if (error || !data.user) {
-    throw new Error("Invalid session");
-  }
-  return data.user.id;
 }
 
 function defaultStudioProgress(

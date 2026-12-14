@@ -1,5 +1,6 @@
 import {requireWorkspaceMember} from "@/services/supabase-console.server";
 import {decodeBase64,hasBytePrefix,readAscii} from "./base64.server";
+type ProjectDeliveryMime = "image/png" | "image/jpeg" | "image/webp" | "application/pdf" | "video/mp4";
 async function ownerProject(projectId:string){
  const ctx=await requireWorkspaceMember();
  if(ctx.role!=="owner")throw new Error("Owner access required");
@@ -18,14 +19,14 @@ export async function listProjectDeliverables(projectId:string){
  }));
  return {status:String(project.status),files};
 }
-export async function stageProjectDeliverable(input:{projectId:string;title:string;mime:string;base64:string}){
+export async function stageProjectDeliverable(input:{projectId:string;title:string;mime:ProjectDeliveryMime;base64:string}){
  const {ctx,project}=await ownerProject(input.projectId);
  if(!["in_production","revision"].includes(String(project.status)))throw new Error("Accept the client brief before adding production files.");
  const bytes=decodeBase64(input.base64,5*1024*1024);
  const matches=input.mime==="image/png"?hasBytePrefix(bytes,[137,80,78,71,13,10,26,10]):input.mime==="image/jpeg"?hasBytePrefix(bytes,[255,216,255]):input.mime==="image/webp"?readAscii(bytes,0,4)==="RIFF"&&readAscii(bytes,8,12)==="WEBP":input.mime==="application/pdf"?readAscii(bytes,0,5)==="%PDF-":input.mime==="video/mp4"&&readAscii(bytes,4,8)==="ftyp";
  if(!matches)throw new Error("File contents do not match the selected format");
- const MIME_EXT:Record<string,string>={"image/png":"png","image/jpeg":"jpg","image/webp":"webp","application/pdf":"pdf","video/mp4":"mp4"};
- const ext=MIME_EXT[input.mime]??"bin";
+ const extensions:Record<ProjectDeliveryMime,string>={"image/png":"png","image/jpeg":"jpg","image/webp":"webp","application/pdf":"pdf","video/mp4":"mp4"};
+ const ext=extensions[input.mime];
  const path=ctx.workspaceId+"/"+input.projectId+"/"+crypto.randomUUID()+"."+ext;
  const {error:uploadError}=await ctx.db.storage.from("deliverables").upload(path,bytes,{contentType:input.mime,upsert:false});
  if(uploadError)throw new Error("Could not upload private deliverable");
