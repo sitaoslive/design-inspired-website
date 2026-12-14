@@ -117,7 +117,17 @@ export async function startQuickCheckout(input: {
       .eq("status", "succeeded")
       .maybeSingle();
     if (campaign.error) throw new Error("Campaign verification unavailable");
-    const published = campaign.data ? null : await db.from("trinity_social_posts").select("id").eq("id", input.campaignId).eq("workspace_id", cfg.workspace).eq("owner_id", cfg.owner).eq("status", "posted").eq("privacy", "public").maybeSingle();
+    const published = campaign.data
+      ? null
+      : await db
+          .from("trinity_social_posts")
+          .select("id")
+          .eq("id", input.campaignId)
+          .eq("workspace_id", cfg.workspace)
+          .eq("owner_id", cfg.owner)
+          .eq("status", "posted")
+          .eq("privacy", "public")
+          .maybeSingle();
     if (published?.error) throw new Error("Campaign verification unavailable");
     campaignId = campaign.data || published?.data ? input.campaignId : null;
   }
@@ -220,7 +230,16 @@ export async function runQuickOrderTick(db: SupabaseClient) {
     .maybeSingle();
   if (member.error || member.data?.role !== "owner")
     throw new Error("Product factory owner unavailable");
-  const stale = await db.from("quick_product_orders").update({ status: "review_required", error: "Production outcome uncertain; reconcile before restarting", updated_at: new Date().toISOString() }).eq("workspace_id", cfg.workspace).eq("status", "producing").lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
+  const stale = await db
+    .from("quick_product_orders")
+    .update({
+      status: "review_required",
+      error: "Production outcome uncertain; reconcile before restarting",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("workspace_id", cfg.workspace)
+    .eq("status", "producing")
+    .lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
   if (stale.error) throw new Error("Order recovery unavailable");
   const { data: row, error } = await db
     .from("quick_product_orders")

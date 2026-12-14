@@ -75,7 +75,16 @@ export async function runAgencyInboxTick(db: SupabaseClient) {
     .eq("user_id", cfg.owner)
     .maybeSingle();
   if (member.error || member.data?.role !== "owner") throw new Error("Inbox owner unavailable");
-  const stale = await db.from("agency_inbound").update({ status: "uncertain", reason: "Interrupted send or generation; review before retrying", updated_at: new Date().toISOString() }).eq("workspace_id", cfg.workspace).eq("status", "processing").lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
+  const stale = await db
+    .from("agency_inbound")
+    .update({
+      status: "uncertain",
+      reason: "Interrupted send or generation; review before retrying",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("workspace_id", cfg.workspace)
+    .eq("status", "processing")
+    .lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
   if (stale.error) throw new Error("Inbox recovery unavailable");
   const { data: row, error } = await db
     .from("agency_inbound")

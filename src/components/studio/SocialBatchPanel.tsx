@@ -4,7 +4,10 @@ import { socialImageUnits } from "@/domain/social-image-render";
 import { socialMotionUnits } from "@/domain/social-motion";
 import type { SocialPackage } from "@/domain/social-production";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { queueSocialProductionFn, readSocialProductionBatchFn } from "@/lib/social-production-worker.functions";
+import {
+  queueSocialProductionFn,
+  readSocialProductionBatchFn,
+} from "@/lib/social-production-worker.functions";
 
 export function SocialBatchPanel({
   asset,
@@ -24,7 +27,17 @@ export function SocialBatchPanel({
   const [confirmed, setConfirmed] = useState(false);
   const [assemblePicture, setAssemblePicture] = useState(false);
   const [batchId, setBatchId] = useState<string>();
-  const progress = useQuery({ queryKey: ["social-production-batch", batchId], enabled: Boolean(batchId), queryFn: async () => readSocialProductionBatchFn({ data: { id: batchId! }, headers: await getConsoleAuthHeaders() }), refetchInterval: 15000, retry: false });
+  const progress = useQuery({
+    queryKey: ["social-production-batch", batchId],
+    enabled: Boolean(batchId),
+    queryFn: async () =>
+      readSocialProductionBatchFn({
+        data: { id: batchId! },
+        headers: await getConsoleAuthHeaders(),
+      }),
+    refetchInterval: 15000,
+    retry: false,
+  });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const images = socialImageUnits(asset).length;
@@ -38,9 +51,23 @@ export function SocialBatchPanel({
       <p className="mt-2">
         {images} image/keyframe jobs · {motion} motion jobs · up to {total} studio credits. Visual
         QA uses the configured shared cash budget. Stops on failed QA or ambiguous provider
-        response. Optional picture assembly adds configured cash-budgeted editing and frame inspection. It does not publish, add audio or typeset overlays.
+        response. Optional picture assembly adds configured cash-budgeted editing and frame
+        inspection. It does not publish, add audio or typeset overlays.
       </p>
-      {motion > 0 && <label className="flex gap-2 mt-2"><input type="checkbox" checked={assemblePicture} onChange={e => { setAssemblePicture(e.target.checked); setConfirmed(false); }} />Automatically assemble a silent picture cut and inspect actual first, middle and last frames (additional configured cash cost).</label>}
+      {motion > 0 && (
+        <label className="flex gap-2 mt-2">
+          <input
+            type="checkbox"
+            checked={assemblePicture}
+            onChange={(e) => {
+              setAssemblePicture(e.target.checked);
+              setConfirmed(false);
+            }}
+          />
+          Automatically assemble a silent picture cut and inspect actual first, middle and last
+          frames (additional configured cash cost).
+        </label>
+      )}
       <label className="flex gap-2 mt-2">
         <input
           type="checkbox"
@@ -58,7 +85,14 @@ export function SocialBatchPanel({
           setMessage("");
           try {
             const result = await queueSocialProductionFn({
-              data: { assetId, revision, assetIndex, maxCredits: total, assemblePicture, confirmed: true },
+              data: {
+                assetId,
+                revision,
+                assetIndex,
+                maxCredits: total,
+                assemblePicture,
+                confirmed: true,
+              },
               headers: await getConsoleAuthHeaders(),
             });
             setBatchId(result.id);
@@ -72,7 +106,27 @@ export function SocialBatchPanel({
       >
         Authorize batch
       </button>
-      {progress.data && <div className="mt-2 space-y-1"><p>{progress.data.status} · {progress.data.phase} · step {progress.data.phase === "assemble" ? progress.data.pictureStep + 1 : progress.data.cursor + 1}</p>{progress.data.error && <p role="alert">{progress.data.error}</p>}{progress.data.pictureUrl && <a href={progress.data.pictureUrl} target="_blank" rel="noreferrer" className="text-primary underline">Review silent picture master (not ready to publish)</a>}</div>}
+      {progress.data && (
+        <div className="mt-2 space-y-1">
+          <p>
+            {progress.data.status} · {progress.data.phase} · step{" "}
+            {progress.data.phase === "assemble"
+              ? progress.data.pictureStep + 1
+              : progress.data.cursor + 1}
+          </p>
+          {progress.data.error && <p role="alert">{progress.data.error}</p>}
+          {progress.data.pictureUrl && (
+            <a
+              href={progress.data.pictureUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline"
+            >
+              Review silent picture master (not ready to publish)
+            </a>
+          )}
+        </div>
+      )}
       {progress.isError && <p role="alert">Production progress unavailable.</p>}
       {message && (
         <p role="status" className="mt-2 break-all">

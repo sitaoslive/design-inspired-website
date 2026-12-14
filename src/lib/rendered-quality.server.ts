@@ -37,13 +37,26 @@ export async function inspectRenderedImageForUser(renderId: string, userId: stri
     !url.hostname.endsWith(".fal.media")
   )
     throw new Error("Invalid rendered image host");
-  return inspectRenderedSamples({ renderId, userId, urls: [url.href], prompt: String(render.prompt), kind: "image" });
+  return inspectRenderedSamples({
+    renderId,
+    userId,
+    urls: [url.href],
+    prompt: String(render.prompt),
+    kind: "image",
+  });
 }
 
-export async function inspectRenderedSamples(input: { renderId: string; userId: string; urls: string[]; prompt: string; kind: "image" | "picture" }) {
+export async function inspectRenderedSamples(input: {
+  renderId: string;
+  userId: string;
+  urls: string[];
+  prompt: string;
+  kind: "image" | "picture";
+}) {
   const userId = input.userId;
   const urls = input.urls.map(trustedFalMediaUrl);
-  if (urls.length !== (input.kind === "picture" ? 3 : 1)) throw new Error("Unexpected frame sample count");
+  if (urls.length !== (input.kind === "picture" ? 3 : 1))
+    throw new Error("Unexpected frame sample count");
   const db = getConsoleAdminClient();
   if (process.env["TRINITY_RENDER_VISION_ENABLED"] !== "true")
     throw new Error("Rendered image inspection is disabled");
@@ -54,7 +67,9 @@ export async function inspectRenderedSamples(input: { renderId: string; userId: 
     throw new Error("Vision model and cost ceiling required");
   const { data: allowed, error: registryError } = await db
     .from("ai_model_registry")
-    .select("model_id,designation,input_price_per_1m_cents,output_price_per_1m_cents,last_pricing_verified_at")
+    .select(
+      "model_id,designation,input_price_per_1m_cents,output_price_per_1m_cents,last_pricing_verified_at",
+    )
     .eq("workspace_id", workspace)
     .eq("provider", "neokens")
     .eq("model_id", model)
@@ -106,7 +121,11 @@ export async function inspectRenderedSamples(input: { renderId: string; userId: 
     const reservation = await reserveSocialMediaSpend(db, cents);
     const response = await executeNeokensChat({
       model,
-      systemInstructions: VISION_INSTRUCTIONS + (input.kind === "picture" ? "\nThese are actual first, middle and last frames of the assembled picture. Review sampled fidelity and visual defects only; do not assert motion, audio, complete continuity, rights or final approval." : ""),
+      systemInstructions:
+        VISION_INSTRUCTIONS +
+        (input.kind === "picture"
+          ? "\nThese are actual first, middle and last frames of the assembled picture. Review sampled fidelity and visual defects only; do not assert motion, audio, complete continuity, rights or final approval."
+          : ""),
       userPrompt: input.prompt.slice(0, 6000),
       imageUrls: urls,
       maxOutputTokens: 1500,
