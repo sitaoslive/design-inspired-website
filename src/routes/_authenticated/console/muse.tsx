@@ -112,6 +112,45 @@ function MuseAssistantPage() {
           setSelectedConvId(id);
         }}
       />
+
+      <section className="rounded-2xl border border-primary/25 bg-card p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="eyebrow">— Executive intelligence</p>
+            <h3 className="mt-1 text-lg font-semibold">MUSE proactive decisions</h3>
+          </div>
+          <span className="rounded-full border border-primary/30 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">
+            Evidence-led · Owner controlled
+          </span>
+        </div>
+        {(state?.proactiveDecisions ?? []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No new recommendations. MUSE will surface priorities when verified business signals change.
+          </p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {state?.proactiveDecisions.map((decision) => (
+              <article key={decision.id} className="rounded-xl border border-border bg-background p-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-primary">
+                    {decision.category}
+                  </span>
+                  <span className="text-[10px] uppercase text-muted-foreground">
+                    {decision.riskLevel} risk
+                  </span>
+                </div>
+                <h4 className="text-sm font-semibold">{decision.title}</h4>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{decision.rationale}</p>
+                <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed">{decision.action}</p>
+                <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span>{Math.round(decision.confidence * 100)}% evidence confidence</span>
+                  <span className="uppercase">{decision.status}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
       <div className="grid gap-6 lg:grid-cols-[240px_1fr_320px]">
         {/* Conversations */}
         <div className="rounded-2xl border border-border bg-card p-3 space-y-2">
