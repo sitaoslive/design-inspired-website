@@ -307,3 +307,23 @@ export async function runSpecialistReview(taskId:string){
  if(error||!data)throw new Error("Review unavailable. Check the task state and migration 0019.");
  return evidenceSchema.parse(data);
 }
+
+export async function getReviewSchedule(){
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const [schedule,workspace,health]=await Promise.all([
+ ctx.db.from("workspace_review_schedules").select("enabled,local_hour,last_run_at,last_status,last_attempt_at,last_error_code").eq("workspace_id",ctx.workspaceId).maybeSingle(),
+ ctx.db.from("workspaces").select("timezone").eq("id",ctx.workspaceId).single(),
+ ctx.db.from("review_scheduler_health").select("last_tick_at").eq("singleton",true).maybeSingle(),
+ ]);
+ if(schedule.error||workspace.error||health.error||!workspace.data)throw new Error("Review scheduling unavailable. Check migration 0020.");
+ const tick=health.data?.last_tick_at?String(health.data.last_tick_at):null;
+ return {enabled:schedule.data?.enabled===true,hour:Number(schedule.data?.local_hour??8),timezone:String(workspace.data.timezone),lastRunAt:schedule.data?.last_run_at?String(schedule.data.last_run_at):null,lastAttemptAt:schedule.data?.last_attempt_at?String(schedule.data.last_attempt_at):null,lastStatus:String(schedule.data?.last_status??"never_run"),lastErrorCode:schedule.data?.last_error_code?String(schedule.data.last_error_code):null,workerLastTick:tick,workerActive:tick!==null&&Date.now()-Date.parse(tick)<45*60*1000};
+}
+export async function saveReviewSchedule(input:{enabled:boolean;hour:number}){
+ const ctx=await requireWorkspaceMember();
+ if(ctx.role!=="owner")throw new Error("Owner access required");
+ const {data,error}=await ctx.db.rpc("save_workspace_review_schedule",{p_workspace:ctx.workspaceId,p_actor:ctx.userId,p_enabled:input.enabled,p_hour:input.hour});
+ if(error||data!==true)throw new Error("Schedule not saved. Check the workspace timezone and database configuration.");
+ return {ok:true};
+}

@@ -58,3 +58,22 @@ begin
 end $$;
 reset role;
 select 'Specialist revenue evidence regression checks passed' as result;
+
+-- Scheduler operates on the full schema and must be opt-in and idempotent.
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; result jsonb;
+begin
+ result:=public.run_due_workspace_reviews();
+ if (result->>'succeeded')::int<>0 then raise exception 'disabled scheduler performed work'; end if;
+ if not public.save_workspace_review_schedule(w,a,true,0) then raise exception 'schedule not saved'; end if;
+ result:=public.run_due_workspace_reviews();
+ if (result->>'succeeded')::int<>1 or (result->>'failed')::int<>0 then raise exception 'scheduled review failed: %',result; end if;
+ if not exists(select 1 from public.workspace_review_schedules where workspace_id=w and last_status='succeeded' and attempt_count=1) then raise exception 'scheduler status not recorded'; end if;
+ result:=public.run_due_workspace_reviews();
+ if (result->>'succeeded')::int<>0 then raise exception 'duplicate daily scheduled run'; end if;
+ if not exists(select 1 from public.review_scheduler_health where singleton and last_tick_at is not null) then raise exception 'missing scheduler heartbeat'; end if;
+ if has_function_privilege('authenticated','public.run_due_workspace_reviews()','execute') then raise exception 'unsafe scheduler privilege'; end if;
+ perform public.save_workspace_review_schedule(w,a,false,0);
+ if exists(select 1 from public.workspace_review_schedules where workspace_id=w and enabled) then raise exception 'schedule disable failed'; end if;
+end $$;
+select 'Scheduled daily review regression checks passed' as result;

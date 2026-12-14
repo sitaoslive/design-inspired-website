@@ -50,6 +50,8 @@ import {
   getDailyOperationsReview,
   runDailyOperationsReview,
   runSpecialistReview,
+  getReviewSchedule,
+  saveReviewSchedule,
   updateAgentTaskStatus,
   updateStudioGoalProgress,
 } from "./console-brain.server";
@@ -266,3 +268,6 @@ export const acceptProjectIntakeFn=createServerFn({method:"POST"}).inputValidato
 export const revokeProjectPortalFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({projectId:z.string().uuid()}).parse(d)).handler(({data})=>revokeProjectPortal(data.projectId));
 
 export const runSpecialistReviewFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({taskId:z.string().uuid()}).parse(d)).handler(({data})=>runSpecialistReview(data.taskId));
+
+export const getReviewScheduleFn=createServerFn({method:"GET"}).handler(()=>getReviewSchedule());
+export const saveReviewScheduleFn=createServerFn({method:"POST"}).inputValidator(d=>z.object({enabled:z.boolean(),hour:z.number().int().min(0).max(23)}).parse(d)).handler(({data})=>saveReviewSchedule(data));
