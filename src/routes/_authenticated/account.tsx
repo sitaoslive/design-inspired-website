@@ -1,3 +1,5 @@
+import { CustomerBrandLibrary } from "@/components/studio/CustomerBrandLibrary";
+import { listCustomerBrandsFn } from "@/lib/customer-brands.functions";
 import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { BrandDiscoveryPanel } from "@/components/studio/BrandDiscoveryPanel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -57,6 +59,8 @@ function Account() {
     },
   });
 
+  const brandsQuery=useQuery({queryKey:["customer-brands"],queryFn:async()=>listCustomerBrandsFn({headers:await getConsoleAuthHeaders()})});
+  const [projectBrandId,setProjectBrandId]=useState("");
   const [showNew, setShowNew] = useState(false);
   const [projectFilter, setProjectFilter] = useState("");
   const [title, setTitle] = useState("");
@@ -187,6 +191,7 @@ function Account() {
         data: {
           title,
           brandName,
+          ...(projectBrandId?{brandId:projectBrandId}:{}),
           bestFitStudio,
           goals,
           recommendedStudios: [bestFitStudio, "AI Creative Director", "Campaign Studio"],
@@ -198,6 +203,7 @@ function Account() {
       setShowNew(false);
       setTitle("");
       setBrandName("");
+      setProjectBrandId("");
       setGoals("");
       await qc.invalidateQueries({ queryKey: ["customer-projects"] });
     },
@@ -409,6 +415,7 @@ function Account() {
       </div>
 
       <div id="business-discovery" className="scroll-mt-28">{savedDna ? <BrandDiscoveryPanel key={savedDna.brand_name} dna={savedDna} /> : <p className="mt-6 text-sm text-muted-foreground">Save your brand profile first to unlock personalised discovery.</p>}</div>
+      <CustomerBrandLibrary brands={brandsQuery.data??[]} projects={projects} error={brandsQuery.error?.message} loading={brandsQuery.isPending}/>
       {/* Customer Project Plans & Studio Progress */}
       <div id="creative-projects" className="scroll-mt-28 mt-20 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -450,10 +457,12 @@ function Account() {
             <input
               required
               placeholder="Brand name"
+              readOnly={!!projectBrandId}
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
               className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm"
             />
+            <label className="text-xs">Saved brand profile<select value={projectBrandId} onChange={e=>{const id=e.target.value;setProjectBrandId(id);setBrandName(brandsQuery.data?.find(b=>b.id===id)?.brand_name??savedDna?.brand_name??"");}} className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm"><option value="">Primary brand / custom name</option>{(brandsQuery.data??[]).map(b=><option key={b.id} value={b.id}>{b.brand_name}</option>)}</select></label>
             <select
               value={bestFitStudio}
               onChange={(e) => setBestFitStudio(e.target.value)}
