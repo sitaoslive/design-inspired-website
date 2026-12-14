@@ -34,7 +34,7 @@ async function graph(path: string, body?: Record<string, string>, query?: Record
   if (!response.ok) throw new Error("Meta request returned HTTP " + response.status);
   const raw: unknown = await response.json();
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || "error" in raw) throw new Error("Invalid Meta response");
-  return raw as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(raw));
 }
 
 export async function executeInstagramCommand(plan: InstagramPlan, state: InstagramState) {
