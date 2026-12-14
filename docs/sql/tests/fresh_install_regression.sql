@@ -77,3 +77,33 @@ begin
  if exists(select 1 from public.workspace_review_schedules where workspace_id=w and enabled) then raise exception 'schedule disable failed'; end if;
 end $$;
 select 'Scheduled daily review regression checks passed' as result;
+
+-- Full-schema atomic workflow outcome tests.
+do $$
+declare w uuid:='00000000-0000-4000-8000-000000000023'; a uuid:='00000000-0000-4000-8000-000000000021'; g uuid; r jsonb;
+begin
+ insert into public.nexus_task_graphs(workspace_id,objective,mode,status,estimated_cost_cents) values(w,'Cancellation','EXECUTE','awaiting_approval',10) returning id into g;
+ insert into public.nexus_task_nodes(workspace_id,graph_id,capability_id,assigned_agent,status) values(w,g,'test','trinity_ceo','queued');
+ insert into public.budget_reservations(workspace_id,graph_id,reserved_cents) values(w,g,10);
+ if not public.cancel_unstarted_nexus_graph(w,a,g) then raise exception 'cancel failed'; end if;
+ if public.cancel_unstarted_nexus_graph(w,a,g) then raise exception 'duplicate cancellation'; end if;
+ if not exists(select 1 from public.budget_reservations where graph_id=g and status='released') then raise exception 'budget not released'; end if;
+ if not exists(select 1 from public.nexus_task_nodes where graph_id=g and status='cancelled') then raise exception 'steps not cancelled'; end if;
+ insert into public.nexus_task_graphs(workspace_id,objective,mode,status,estimated_cost_cents) values(w,'Completion','EXECUTE','running',10) returning id into g;
+ insert into public.nexus_task_nodes(workspace_id,graph_id,capability_id,assigned_agent,status,actual_cost_cents) values(w,g,'test','trinity_ceo','completed',2);
+ insert into public.budget_reservations(workspace_id,graph_id,reserved_cents) values(w,g,10);
+ r:=public.finish_nexus_graph(w,g);
+ if r->>'status'<>'completed' or not exists(select 1 from public.budget_reservations where graph_id=g and status='reconciled' and actual_cents=2) then raise exception 'completion not reconciled'; end if;
+ insert into public.nexus_task_graphs(workspace_id,objective,mode,status,estimated_cost_cents) values(w,'Pending','EXECUTE','running',10) returning id into g;
+ insert into public.nexus_task_nodes(workspace_id,graph_id,capability_id,assigned_agent,status) values(w,g,'test','trinity_ceo','running');
+ insert into public.budget_reservations(workspace_id,graph_id,reserved_cents) values(w,g,10);
+ begin
+  perform public.finish_nexus_graph(w,g);
+  raise exception 'expected unresolved execution';
+ exception when others then if sqlerrm<>'execution_unresolved' then raise; end if; end;
+ update public.nexus_task_nodes set status='waiting_provider' where graph_id=g;
+ r:=public.finish_nexus_graph(w,g);
+ if r->>'status'<>'waiting_provider' or not exists(select 1 from public.budget_reservations where graph_id=g and status='reserved') then raise exception 'waiting provider reservation lost'; end if;
+ if has_function_privilege('authenticated','public.finish_nexus_graph(uuid,uuid)','execute') then raise exception 'unsafe finalization privilege'; end if;
+end $$;
+select 'Nexus transactional outcome regression checks passed' as result;

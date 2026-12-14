@@ -1,3 +1,4 @@
+import {NexusExecutionPanel} from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -59,7 +60,7 @@ function MuseAssistantPage() {
       const headers = await getConsoleAuthHeaders();
       return decideNexusGraphFn({ data: vars, headers });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
+    onSettled: async()=>{await Promise.all([qc.invalidateQueries({queryKey:["console-muse"]}),qc.invalidateQueries({queryKey:["nexus-execution"]})]);},
   });
 
   function handleSend(e: FormEvent) {
@@ -192,6 +193,7 @@ function MuseAssistantPage() {
                   </p>
                   {g.result_summary && <details><summary className="cursor-pointer text-primary">Execution details</summary><p className="mt-2 whitespace-pre-wrap break-words text-muted-foreground">{g.result_summary}</p></details>}
                   {g.status==="waiting_provider"&&<p className="text-muted-foreground">Submitted, not completed. Budget remains reserved until reconciliation. Do not submit again.</p>}
+                  <NexusExecutionPanel graphId={g.id}/>
                   {g.status === "awaiting_approval" && (
                     <div className="flex gap-2">
                       <button

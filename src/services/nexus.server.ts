@@ -57,6 +57,11 @@ export async function releaseBudgetReservation(
     .eq("id", reservationId);
 }
 
+export async function finishNexusGraph(db:SupabaseClient,workspaceId:string,graphId:string):Promise<{status:string;summary:string}> {
+ const {data,error}=await db.rpc("finish_nexus_graph",{p_workspace:workspaceId,p_graph:graphId});
+ if(error||!data||!["completed","waiting_provider","failed"].includes(String(data.status)))throw new Error("Execution needs reconciliation. Do not retry automatically.");
+ return {status:String(data.status),summary:String(data.summary)};
+}
 export interface NodeExecutionReport {
   stepOrder: number;
   capabilityId: string;
@@ -288,7 +293,7 @@ export async function runNexusOrchestration(params: {
         status: initialStatus,
         estimated_cost_cents: plan.totalEstimatedCostCents,
         requires_approval: plan.requiresApproval,
-        plan_summary: { steps: plan.steps },
+        plan_summary: { steps: plan.steps, context:params.businessContext },
       })
       .select("id")
       .single();
@@ -359,31 +364,7 @@ export async function runNexusOrchestration(params: {
         steps: plan.steps,
       });
 
-      const hasBlocked = exec.reports.some((r) => r.status === "blocked");
-      const hasFailed = exec.reports.some((r) => r.status === "failed");
-      const finalStatus = hasFailed || hasBlocked ? "failed" : exec.reports.some(r=>r.status==="waiting_provider") ? "waiting_provider" : "completed";
-      const summaryText = exec.reports
-        .map((r) => `Step ${r.stepOrder} [${r.capabilityId} · ${r.status}]: ${r.summary}`)
-        .join("\n\n");
-
-      if (graphId) {
-        await params.db
-          .from("nexus_task_graphs")
-          .update({
-            status: finalStatus,
-            actual_cost_cents: exec.totalCostCents,
-            result_summary: summaryText,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", graphId);
-      }
-
-      if (reservation.reservationId && finalStatus !== "waiting_provider") {
-        await params.db
-          .from("budget_reservations")
-          .update({ status: "reconciled", actual_cents: exec.totalCostCents })
-          .eq("id", reservation.reservationId);
-      }
+      const {status:finalStatus,summary:summaryText}=await finishNexusGraph(params.db,params.workspaceId,graphId);
 
       return {
         graphId,
@@ -398,17 +379,7 @@ export async function runNexusOrchestration(params: {
         cacheHit: false,
       };
     } catch (err) {
-      // Preserve reservation on uncertain execution; releasing could permit double spending.
-      if (graphId) {
-        await params.db
-          .from("nexus_task_graphs")
-          .update({
-            status: "failed",
-            result_summary: err instanceof Error ? err.message : "execution_failed",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", graphId);
-      }
+      // Keep the persisted graph and reservation intact if a worker result is uncertain.
       throw err;
     }
   })();
