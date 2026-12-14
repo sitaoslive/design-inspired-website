@@ -1,3 +1,4 @@
+import { buildDiscovery } from "@/domain/adaptive-onboarding";
 import { BrandDiscoveryPanel } from "@/components/studio/BrandDiscoveryPanel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -176,7 +177,7 @@ function Account() {
 
   const save = useMutation({
     mutationFn: savePlanSelection,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["plan-selection"] }),
+    onSuccess: async () => { await Promise.all([qc.invalidateQueries({ queryKey: ["plan-selection"] }), qc.invalidateQueries({ queryKey: ["customer-workspace-extras"] })]); },
   });
 
   const createProj = useMutation({
@@ -232,6 +233,9 @@ function Account() {
 
   const current = plans.data?.find((p) => p.slug === mine.data?.plan_slug);
   const projects = projectsQuery.data?.projects ?? [];
+  const savedDna = extrasQuery.data?.brandDna;
+  const discoveryReady = !!savedDna?.discovery && buildDiscovery(savedDna.discovery.industry,savedDna.discovery.answers).ready;
+  const nextAction = !savedDna ? {href:"#brand-profile",label:"Set up my brand",detail:"Tell us your brand name and audience."} : !discoveryReady ? {href:"#business-discovery",label:"Personalise my business",detail:"Answer a few questions about your business and goals."} : !projects.length ? {href:"#creative-projects",label:"Start my first project",detail:"Keep your creative briefs and assets organised in one place."} : {href:"#create",label:"Create something new",detail:"Describe what you need and Trinity will prepare your brief."};
   const notifications = buildCustomerNotifications({
     creditsBalance: extrasQuery.data?.creditsBalance ?? 0,
     hasBrandDna: Boolean(extrasQuery.data?.brandDna?.brand_name),
@@ -244,7 +248,7 @@ function Account() {
       <h1 className="mt-4 font-display text-5xl md:text-7xl">
         {current ? (
           <>
-            You're on <span className="text-primary">{current.name}.</span>
+            Your selected plan: <span className="text-primary">{current.name}.</span>
           </>
         ) : (
           "Pick your plan."
@@ -252,7 +256,7 @@ function Account() {
       </h1>
       {current && (
         <div className="mt-4 flex flex-wrap items-center gap-4 text-muted-foreground">
-          <span>{formatPrice(current.monthly_price_cents)} / month · saved to your account</span>
+          <span>{formatPrice(current.monthly_price_cents)} / month · preference saved; payment status not verified</span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-card px-3 py-1 font-mono text-xs text-primary">
             <Coins className="size-3.5" /> {extrasQuery.data?.creditsBalance ?? 0} credits
           </span>
@@ -265,7 +269,13 @@ function Account() {
         </div>
       )}
 
-      <div className="mt-12 grid gap-4 md:grid-cols-3">
+      <section className="mt-8 rounded-2xl border border-primary/40 bg-card p-6 space-y-4">
+        <p className="eyebrow">— Your next step</p>
+        <h2 className="font-display text-3xl">{savedDna ? `Create for ${savedDna.brand_name}` : "Welcome to your creative workspace"}</h2>
+        {extrasQuery.isPending || projectsQuery.isPending ? <p role="status">Loading your workspace…</p> : extrasQuery.isError || projectsQuery.isError ? <p role="alert" className="text-destructive text-sm">Could not load your workspace. <button type="button" onClick={()=>{void extrasQuery.refetch();void projectsQuery.refetch();}} className="underline">Retry</button></p> : <><p className="text-sm text-muted-foreground">{nextAction.detail}</p><a href={nextAction.href} className="inline-flex rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground">{nextAction.label}</a><div className="grid gap-2 sm:grid-cols-4">{[{label:"Brand profile",href:"#brand-profile",done:!!savedDna},{label:"Business discovery",href:"#business-discovery",done:discoveryReady},{label:"Projects",href:"#creative-projects",done:projects.length>0},{label:"Create",href:"#create",done:!!extrasQuery.data?.assets.length}].map(step=><a key={step.href} href={step.href} className="rounded-xl border border-border px-3 py-2 text-xs flex items-center gap-2">{step.done?<CheckCircle2 className="size-4 text-primary"/>:<Circle className="size-4"/>}{step.label}</a>)}</div></>}
+      </section>
+      <details className="mt-6 rounded-xl border border-border p-4"><summary className="cursor-pointer text-sm font-semibold">Plan preferences and pricing</summary>
+      <div className="mt-4 grid gap-4 md:grid-cols-3">
         {plans.data?.map((p) => {
           const active = p.slug === mine.data?.plan_slug;
           return (
@@ -289,6 +299,7 @@ function Account() {
         })}
       </div>
       {save.isError && <p className="mt-4 text-sm text-destructive">{save.error.message}</p>}
+      </details>
 
       {notifications.length > 0 && (
         <div className="mt-6 space-y-2">
@@ -310,11 +321,11 @@ function Account() {
         </div>
       )}
 
-      <UniversalCreateCard brandIndustryHint={extrasQuery.data?.brandDna?.discovery?.industry || dnaStyle || dnaAudience} />
-      {extrasQuery.data?.brandDna && <BrandDiscoveryPanel key={extrasQuery.data.brandDna.brand_name} dna={extrasQuery.data.brandDna} />}
+      <div id="create" className="scroll-mt-28"><UniversalCreateCard key={savedDna?.discovery?.industry ?? "general"} brandIndustryHint={savedDna?.discovery?.industry || dnaStyle || dnaAudience} /></div>
+
 
       {/* Trinity Brand DNA */}
-      <div className="mt-16 rounded-2xl border border-border bg-card p-6 space-y-4">
+      <div id="brand-profile" className="scroll-mt-28 mt-16 rounded-2xl border border-border bg-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="eyebrow">— Trinity Brand DNA</p>
@@ -397,8 +408,9 @@ function Account() {
         </div>
       </div>
 
+      <div id="business-discovery" className="scroll-mt-28">{savedDna ? <BrandDiscoveryPanel key={savedDna.brand_name} dna={savedDna} /> : <p className="mt-6 text-sm text-muted-foreground">Save your brand profile first to unlock personalised discovery.</p>}</div>
       {/* Customer Project Plans & Studio Progress */}
-      <div className="mt-20 space-y-6">
+      <div id="creative-projects" className="scroll-mt-28 mt-20 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="eyebrow">— Your creative workspace</p>
@@ -414,7 +426,7 @@ function Account() {
             />
             <button
               type="button"
-              onClick={() => setShowNew((v) => !v)}
+              onClick={() => { setShowNew((v) => !v); if (!brandName && savedDna) setBrandName(savedDna.brand_name); }}
               className="inline-flex items-center gap-1.5 rounded-full border border-primary px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-primary hover:bg-primary hover:text-primary-foreground"
             >
               <Plus className="size-3.5" /> New Project
