@@ -125,7 +125,7 @@ function InteractiveStudioPage() {
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-primary/50 bg-card px-4 py-2 text-xs font-mono">
             <Coins className="size-3.5 text-primary" />
-            Credits: <strong className="text-primary">{extras?.creditsBalance ?? 10}</strong>
+            Credits: <strong className="text-primary">{extras?.creditsBalance ?? "—"}</strong>
           </span>
           <Link
             to="/account"
@@ -225,9 +225,10 @@ function InteractiveStudioPage() {
               <button
                 key={m}
                 type="button"
+                disabled={!extras?.entitlement.allowManualQualitySelection}
                 onClick={() => setQualityMode(m)}
                 className={`rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${
-                  qualityMode === m
+                  (extras?.entitlement.allowManualQualitySelection ? qualityMode : "PRO") === m
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-muted-foreground"
                 }`}
@@ -256,7 +257,7 @@ function InteractiveStudioPage() {
 
           <button
             type="submit"
-            disabled={runMut.isPending}
+            disabled={runMut.isPending || !extras || extras.creditsBalance < estCredits || !extras.entitlement.allowedStudios.includes(selectedStudio) || extras.entitlement.deliveryModel === "managed"}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-xs font-bold uppercase tracking-widest text-primary-foreground shadow-glow hover:bg-primary-glow disabled:opacity-60"
           >
             <Sparkles className="size-4" />
