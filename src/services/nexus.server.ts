@@ -255,9 +255,12 @@ export async function executeNexusCapabilityNodes(params: {
         .eq("workspace_id", params.workspaceId)
         .eq("step_order", step.stepOrder)
         .eq("status", "running");
-      const { data: saved, error: saveError } = await (params.workerClaim
-        ? write.eq("id", params.workerClaim.nodeId).eq("attempt_count", params.workerClaim.attempt)
-        : write
+      const { data: saved, error: saveError } = await (
+        params.workerClaim
+          ? write
+              .eq("id", params.workerClaim.nodeId)
+              .eq("attempt_count", params.workerClaim.attempt)
+          : write
       )
         .select("id")
         .maybeSingle();

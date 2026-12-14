@@ -88,8 +88,7 @@ function MuseAssistantPage() {
       id: string;
       action: "approve" | "reject" | "complete" | "delegate";
       note: string;
-    }) =>
-      decideTrinityRecommendationFn({ data, headers: await getConsoleAuthHeaders() }),
+    }) => decideTrinityRecommendationFn({ data, headers: await getConsoleAuthHeaders() }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
   });
   const state = stateQuery.data;
@@ -167,7 +166,10 @@ function MuseAssistantPage() {
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {(state?.proactiveDecisions ?? []).map((decision) => (
-              <article key={decision.id} className="rounded-xl border border-border bg-background p-4">
+              <article
+                key={decision.id}
+                className="rounded-xl border border-border bg-background p-4"
+              >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="font-mono text-[10px] uppercase tracking-widest text-primary">
                     {decision.category}
@@ -243,7 +245,8 @@ function MuseAssistantPage() {
                     <button
                       type="button"
                       disabled={
-                        executiveMut.isPending || (outcomeNotes[decision.id] ?? "").trim().length < 3
+                        executiveMut.isPending ||
+                        (outcomeNotes[decision.id] ?? "").trim().length < 3
                       }
                       onClick={() =>
                         executiveMut.mutate({
