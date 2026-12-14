@@ -67,6 +67,7 @@ export interface CreateCheckoutInput {
   stripePriceId: string;
   workspaceId: string;
   dealId: string;
+  quickOrder?: boolean | undefined;
   offerCode: string;
   customerEmail?: string | undefined;
   stripeCustomerId?: string | undefined;
@@ -112,13 +113,14 @@ export async function createStripeCheckoutSession(
   params.set("success_url", input.successUrl);
   params.set("cancel_url", input.cancelUrl);
   params.set("metadata[workspace_id]", input.workspaceId);
-  params.set("metadata[deal_id]", input.dealId);
+  const referenceKey = input.quickOrder ? "quick_order_id" : "deal_id";
+  params.set("metadata[" + referenceKey + "]", input.dealId);
   params.set("metadata[offer_code]", input.offerCode);
 
   const metadataTarget = input.billing === "monthly" ? "subscription_data" : "payment_intent_data";
   for (const [key, val] of Object.entries({
     workspace_id: input.workspaceId,
-    deal_id: input.dealId,
+    [referenceKey]: input.dealId,
     offer_code: input.offerCode,
   }))
     params.set(metadataTarget + "[metadata][" + key + "]", val);
@@ -128,6 +130,7 @@ export async function createStripeCheckoutSession(
     params.set("customer_email", input.customerEmail);
   }
 
+  if (input.quickOrder && (input.billing !== "one_time" || input.creditUsdCents)) throw new Error("Invalid quick product payment terms");
   if (input.creditUsdCents && input.creditUsdCents > 0 && input.billing === "one_time") {
     const couponParams = new URLSearchParams();
     couponParams.set("amount_off", String(input.creditUsdCents));
