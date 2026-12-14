@@ -38,6 +38,23 @@ export function isMissingTableError(error: { code?: string; message?: string } |
   );
 }
 
+export function readJwtAssuranceLevel(token: string): string | null {
+  const payloadSegment = token.split(".")[1];
+  if (!payloadSegment) return null;
+
+  try {
+    const base64 = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const claims: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof claims !== "object" || claims === null || !("aal" in claims)) return null;
+    return typeof claims.aal === "string" ? claims.aal : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function requireWorkspaceMember(): Promise<AuthenticatedWorkspaceContext> {
   const request = getRequest();
   const authHeader = request?.headers.get("authorization");
@@ -53,14 +70,6 @@ export async function requireWorkspaceMember(): Promise<AuthenticatedWorkspaceCo
   const { data: userData, error: userErr } = await db.auth.getUser(token);
   if (userErr || !userData.user) {
     throw new Error("Unauthorized: invalid session");
-  }
-
-  if (process.env["ENFORCE_OWNER_MFA"] === "true") {
-    const factors = userData.user.factors ?? [];
-    const hasVerifiedMfa = factors.some((f) => f.status === "verified");
-    if (!hasVerifiedMfa) {
-      throw new Error("MFA required: please enroll TOTP or passkey for owner console access");
-    }
   }
 
   const { data: member, error: memberErr } = await db
@@ -81,6 +90,16 @@ export async function requireWorkspaceMember(): Promise<AuthenticatedWorkspaceCo
 
   if (!member || (member.role !== "owner" && member.role !== "editor")) {
     throw new Error("Forbidden: owner or editor workspace membership required");
+  }
+
+  // getUser() above verifies the token before we inspect its aal claim.
+  // An enrolled factor alone is insufficient: the current owner session must be aal2.
+  if (
+    member.role === "owner" &&
+    process.env["ENFORCE_OWNER_MFA"] === "true" &&
+    readJwtAssuranceLevel(token) !== "aal2"
+  ) {
+    throw new Error("MFA required: complete TOTP or passkey verification for this owner session");
   }
 
   return {
