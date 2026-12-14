@@ -2,12 +2,11 @@ import { readMuseBusinessSnapshot } from "@/services/muse-business.server";
 import { requireWorkspaceMember, isMissingTableError } from "@/services/supabase-console.server";
 import { getCommercialSettings } from "@/services/commercial-settings.server";
 import {
-  executeNexusCapabilityNodes,
   finishNexusGraph,
   runNexusOrchestration,
   type MuseInteractionMode,
 } from "@/services/nexus.server";
-import { UNIVERSAL_CAPABILITY_REGISTRY, type PlannedTaskStep } from "@/domain/capability-registry";
+import { UNIVERSAL_CAPABILITY_REGISTRY } from "@/domain/capability-registry";
 import {
   createGmailDraft,
   listGmailThreads,
@@ -342,80 +341,14 @@ export async function decideNexusTaskGraph(
     return { status: "cancelled", summary: "Task cancelled and unspent reservation released." };
   }
 
-  const rawPlan =
-    typeof graph.plan_summary === "object" &&
-    graph.plan_summary !== null &&
-    "steps" in graph.plan_summary &&
-    Array.isArray(graph.plan_summary.steps)
-      ? graph.plan_summary.steps
-      : [];
-
-  const steps: PlannedTaskStep[] = rawPlan
-    .filter((s: unknown): s is Record<string, unknown> => typeof s === "object" && s !== null)
-    .map((s: Record<string, unknown>, idx: number) => ({
-      stepOrder: typeof s["stepOrder"] === "number" ? s["stepOrder"] : idx + 1,
-      capabilityId: typeof s["capabilityId"] === "string" ? s["capabilityId"] : "neokens_inference",
-      assignedAgent: typeof s["assignedAgent"] === "string" ? s["assignedAgent"] : "trinity_ceo",
-      tier:
-        s["tier"] === 0 || s["tier"] === 1 || s["tier"] === 2 || s["tier"] === 3 || s["tier"] === 4
-          ? s["tier"]
-          : 2,
-      requiresApproval: Boolean(s["requiresApproval"]),
-      estimatedCostCents: typeof s["estimatedCostCents"] === "number" ? s["estimatedCostCents"] : 0,
-      description:
-        typeof s["description"] === "string" ? s["description"] : String(graph.objective),
-    }));
-
-  if (!steps.length) throw new Error("Task has no executable steps");
-  const { data: budget, error: budgetError } = await ctx.db
-    .from("budget_reservations")
-    .select("id,reserved_cents")
-    .eq("graph_id", graphId)
-    .eq("workspace_id", ctx.workspaceId)
-    .eq("status", "reserved")
-    .maybeSingle();
-  if (
-    budgetError ||
-    (Number(graph.estimated_cost_cents) > 0 &&
-      (!budget || Number(budget.reserved_cents) < Number(graph.estimated_cost_cents)))
-  )
-    throw new Error("Task budget unavailable");
-  const { data: cfg, error: cfgError } = await ctx.db
-    .from("neokens_gateway_config")
-    .select("daily_limit_cents,weekly_limit_cents,monthly_limit_cents")
-    .eq("workspace_id", ctx.workspaceId)
-    .single();
-  if (
-    cfgError ||
-    !cfg ||
-    Number(cfg.daily_limit_cents) <= 0 ||
-    Number(cfg.weekly_limit_cents) <= 0 ||
-    Number(cfg.monthly_limit_cents) <= 0
-  )
-    throw new Error("AI spending is paused or unavailable.");
-  const { data: claimed, error: claimError } = await ctx.db
-    .from("nexus_task_graphs")
-    .update({ status: "running", approved_by: ctx.userId, approved_at: new Date().toISOString() })
-    .eq("id", graphId)
-    .eq("workspace_id", ctx.workspaceId)
-    .eq("status", "awaiting_approval")
-    .select("id")
-    .maybeSingle();
-  if (claimError || !claimed) throw new Error("Task already decided");
-  await executeNexusCapabilityNodes({
-    db: ctx.db,
-    workspaceId: ctx.workspaceId,
-    userId: ctx.userId,
-    graphId,
-    objective: String(graph.objective),
-    businessContext:
-      typeof graph.plan_summary?.context === "string"
-        ? graph.plan_summary.context
-        : "No saved context. Do not invent business facts.",
-    steps,
+  const { data, error: enqueueError } = await ctx.db.rpc("enqueue_approved_nexus_graph", {
+    p_workspace: ctx.workspaceId,
+    p_actor: ctx.userId,
+    p_graph: graphId,
   });
-
-  return finishNexusGraph(ctx.db, ctx.workspaceId, graphId);
+  if (enqueueError || data !== true)
+    throw new Error("Approval not confirmed. Check reserved budget and current graph status.");
+  return { status: "queued", summary: "Approved and queued for the NEXUS background worker." };
 }
 
 export async function fetchMuseGmailInbox(query = "in:inbox"): Promise<{
@@ -462,7 +395,7 @@ export async function getNexusExecutionDetails(graphId: string) {
   const ctx = await requireWorkspaceMember();
   const { data: graph, error } = await ctx.db
     .from("nexus_task_graphs")
-    .select("id,status")
+    .select("id,status,worker_token")
     .eq("workspace_id", ctx.workspaceId)
     .eq("id", graphId)
     .single();
@@ -492,7 +425,7 @@ export async function getNexusExecutionDetails(graphId: string) {
       (steps.data ?? []).every((s) =>
         ["completed", "queued", "awaiting_approval"].includes(String(s.status)),
       ),
-    canRecover: ctx.role === "owner" && graph.status === "running",
+    canRecover: ctx.role === "owner" && graph.status === "running" && !graph.worker_token,
     reservedCents: (reservations.data ?? [])
       .filter((r) => r.status === "reserved")
       .reduce((sum, r) => sum + Number(r.reserved_cents), 0),
@@ -526,6 +459,13 @@ export async function getNexusExecutionDetails(graphId: string) {
 export async function recoverNexusOutcome(graphId: string) {
   const ctx = await requireWorkspaceMember();
   if (ctx.role !== "owner") throw new Error("Owner access required");
+  const { data: graph, error } = await ctx.db
+    .from("nexus_task_graphs")
+    .select("worker_token")
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("id", graphId)
+    .single();
+  if (error || graph?.worker_token) throw new Error("This workflow is managed by the worker.");
   return finishNexusGraph(ctx.db, ctx.workspaceId, graphId);
 }
 

@@ -27,6 +27,7 @@ function MuseAssistantPage() {
 
   const stateQuery = useQuery({
     queryKey: ["console-muse", selectedConvId],
+    refetchInterval: 15_000,
     queryFn: async () => {
       const headers = await getConsoleAuthHeaders();
       return getMuseStateFn({

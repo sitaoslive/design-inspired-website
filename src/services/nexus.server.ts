@@ -96,6 +96,7 @@ export async function executeNexusCapabilityNodes(params: {
   objective: string;
   businessContext: string;
   steps: readonly PlannedTaskStep[];
+  workerClaim?: { nodeId: string; attempt: number };
 }): Promise<{
   reports: NodeExecutionReport[];
   totalCostCents: number;
@@ -108,7 +109,7 @@ export async function executeNexusCapabilityNodes(params: {
   let lastProvider = "nexus";
 
   for (const step of params.steps) {
-    if (params.graphId) {
+    if (params.graphId && !params.workerClaim) {
       const { data: claimed, error } = await params.db
         .from("nexus_task_nodes")
         .update({ status: "running" })
@@ -241,7 +242,7 @@ export async function executeNexusCapabilityNodes(params: {
     });
 
     if (params.graphId) {
-      const { data: saved, error: saveError } = await params.db
+      const write = params.db
         .from("nexus_task_nodes")
         .update({
           status: nodeStatus === "succeeded" ? "completed" : nodeStatus,
@@ -253,7 +254,11 @@ export async function executeNexusCapabilityNodes(params: {
         .eq("graph_id", params.graphId)
         .eq("workspace_id", params.workspaceId)
         .eq("step_order", step.stepOrder)
-        .eq("status", "running")
+        .eq("status", "running");
+      const { data: saved, error: saveError } = await (params.workerClaim
+        ? write.eq("id", params.workerClaim.nodeId).eq("attempt_count", params.workerClaim.attempt)
+        : write
+      )
         .select("id")
         .maybeSingle();
       if (saveError || !saved) throw new Error("Task result requires reconciliation");
@@ -286,17 +291,6 @@ export async function runNexusOrchestration(params: {
   }
 
   const promise = (async (): Promise<NexusExecutionOutcome> => {
-    if (params.mode === "EXECUTE") {
-      const { error: recoveryError } = await params.db.rpc("recover_expired_nexus_work", {
-        p_workspace: params.workspaceId,
-        p_now: new Date().toISOString(),
-        p_limit: 25,
-      });
-      if (recoveryError)
-        throw new Error(
-          "NEXUS recovery could not run. Apply migration 20260101000045 before executing tasks.",
-        );
-    }
     const plan = buildNexusTaskPlan(params.objective);
 
     // PLAN mode returns structured plan without initiating external actions.
@@ -368,7 +362,7 @@ export async function runNexusOrchestration(params: {
     }
 
     // A graph is visible only after all steps and its budget are committed.
-    const { data: prepared, error: prepareError } = await params.db.rpc("prepare_nexus_execution", {
+    const { data: prepared, error: prepareError } = await params.db.rpc("enqueue_nexus_execution", {
       p_workspace: params.workspaceId,
       p_actor: params.userId,
       p_objective: params.objective,
@@ -379,7 +373,7 @@ export async function runNexusOrchestration(params: {
       prepareError ||
       !prepared ||
       typeof prepared.graphId !== "string" ||
-      !["running", "awaiting_approval"].includes(String(prepared.status))
+      !["queued", "awaiting_approval"].includes(String(prepared.status))
     )
       throw new Error(
         "Execution could not be prepared. Check available budget and migration 0022.",
@@ -400,32 +394,16 @@ export async function runNexusOrchestration(params: {
       };
     }
 
-    const exec = await executeNexusCapabilityNodes({
-      db: params.db,
-      workspaceId: params.workspaceId,
-      userId: params.userId,
-      graphId,
-      objective: params.objective,
-      businessContext: params.businessContext,
-      steps: plan.steps,
-    });
-
-    const { status: finalStatus, summary: summaryText } = await finishNexusGraph(
-      params.db,
-      params.workspaceId,
-      graphId,
-    );
-
     return {
       graphId,
       mode: "EXECUTE",
-      status: finalStatus,
-      answer: summaryText,
+      status: "queued",
+      answer: "Execution queued durably. Track progress in NEXUS Task Graphs.",
       steps: plan.steps,
-      estimatedCostCents: exec.totalCostCents,
+      estimatedCostCents: plan.totalEstimatedCostCents,
       requiresApproval: false,
-      modelId: exec.modelId,
-      provider: exec.provider,
+      modelId: "deterministic_engine",
+      provider: "nexus",
       cacheHit: false,
     };
   })();

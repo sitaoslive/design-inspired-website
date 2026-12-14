@@ -8,7 +8,6 @@ import {
 } from "@/services/external-adapters.server";
 import { checkRateLimitEdge } from "@/lib/rate-limit.server";
 import { requireWorkspaceMember } from "@/services/supabase-console.server";
-import { executeNexusCapabilityNodes, finishNexusGraph } from "@/services/nexus.server";
 
 export async function checkNexusProviderResult(graphId: string, nodeId: string) {
   const ctx = await requireWorkspaceMember();
@@ -85,48 +84,17 @@ export async function resolveNexusProviderResult(input: {
   return { status: String(data.status), summary: String(data.summary) };
 }
 
-const resumeSchema = z.object({
-  objective: z.string(),
-  context: z.string(),
-  steps: z
-    .array(
-      z.object({
-        stepOrder: z.number().int().positive(),
-        capabilityId: z.string(),
-        assignedAgent: z.string(),
-        tier: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-        requiresApproval: z.boolean(),
-        estimatedCostCents: z.number().int().nonnegative(),
-        description: z.string(),
-      }),
-    )
-    .min(1)
-    .max(20),
-});
-
 export async function resumeNexusRemaining(graphId: string) {
   const ctx = await requireWorkspaceMember();
   if (ctx.role !== "owner") throw new Error("Owner access required");
-  const { data, error } = await ctx.db.rpc("claim_nexus_remaining", {
+  const { data, error } = await ctx.db.rpc("enqueue_nexus_remaining", {
     p_workspace: ctx.workspaceId,
     p_actor: ctx.userId,
     p_graph: graphId,
   });
-  if (error || !data)
-    throw new Error(
-      "Remaining work could not be claimed. Check approved budget and resolved dependencies.",
-    );
-  const plan = resumeSchema.parse(data);
-  await executeNexusCapabilityNodes({
-    db: ctx.db,
-    workspaceId: ctx.workspaceId,
-    userId: ctx.userId,
-    graphId,
-    objective: plan.objective,
-    businessContext: plan.context,
-    steps: plan.steps,
-  });
-  return finishNexusGraph(ctx.db, ctx.workspaceId, graphId);
+  if (error || data !== true)
+    throw new Error("Remaining work could not be queued. Review budget and resolved dependencies.");
+  return { status: "queued", summary: "Remaining approved steps queued." };
 }
 
 export async function getMuseBusinessSnapshot() {

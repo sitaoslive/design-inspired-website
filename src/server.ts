@@ -86,6 +86,17 @@ function withSecurityHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === "/api/v1/internal/nexus-worker") {
+        if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+        const { authenticateCronRequest } = await import("./integrations/supabase/cron-auth");
+        const unauthorized = await authenticateCronRequest(request);
+        if (unauthorized) return withSecurityHeaders(unauthorized);
+        const { runNexusWorkerTick } = await import("./services/nexus-worker.server");
+        const result = await runNexusWorkerTick();
+        return withSecurityHeaders(
+          Response.json(result, { headers: { "Cache-Control": "no-store" } }),
+        );
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
