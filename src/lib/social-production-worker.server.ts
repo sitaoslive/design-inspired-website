@@ -124,6 +124,8 @@ export async function runSocialProductionTick(db: SupabaseClient) {
     .eq("user_id", cfg.userId)
     .maybeSingle();
   if (membershipError || member?.role !== "owner") throw new Error("Production owner unavailable");
+  const stale = await db.from("studio_jobs").update({ status: "failed", error: "Interrupted production step; reconcile provider before restarting", updated_at: new Date().toISOString() }).eq("user_id", cfg.userId).eq("studio", STUDIO).eq("status", "running").lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
+  if (stale.error) throw new Error("Production recovery unavailable");
   const { data: row, error } = await db
     .from("studio_jobs")
     .select("id,output_text")
@@ -134,7 +136,8 @@ export async function runSocialProductionTick(db: SupabaseClient) {
     .order("updated_at")
     .limit(1)
     .maybeSingle();
-  if (error || !row) return false;
+  if (error) throw new Error("Production queue unavailable");
+  if (!row) return false;
   const { data: claim, error: claimError } = await db
     .from("studio_jobs")
     .update({ status: "running", updated_at: new Date().toISOString() })

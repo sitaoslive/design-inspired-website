@@ -75,6 +75,8 @@ export async function runAgencyInboxTick(db: SupabaseClient) {
     .eq("user_id", cfg.owner)
     .maybeSingle();
   if (member.error || member.data?.role !== "owner") throw new Error("Inbox owner unavailable");
+  const stale = await db.from("agency_inbound").update({ status: "uncertain", reason: "Interrupted send or generation; review before retrying", updated_at: new Date().toISOString() }).eq("workspace_id", cfg.workspace).eq("status", "processing").lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
+  if (stale.error) throw new Error("Inbox recovery unavailable");
   const { data: row, error } = await db
     .from("agency_inbound")
     .select("*")
@@ -83,7 +85,8 @@ export async function runAgencyInboxTick(db: SupabaseClient) {
     .order("received_at")
     .limit(1)
     .maybeSingle();
-  if (error || !row) return false;
+  if (error) throw new Error("Inbox queue unavailable");
+  if (!row) return false;
   const id = String(row.id);
   const claim = await db
     .from("agency_inbound")
@@ -128,6 +131,7 @@ export async function runAgencyInboxTick(db: SupabaseClient) {
       !instant &&
       cfg.autoReply &&
       process.env["TRINITY_QUICK_ORDERS_ENABLED"] === "true" &&
+      process.env["TRINITY_QUICK_ORDERS_LIVE_MODE"] === "true" &&
       process.env["TRINITY_SOCIAL_BILLING_WORKSPACE_ID"] === cfg.workspace &&
       process.env["TRINITY_PUBLIC_ORIGIN"]
     ) {

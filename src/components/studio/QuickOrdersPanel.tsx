@@ -1,3 +1,4 @@
+import { captureCampaignLabels } from "@/lib/campaign-attribution";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
@@ -40,7 +41,7 @@ export function QuickOrdersPanel() {
         (chosen.code !== "social_starter" && chosen.code !== "website_express")
       )
         throw new Error("Review the product and confirm before checkout");
-      const campaign = new URLSearchParams(location.search).get("utm_content");
+      const campaign = captureCampaignLabels()["utm_content"];
       const validCampaign =
         campaign && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaign)
           ? campaign

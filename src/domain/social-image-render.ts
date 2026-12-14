@@ -30,7 +30,7 @@ export async function socialImageJobId(input: {
   const bytes = new Uint8Array(
     await crypto.subtle.digest(
       "SHA-256",
-      new TextEncoder().encode(JSON.stringify([SOCIAL_IMAGE_MODEL, input])),
+      new TextEncoder().encode(JSON.stringify([SOCIAL_IMAGE_MODEL, { userId: input.userId, assetId: input.assetId, revision: input.revision, assetIndex: input.assetIndex, key: input.key, prompt: input.prompt }])),
     ),
   );
   bytes[6] = ((bytes[6] ?? 0) & 15) | 80;
