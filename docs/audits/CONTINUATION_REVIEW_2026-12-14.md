@@ -4,6 +4,7 @@
 
 The latest GitHub verification run completed successfully:
 
+- Oxlint: passed.
 - TypeScript: passed.
 - Vitest: 19 test files, 71 tests passed.
 - Production build: passed.
@@ -17,6 +18,9 @@ The database-credit regression workflow also passed on the preceding database-on
 - Prospect qualification-score reads are restricted to the prospects in the current result page, instead of loading every score in the workspace.
 - Added regression tests for the model-stream fallback and Supabase assurance-level parsing.
 - Removed unused imports and added a guard against blank manual research queries.
+- Split customer authentication, private brand-material storage, and cinema operations into focused server modules.
+- Replaced unsafe external-response/form-value assertions with runtime validation, and removed impure time reads from render paths.
+- Re-enabled the lint step in CI after clearing the repository-wide findings.
 
 ## Features now present that older audit notes may still list as missing
 
@@ -29,7 +33,7 @@ The current tree includes a customer studio runner, multi-brand library, confirm
 3. **Live Supabase state:** the Supabase project configured by the repository was not available in the connected Supabase project list. The live schema, applied SQL scripts, RLS policies, storage buckets, and runtime secrets therefore remain unverified. Do not infer that the checked-in SQL has been applied.
 4. **Provider readiness:** Stripe, GoHighLevel, media providers, and other server integrations depend on runtime secrets and provider-side configuration. Those values are intentionally not committed and could not be verified from this repository review.
 5. **End-to-end coverage:** the automated suite is green, but it is not a full browser-level journey suite for signup, checkout, studio generation, portal approval, and refunds.
-6. **Lint cleanup:** an initial repo-wide `bun run lint` surfaced 53 findings across existing files. Several straightforward findings were cleaned up during this pass, but a fresh full lint run and the remaining type-safety/style cleanup are still required. Lint is not currently a CI gate; TypeScript, tests, and build remain gated.
+6. **Provider readiness:** Stripe, GoHighLevel, media providers, and other server integrations depend on runtime secrets and provider-side configuration. Those values are intentionally not committed and could not be verified from this repository review.
 
 ## Guardrails observed
 
