@@ -73,7 +73,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
     await Promise.all([
       db.from("brand_dna").select("*").eq("user_id", userId).maybeSingle(),
       db.from("credit_ledger").select("delta").eq("user_id", userId),
-      db.from("plan_selections").select("plan_slug").eq("user_id", userId).maybeSingle(),
+      db.from("customer_access_grants").select("plan_slug").eq("user_id", userId).gt("expires_at",new Date().toISOString()).maybeSingle(),
       db
         .from("studio_assets")
         .select("id, studio, title, asset_type, content_text, created_at")
@@ -90,7 +90,7 @@ export async function getCustomerWorkspaceExtras(): Promise<{
     return { brandDna: null, creditsBalance: 0, assets: [], entitlement, mediaJobs: [] };
   }
 
-  if (ledgerErr || planErr) throw new Error("Unable to verify customer credits or plan");
+  if (ledgerErr || planErr || dnaErr) throw new Error("Unable to verify customer credits, brand or access grant");
   const ledgerRows = ledger ?? [];
   let creditsBalance = 0;
   if (ledgerRows.length > 0) {
@@ -351,7 +351,7 @@ export async function runCustomerStudioJob(input: {
       outputText: res.text,
       model: res.modelId,
       creditsUsed: creditsCost,
-      qualityScore: quality.score,
+      qualityScore: Math.round(quality.score * 100),
       qualityPassed: quality.passed,
       qualityIssues: quality.issues,
       ...(externalJob ? { externalJob } : {}),
