@@ -1,4 +1,8 @@
-import { reserveSocialMediaSpend, accountSocialMediaSpend, configuredSocialMediaCost } from "@/services/social-media-budget.server";
+import {
+  reserveSocialMediaSpend,
+  accountSocialMediaSpend,
+  configuredSocialMediaCost,
+} from "@/services/social-media-budget.server";
 import { requireCustomerUserId } from "./customer-auth.server";
 import { getConsoleAdminClient } from "@/services/supabase-console.server";
 import { getStudioPrice } from "./studio-prices.server";
@@ -137,17 +141,19 @@ export async function renderOwnedSocialImage(input: Input, userId: string) {
     });
     const externalId = readProviderRequestId(result);
     if (!externalId) throw new Error("Provider returned no verifiable request ID");
-    const saved = await db
-      .from("studio_media_jobs")
-      .insert({
-        user_id: userId,
-        studio_job_id: id,
-        provider: "fal_ai",
-        provider_job_id: externalId,
-        model_id: SOCIAL_IMAGE_MODEL,
-      });
+    const saved = await db.from("studio_media_jobs").insert({
+      user_id: userId,
+      studio_job_id: id,
+      provider: "fal_ai",
+      provider_job_id: externalId,
+      model_id: SOCIAL_IMAGE_MODEL,
+    });
     if (saved.error) throw new Error("Provider submission requires reconciliation");
-    await accountSocialMediaSpend(db, reservation, { jobId: id, userId, model: SOCIAL_IMAGE_MODEL });
+    await accountSocialMediaSpend(db, reservation, {
+      jobId: id,
+      userId,
+      model: SOCIAL_IMAGE_MODEL,
+    });
     return { id, status: "submitted", mediaUrl: null as string | null };
   } catch (err) {
     const failure = submissionStarted
@@ -181,7 +187,8 @@ export async function readOwnedSocialImageJob(id: string, userId: string) {
     .eq("model", SOCIAL_IMAGE_MODEL)
     .maybeSingle();
   if (error || !job) throw new Error("Production job unavailable");
-  if (job.output_url && job.status === "succeeded") return { id, status: "result_available", mediaUrl: String(job.output_url) };
+  if (job.output_url && job.status === "succeeded")
+    return { id, status: "result_available", mediaUrl: String(job.output_url) };
   const { data: media, error: mediaError } = await db
     .from("studio_media_jobs")
     .select("provider_job_id")
@@ -196,11 +203,14 @@ export async function readOwnedSocialImageJob(id: string, userId: string) {
       status: job.status === "failed" ? "failed" : "reconciliation_required",
       mediaUrl: null,
     };
-  const result = await pollOwnedStudioMediaJob({
-    provider: "fal_ai",
-    jobId: String(media.provider_job_id),
-    modelId: SOCIAL_IMAGE_MODEL,
-  }, userId);
+  const result = await pollOwnedStudioMediaJob(
+    {
+      provider: "fal_ai",
+      jobId: String(media.provider_job_id),
+      modelId: SOCIAL_IMAGE_MODEL,
+    },
+    userId,
+  );
   if (result.mediaUrl && result.status === "COMPLETED") {
     const saved = await db
       .from("studio_jobs")

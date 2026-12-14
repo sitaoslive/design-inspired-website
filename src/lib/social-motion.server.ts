@@ -180,15 +180,13 @@ export async function renderOwnedSocialMotion(input: Input, userId: string) {
     });
     const externalId = readProviderRequestId(result);
     if (!externalId) throw new Error("No provider request identifier");
-    const saved = await db
-      .from("studio_media_jobs")
-      .insert({
-        user_id: userId,
-        studio_job_id: id,
-        provider: "fal_ai",
-        provider_job_id: externalId,
-        model_id: SOCIAL_VIDEO_MODEL,
-      });
+    const saved = await db.from("studio_media_jobs").insert({
+      user_id: userId,
+      studio_job_id: id,
+      provider: "fal_ai",
+      provider_job_id: externalId,
+      model_id: SOCIAL_VIDEO_MODEL,
+    });
     if (saved.error) throw new Error("Motion submission requires reconciliation");
     await accountSocialMediaSpend(db, reservation, {
       jobId: id,
