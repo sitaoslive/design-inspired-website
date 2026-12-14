@@ -4,50 +4,186 @@ import { z } from "zod";
 export const SOCIAL_SPEC_VERSION = "social-production-v2:" + AGENCY_PLAYBOOK_VERSION;
 const line = z.string().trim().min(3).max(1200);
 const short = z.string().trim().min(3).max(240);
-export const socialFormat = z.enum(["instagram_reel", "instagram_carousel", "tiktok", "youtube_short", "instagram_story", "paid_vertical_ad"]);
+export const socialFormat = z.enum([
+  "instagram_reel",
+  "instagram_carousel",
+  "tiktok",
+  "youtube_short",
+  "instagram_story",
+  "paid_vertical_ad",
+]);
 export type SocialFormat = z.infer<typeof socialFormat>;
 export const SOCIAL_FORMATS = {
-  instagram_reel: { aspect: "9:16", width: 1080, height: 1920, principle: "Lead with visual contrast; reveal proof early; optimize for sends and qualified profile visits." },
-  instagram_carousel: { aspect: "4:5", width: 1080, height: 1350, principle: "One idea per slide; swipe tension; useful payoff worth saving; coherent editorial grid." },
-  tiktok: { aspect: "9:16", width: 1080, height: 1920, principle: "Native-feeling immediate action; conversational spoken hook; fast proof; no recycled watermark." },
-  youtube_short: { aspect: "9:16", width: 1080, height: 1920, principle: "Self-contained promise; answer the title; avoid dead air; satisfying end or natural loop." },
-  instagram_story: { aspect: "9:16", width: 1080, height: 1920, principle: "Immediate context; one action; reserve space for native stickers and replies." },
-  paid_vertical_ad: { aspect: "9:16", width: 1080, height: 1920, principle: "Show product and benefit early; demonstrate evidence; offer clarity; mobile landing-page match." },
-} as const satisfies Record<SocialFormat, { aspect: string; width: number; height: number; principle: string }>;
+  instagram_reel: {
+    aspect: "9:16",
+    width: 1080,
+    height: 1920,
+    principle:
+      "Lead with visual contrast; reveal proof early; optimize for sends and qualified profile visits.",
+  },
+  instagram_carousel: {
+    aspect: "4:5",
+    width: 1080,
+    height: 1350,
+    principle:
+      "One idea per slide; swipe tension; useful payoff worth saving; coherent editorial grid.",
+  },
+  tiktok: {
+    aspect: "9:16",
+    width: 1080,
+    height: 1920,
+    principle:
+      "Native-feeling immediate action; conversational spoken hook; fast proof; no recycled watermark.",
+  },
+  youtube_short: {
+    aspect: "9:16",
+    width: 1080,
+    height: 1920,
+    principle:
+      "Self-contained promise; answer the title; avoid dead air; satisfying end or natural loop.",
+  },
+  instagram_story: {
+    aspect: "9:16",
+    width: 1080,
+    height: 1920,
+    principle: "Immediate context; one action; reserve space for native stickers and replies.",
+  },
+  paid_vertical_ad: {
+    aspect: "9:16",
+    width: 1080,
+    height: 1920,
+    principle:
+      "Show product and benefit early; demonstrate evidence; offer clarity; mobile landing-page match.",
+  },
+} as const satisfies Record<
+  SocialFormat,
+  { aspect: string; width: number; height: number; principle: string }
+>;
 
-const hook = z.object({ spoken: short, onScreen: short, firstVisual: line, mechanism: z.enum(["contrast", "demonstration", "curiosity", "specific_benefit", "contrarian", "story"]), payoff: line }).strict();
-const common = z.object({
-  concept: short,
-  audience: short,
-  buyerDesire: line,
-  funnel: z.enum(["awareness", "consideration", "conversion", "retention"]),
-  offer: short,
-  offerStatus: z.enum(["confirmed", "proposed"]),
-  commercialGoal: line,
-  evidence: z.array(z.object({ claim: short, status: z.enum(["verified_context", "illustrative", "requires_verification"]), source: line }).strict()).max(12),
-  hooks: z.array(hook).length(3),
-  selectedHook: z.number().int().min(0).max(2),
-  visualSystem: z.object({ palette: line, typography: line, lighting: line, subjectIdentity: line, composition: line, safeArea: line, exclusions: line }).strict(),
-  caption: line,
-  title: short,
-  cover: line,
-  cta: z.object({ copy: short, destination: short, destinationStatus: z.enum(["confirmed", "proposed"]), successMetric: short }).strict(),
-  experiment: z.object({ hypothesis: line, variable: short, primaryMetric: short, guardrailMetric: short }).strict(),
-  accessibility: line,
-  rightsAndDisclosure: line,
-}).strict();
+const hook = z
+  .object({
+    spoken: short,
+    onScreen: short,
+    firstVisual: line,
+    mechanism: z.enum([
+      "contrast",
+      "demonstration",
+      "curiosity",
+      "specific_benefit",
+      "contrarian",
+      "story",
+    ]),
+    payoff: line,
+  })
+  .strict();
+const common = z
+  .object({
+    concept: short,
+    audience: short,
+    buyerDesire: line,
+    funnel: z.enum(["awareness", "consideration", "conversion", "retention"]),
+    offer: short,
+    offerStatus: z.enum(["confirmed", "proposed"]),
+    commercialGoal: line,
+    evidence: z
+      .array(
+        z
+          .object({
+            claim: short,
+            status: z.enum(["verified_context", "illustrative", "requires_verification"]),
+            source: line,
+          })
+          .strict(),
+      )
+      .max(12),
+    hooks: z.array(hook).length(3),
+    selectedHook: z.number().int().min(0).max(2),
+    visualSystem: z
+      .object({
+        palette: line,
+        typography: line,
+        lighting: line,
+        subjectIdentity: line,
+        composition: line,
+        safeArea: line,
+        exclusions: line,
+      })
+      .strict(),
+    caption: line,
+    title: short,
+    cover: line,
+    cta: z
+      .object({
+        copy: short,
+        destination: short,
+        destinationStatus: z.enum(["confirmed", "proposed"]),
+        successMetric: short,
+      })
+      .strict(),
+    experiment: z
+      .object({ hypothesis: line, variable: short, primaryMetric: short, guardrailMetric: short })
+      .strict(),
+    accessibility: line,
+    rightsAndDisclosure: line,
+  })
+  .strict();
 
-const slide = z.object({ number: z.number().int().min(1), role: z.enum(["hook", "tension", "proof", "insight", "payoff", "cta"]), headline: short, supportingCopy: z.string().max(250), visualPrompt: line, layout: line, swipeTransition: line, altText: line }).strict();
-const scene = z.object({
-  number: z.number().int().min(1), startMs: z.number().int().nonnegative(), endMs: z.number().int().positive(),
-  role: z.enum(["hook", "tension", "proof", "payoff", "cta"]),
-  startFrame: line, endFrame: line, camera: line, action: line, lighting: line, renderPrompt: line,
-  negativePrompt: line, overlay: z.string().max(160), voiceover: z.string().max(600), sound: line,
-  transition: line,
-}).strict();
-const carousel = common.extend({ format: z.literal("instagram_carousel"), slides: z.array(slide).min(4).max(10) }).strict();
-const video = common.extend({ format: z.enum(["instagram_reel", "tiktok", "youtube_short", "instagram_story", "paid_vertical_ad"]), durationMs: z.number().int().min(6000).max(60000), audioContinuity: line, scenes: z.array(scene).min(2).max(10) }).strict();
-export const socialPackageSchema = z.object({ assets: z.array(z.union([carousel, video])).min(1).max(6) }).strict();
+const slide = z
+  .object({
+    number: z.number().int().min(1),
+    role: z.enum(["hook", "tension", "proof", "insight", "payoff", "cta"]),
+    headline: short,
+    supportingCopy: z.string().max(250),
+    visualPrompt: line,
+    layout: line,
+    swipeTransition: line,
+    altText: line,
+  })
+  .strict();
+const scene = z
+  .object({
+    number: z.number().int().min(1),
+    startMs: z.number().int().nonnegative(),
+    endMs: z.number().int().positive(),
+    role: z.enum(["hook", "tension", "proof", "payoff", "cta"]),
+    startFrame: line,
+    endFrame: line,
+    camera: line,
+    action: line,
+    lighting: line,
+    renderPrompt: line,
+    negativePrompt: line,
+    overlay: z.string().max(160),
+    voiceover: z.string().max(600),
+    sound: line,
+    transition: line,
+  })
+  .strict();
+const carousel = common
+  .extend({ format: z.literal("instagram_carousel"), slides: z.array(slide).min(4).max(10) })
+  .strict();
+const video = common
+  .extend({
+    format: z.enum([
+      "instagram_reel",
+      "tiktok",
+      "youtube_short",
+      "instagram_story",
+      "paid_vertical_ad",
+    ]),
+    durationMs: z.number().int().min(6000).max(60000),
+    audioContinuity: line,
+    scenes: z.array(scene).min(2).max(10),
+  })
+  .strict();
+export const socialPackageSchema = z
+  .object({
+    assets: z
+      .array(z.union([carousel, video]))
+      .min(1)
+      .max(6),
+  })
+  .strict();
 export type SocialPackage = z.infer<typeof socialPackageSchema>;
 
 export function requestedSocialFormats(brief: string): SocialFormat[] {
@@ -85,41 +221,89 @@ export function socialProductionInstructions(brief: string): string {
 export function validateSocialPackage(raw: string, brief: string) {
   const issues: string[] = [];
   let json: unknown;
-  try { json = JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "")); }
-  catch { return { passed: false as const, score: 0, issues: ["Invalid production JSON"], data: null }; }
+  try {
+    json = JSON.parse(
+      raw
+        .trim()
+        .replace(/^\x60\x60\x60(?:json)?\s*/i, "")
+        .replace(/\s*\x60\x60\x60$/, ""),
+    );
+  } catch {
+    return { passed: false as const, score: 0, issues: ["Invalid production JSON"], data: null };
+  }
   const parsed = socialPackageSchema.safeParse(json);
-  if (!parsed.success) return { passed: false as const, score: 0, issues: parsed.error.issues.slice(0, 20).map(i => i.path.join(".") + ": " + i.message), data: null };
+  if (!parsed.success)
+    return {
+      passed: false as const,
+      score: 0,
+      issues: parsed.error.issues.slice(0, 20).map((i) => i.path.join(".") + ": " + i.message),
+      data: null,
+    };
   const { assets } = parsed.data;
   const requested = requestedSocialFormats(brief);
-  for (const format of requested) if (!assets.some(a => a.format === format)) issues.push("Missing requested format: " + format);
-  if (/\b(?:lorem ipsum|insert here|tbd|placeholder text)\b/i.test(raw)) issues.push("Contains unfinished copy");
+  for (const format of requested)
+    if (!assets.some((a) => a.format === format))
+      issues.push("Missing requested format: " + format);
+  if (/\b(?:lorem ipsum|insert here|tbd|placeholder text)\b/i.test(raw))
+    issues.push("Contains unfinished copy");
   const concepts = new Set<string>();
   for (const [index, a] of assets.entries()) {
     const flag = (message: string) => issues.push("Asset " + (index + 1) + ": " + message);
     const key = a.format + ":" + a.concept.toLowerCase();
     if (concepts.has(key)) flag("Duplicate concept");
     concepts.add(key);
-    if (new Set(a.hooks.map(h => h.onScreen.toLowerCase())).size !== 3 || new Set(a.hooks.map(h => h.mechanism)).size < 2) flag("Hooks lack meaningful variation");
-    if (a.evidence.some(e => e.status === "requires_verification")) flag("Unverified claim requires resolution before production");
-    if (a.funnel === "conversion" && (a.offerStatus !== "confirmed" || a.cta.destinationStatus !== "confirmed")) flag("Conversion offer or CTA destination is not confirmed");
+    if (
+      new Set(a.hooks.map((h) => h.onScreen.toLowerCase())).size !== 3 ||
+      new Set(a.hooks.map((h) => h.mechanism)).size < 2
+    )
+      flag("Hooks lack meaningful variation");
+    if (a.evidence.some((e) => e.status === "requires_verification"))
+      flag("Unverified claim requires resolution before production");
+    if (
+      a.funnel === "conversion" &&
+      (a.offerStatus !== "confirmed" || a.cta.destinationStatus !== "confirmed")
+    )
+      flag("Conversion offer or CTA destination is not confirmed");
     const opening = a.hooks[a.selectedHook]?.onScreen;
     if (a.format === "instagram_carousel") {
-      if (a.slides[0]?.headline !== opening || a.slides.at(-1)?.headline !== a.cta.copy) flag("First/final slide must match selected hook and CTA");
-      if (a.slides[0]?.role !== "hook" || a.slides.at(-1)?.role !== "cta") flag("Carousel must begin with hook and end with CTA");
-      if (!a.slides.some(s => s.role === "proof" || s.role === "insight") || !a.slides.some(s => s.role === "payoff")) flag("Carousel lacks insight/proof or payoff");
+      if (a.slides[0]?.headline !== opening || a.slides.at(-1)?.headline !== a.cta.copy)
+        flag("First/final slide must match selected hook and CTA");
+      if (a.slides[0]?.role !== "hook" || a.slides.at(-1)?.role !== "cta")
+        flag("Carousel must begin with hook and end with CTA");
+      if (
+        !a.slides.some((s) => s.role === "proof" || s.role === "insight") ||
+        !a.slides.some((s) => s.role === "payoff")
+      )
+        flag("Carousel lacks insight/proof or payoff");
       if (a.slides.some((s, i) => s.number !== i + 1)) flag("Slides must be sequential");
-      if (new Set(a.slides.map(s => s.headline.toLowerCase())).size !== a.slides.length) flag("Repeated slide headlines");
+      if (new Set(a.slides.map((s) => s.headline.toLowerCase())).size !== a.slides.length)
+        flag("Repeated slide headlines");
     } else {
-      if (a.scenes[0]?.overlay !== opening || a.scenes.at(-1)?.overlay !== a.cta.copy) flag("First/final overlay must match selected hook and CTA");
-      if (a.scenes[0]?.role !== "hook" || (a.scenes[0]?.endMs ?? Infinity) > 3000 || a.scenes.at(-1)?.role !== "cta") flag("Video needs a <=3-second opening hook and final CTA");
-      if (!a.scenes.some(s => s.role === "proof" || s.role === "payoff")) flag("Video lacks proof or payoff");
+      if (a.scenes[0]?.overlay !== opening || a.scenes.at(-1)?.overlay !== a.cta.copy)
+        flag("First/final overlay must match selected hook and CTA");
+      if (
+        a.scenes[0]?.role !== "hook" ||
+        (a.scenes[0]?.endMs ?? Infinity) > 3000 ||
+        a.scenes.at(-1)?.role !== "cta"
+      )
+        flag("Video needs a <=3-second opening hook and final CTA");
+      if (!a.scenes.some((s) => s.role === "proof" || s.role === "payoff"))
+        flag("Video lacks proof or payoff");
       for (const [i, s] of a.scenes.entries()) {
         const prev = a.scenes[i - 1];
-        if (s.number !== i + 1 || s.startMs !== (prev?.endMs ?? 0) || s.endMs <= s.startMs) flag("Non-contiguous or invalid scene timing at scene " + s.number);
-        if (prev && s.transition.toLowerCase() === "match" && s.startFrame !== prev.endFrame) flag("Broken match-cut continuity at scene " + s.number);
+        if (s.number !== i + 1 || s.startMs !== (prev?.endMs ?? 0) || s.endMs <= s.startMs)
+          flag("Non-contiguous or invalid scene timing at scene " + s.number);
+        if (prev && s.transition.toLowerCase() === "match" && s.startFrame !== prev.endFrame)
+          flag("Broken match-cut continuity at scene " + s.number);
       }
-      if (a.scenes.at(-1)?.endMs !== a.durationMs) flag("Scene timing does not match total duration");
+      if (a.scenes.at(-1)?.endMs !== a.durationMs)
+        flag("Scene timing does not match total duration");
     }
   }
-  return { passed: issues.length === 0, score: Math.max(0, 1 - issues.length * 0.15), issues, data: parsed.data };
+  return {
+    passed: issues.length === 0,
+    score: Math.max(0, 1 - issues.length * 0.15),
+    issues,
+    data: parsed.data,
+  };
 }

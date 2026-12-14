@@ -559,7 +559,18 @@ function InteractiveStudioPage() {
               </div>
               <CreativeFeedbackPanel key={asset.id + ":" + asset.reviewRevision} asset={asset} />
               {asset.content_text && (
-                <SocialProductionPreview text={asset.content_text} {...(asset.reviewStatus === "approved" ? { approvedAsset: { id: asset.id, revision: asset.reviewRevision, imageCredits: extras?.studioPrices["Image Studio"] ?? 0 } } : {})} />
+                <SocialProductionPreview
+                  text={asset.content_text}
+                  {...(asset.reviewStatus === "approved"
+                    ? {
+                        approvedAsset: {
+                          id: asset.id,
+                          revision: asset.reviewRevision,
+                          imageCredits: extras?.studioPrices["Image Studio"] ?? 0,
+                        },
+                      }
+                    : {})}
+                />
               )}
             </article>
           ))}

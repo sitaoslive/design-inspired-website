@@ -1,4 +1,9 @@
-import { socialProductionInstructions, validateSocialPackage, SOCIAL_SPEC_VERSION, requestedSocialFormats } from "@/domain/social-production";
+import {
+  socialProductionInstructions,
+  validateSocialPackage,
+  SOCIAL_SPEC_VERSION,
+  requestedSocialFormats,
+} from "@/domain/social-production";
 import { getCreativeMemory } from "./creative-memory.server";
 import { readProviderRequestId } from "@/domain/provider-observation";
 import { readCustomerEntitlement } from "./customer-entitlement.server";
@@ -400,15 +405,23 @@ export async function runCustomerStudioJob(input: {
       db,
       userId,
       ...(input.projectId ? { projectId: input.projectId } : {}),
-      taskCategory: input.studio === "Cinema Studio" ? "scriptwriting" as const : "creative_direction" as const,
+      taskCategory:
+        input.studio === "Cinema Studio"
+          ? ("scriptwriting" as const)
+          : ("creative_direction" as const),
       routingMode: mapCustomerModeToRouting(qualityMode),
       instructions,
-      ...(social ? {
-        neokensOnly: true,
-        maxInputTokens: 18000,
-        maxOutputTokens: Math.min(16000, 4200 * Math.max(1, requestedSocialFormats(socialBrief).length)),
-        validateCache: (text: string) => validateSocialPackage(text, socialBrief).passed,
-      } : {}),
+      ...(social
+        ? {
+            neokensOnly: true,
+            maxInputTokens: 18000,
+            maxOutputTokens: Math.min(
+              16000,
+              4200 * Math.max(1, requestedSocialFormats(socialBrief).length),
+            ),
+            validateCache: (text: string) => validateSocialPackage(text, socialBrief).passed,
+          }
+        : {}),
       prompt: social ? socialBrief : input.prompt,
       cacheKey: JSON.stringify([
         social ? SOCIAL_SPEC_VERSION : "studio-v3",
@@ -435,18 +448,22 @@ export async function runCustomerStudioJob(input: {
         ...generationParams,
         skipCache: true,
         cacheKey: undefined,
-        prompt: `${socialBrief}\nCorrect these validation failures without inventing evidence or changing the requested format: ${JSON.stringify(socialQuality.issues).slice(0, 2500)}. Produce a complete fresh JSON package. Do not repeat invalid claims.`, 
+        prompt: `${socialBrief}\nCorrect these validation failures without inventing evidence or changing the requested format: ${JSON.stringify(socialQuality.issues).slice(0, 2500)}. Produce a complete fresh JSON package. Do not repeat invalid claims.`,
       });
       socialQuality = validateSocialPackage(res.text, socialBrief);
     }
     if (socialQuality && !socialQuality.passed) {
-      throw new Error("Social production validation failed: " + socialQuality.issues.slice(0, 5).join("; "));
+      throw new Error(
+        "Social production validation failed: " + socialQuality.issues.slice(0, 5).join("; "),
+      );
     }
     if (socialQuality?.data) res = { ...res, text: JSON.stringify(socialQuality.data, null, 2) };
-    const quality = socialQuality ?? evaluateDeterministicAssetQuality({
-      studio: input.studio,
-      content: res.text,
-    });
+    const quality =
+      socialQuality ??
+      evaluateDeterministicAssetQuality({
+        studio: input.studio,
+        content: res.text,
+      });
 
     await db
       .from("studio_jobs")

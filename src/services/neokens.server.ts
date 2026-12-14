@@ -139,7 +139,8 @@ export async function executeNeokensChat(params: {
   }
 
   const maxOutput = params.maxOutputTokens ?? 2048;
-  if (!Number.isSafeInteger(maxOutput) || maxOutput < 128 || maxOutput > 16000) throw new Error("Invalid Neokens output budget");
+  if (!Number.isSafeInteger(maxOutput) || maxOutput < 128 || maxOutput > 16000)
+    throw new Error("Invalid Neokens output budget");
   const isAnthropic = params.model.toLowerCase().includes("claude");
   const started = Date.now();
   const controller = new AbortController();
