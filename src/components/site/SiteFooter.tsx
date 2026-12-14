@@ -11,13 +11,13 @@ export function SiteFooter() {
             Trinity <span className="text-primary">AI</span>
           </p>
           <p className="mt-4 max-w-sm text-sm text-muted-foreground">
-            Your imagination. Our intelligence. Limitless possibilities. A Trinity AD company.
+            Your business. One intelligence. A coordinated AI workforce by Trinity AD.
           </p>
         </div>
         <FooterCol
           title="Platform"
           links={[
-            ["/studios", "AI Studios"],
+            ["/studios", "AI Workforce"],
             ["/industries", "Industries"],
             ["/pricing", "Pricing"],
           ]}

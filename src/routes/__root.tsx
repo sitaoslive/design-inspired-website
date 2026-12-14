@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -40,10 +41,10 @@ function NotFoundComponent() {
             Back to home
           </Link>
           <Link
-            to="/start"
+            to="/auth"
             className="rounded-full border border-border px-7 py-3.5 text-xs font-bold uppercase tracking-[0.2em] transition hover:border-primary hover:text-primary"
           >
-            Start your project
+            Meet Trinity
           </Link>
         </div>
       </div>
@@ -97,11 +98,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Trinity AI — AI Creative Production Platform" },
+      { title: "Trinity AI — Your Business, Powered by AI" },
       {
         name: "description",
         content:
-          "Create advertisements, cinematic videos, websites and complete campaigns from one intelligent platform. By Trinity AD.",
+          "One AI assistant coordinates growth, sales, marketing, customer relationships and operations. By Trinity AD.",
       },
       { name: "author", content: "Trinity AD" },
       { property: "og:site_name", content: "Trinity AI" },
@@ -145,6 +146,8 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const location = useLocation();
+  const isBusinessWorkspace = location.pathname.startsWith("/account");
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
@@ -157,11 +160,11 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <SiteHeader />
-      <main>
+      {!isBusinessWorkspace && <SiteHeader />}
+      <div>
         <Outlet />
-      </main>
-      <SiteFooter />
+      </div>
+      {!isBusinessWorkspace && <SiteFooter />}
     </QueryClientProvider>
   );
 }

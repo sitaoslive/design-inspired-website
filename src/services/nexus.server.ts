@@ -14,6 +14,9 @@ import {
   runLtxStudioRender,
 } from "./external-adapters.server";
 import { runIncrementalResearch } from "./research.server";
+import { planNexusObjective } from "./nexus-planner.server";
+import { dispatchN8nJob, type N8nJobKind } from "./n8n.server";
+import { reconcileWorkspaceStripeCheckouts } from "./stripe.server";
 
 export type MuseInteractionMode = "ASK" | "PLAN" | "EXECUTE";
 
@@ -144,16 +147,17 @@ export async function executeNexusCapabilityNodes(params: {
         const res = await runIncrementalResearch({
           db: params.db,
           workspaceId: params.workspaceId,
+          requestedBy: params.userId,
           segment: "general",
           query: params.objective,
           city: "Global",
           limit: 10,
         });
-        nodeStatus = res.apifyRunTriggered ? "waiting_provider" : "blocked";
-        summary = res.apifyRunTriggered
-          ? `Research submitted; results not yet ingested: ${res.message}`
-          : `Research not executed: ${res.message}`;
-        stepCost = res.apifyRunTriggered ? step.estimatedCostCents : 0;
+        nodeStatus = res.apifyRunTriggered && res.runId ? "waiting_provider" : "succeeded";
+        requestId = res.runId ?? null;
+        providerModel = res.runId ? "apify/google-search-scraper" : null;
+        summary = res.message;
+        stepCost = nodeStatus === "waiting_provider" ? step.estimatedCostCents : 0;
       } else if (step.capabilityId === "ltx_video") {
         const res = await runLtxStudioRender({
           prompt: params.objective,
@@ -186,9 +190,54 @@ export async function executeNexusCapabilityNodes(params: {
         stepCost = step.estimatedCostCents;
         summary = "Framer handoff submitted; publication not verified.";
       } else if (step.capabilityId === "ghl_crm") {
-        nodeStatus = "blocked";
+        const { data: prepared, error: prepareError } = await params.db.rpc(
+          "prepare_commercial_drafts",
+          {
+            p_workspace: params.workspaceId,
+            p_actor: params.userId,
+            p_limit: 3,
+          },
+        );
+        if (prepareError || !prepared)
+          throw new Error("Approved outreach drafts could not be prepared");
+        const created = Number(prepared.created ?? 0);
         summary =
-          "No outreach sent or queued. Use the individual message approval flow in Studio Console Queue.";
+          created > 0
+            ? `Prepared ${created} evidence-backed outreach draft(s) in the owner review queue. No message was sent; review and approve each draft in Queue.`
+            : "No eligible prospect/demonstration pair is ready for a draft. No outreach was sent.";
+        nodeStatus = "succeeded";
+        stepCost = 0;
+      } else if (step.capabilityId === "stripe_billing") {
+        const result = await reconcileWorkspaceStripeCheckouts(params.db, params.workspaceId);
+        summary = `Checked ${result.checked} saved checkout(s); ${result.inserted} payment(s) fulfilled; ${result.needsReview} require manual review. No new charge or refund was created.`;
+        nodeStatus = "succeeded";
+        stepCost = 0;
+      } else if (step.capabilityId === "n8n_workflows") {
+        const text = params.objective.toLowerCase();
+        const kind: N8nJobKind = /research|market|competitor/.test(text)
+          ? "research.run"
+          : /draft|email|outreach|reply/.test(text)
+            ? "message.draft"
+            : /payment|billing|stripe|reconcil/.test(text)
+              ? "payments.reconcile"
+              : "prospect.score";
+        const dispatch = await dispatchN8nJob({
+          db: params.db,
+          workspaceId: params.workspaceId,
+          kind,
+          idempotencyKey: `nexus:${params.graphId ?? "direct"}:${step.stepOrder}:${kind}`,
+          input: { objective: params.objective.slice(0, 2000), source: "nexus_approved_execution" },
+        });
+        if (!dispatch.dispatched || !dispatch.jobId) {
+          summary = `Background workflow was not dispatched: ${dispatch.reason ?? "provider_unavailable"}.`;
+          nodeStatus = "blocked";
+        } else {
+          summary = `Dispatched allowlisted ${kind} job ${dispatch.jobId}. Waiting for its signed n8n completion callback; no downstream step has run.`;
+          nodeStatus = "waiting_provider";
+          requestId = dispatch.jobId;
+          providerModel = kind;
+        }
+        stepCost = 0;
       } else if (step.capabilityId === "deterministic_engine") {
         const evidence = await readMuseBusinessSnapshot(
           params.db,
@@ -278,40 +327,30 @@ export async function runNexusOrchestration(params: {
   }
 
   const promise = (async (): Promise<NexusExecutionOutcome> => {
-    const plan = buildNexusTaskPlan(params.objective);
+    const planning =
+      params.mode === "ASK"
+        ? null
+        : await planNexusObjective({
+            db: params.db,
+            workspaceId: params.workspaceId,
+            userId: params.userId,
+            objective: params.objective,
+          });
+    const plan = planning?.plan ?? buildNexusTaskPlan(params.objective);
 
-    // PLAN mode returns structured plan without initiating external actions.
+    // PLAN mode returns the model-validated allowlisted plan without executing it.
     if (params.mode === "PLAN") {
-      const ai = await executeIntelligentTask({
-        db: params.db,
-        workspaceId: params.workspaceId,
-        userId: params.userId,
-        agentId: "trinity_ceo",
-        taskCategory: "strategic_reasoning",
-        routingMode: "balanced",
-        instructions:
-          "You are MUSE, the personal executive assistant of Trinity AI. Develop a concise, structured execution plan using the provided Company Context and Proposed Steps. Do not execute external actions. Never invent numbers not in context.",
-        prompt: `Context:\n${params.businessContext}\n\nProposed Steps:\n${plan.steps.map((s) => `${s.stepOrder}. [${s.capabilityId}] ${s.description}`).join("\n")}\n\nObjective: ${params.objective}`,
-        cacheNamespace: "muse_plan",
-        cacheKey: JSON.stringify([
-          "plan-v2",
-          params.userId,
-          params.objective,
-          params.businessContext,
-        ]),
-      });
-
       return {
         graphId: null,
         mode: "PLAN",
         status: "planned",
-        answer: ai.text,
+        answer: planning?.summary ?? "NEXUS prepared a safe plan from the capability registry.",
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,
         requiresApproval: plan.requiresApproval,
-        modelId: ai.modelId,
-        provider: ai.provider,
-        cacheHit: ai.cacheHit,
+        modelId: planning?.modelId ?? "deterministic_fallback",
+        provider: planning?.provider ?? "nexus",
+        cacheHit: planning?.cacheHit ?? false,
       };
     }
 
@@ -377,9 +416,9 @@ export async function runNexusOrchestration(params: {
         steps: plan.steps,
         estimatedCostCents: plan.totalEstimatedCostCents,
         requiresApproval: true,
-        modelId: "deterministic_engine",
-        provider: "nexus",
-        cacheHit: false,
+        modelId: planning?.modelId ?? "deterministic_fallback",
+        provider: planning?.provider ?? "nexus",
+        cacheHit: planning?.cacheHit ?? false,
       };
     }
 

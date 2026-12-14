@@ -26,10 +26,10 @@ export function SiteHeader() {
         </nav>
         <div className="flex items-center gap-3">
           <Link
-            to="/start"
+            to="/auth"
             className="hidden rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-widest text-primary-foreground transition hover:bg-primary-glow sm:inline-flex"
           >
-            Start creating
+            Open Trinity
           </Link>
           <button
             className="md:hidden"
@@ -47,7 +47,7 @@ export function SiteHeader() {
         >
           {[
             ...navLinks,
-            { to: "/start", label: "Start creating" } as const,
+            { to: "/auth", label: "Open Trinity" } as const,
             { to: "/contact", label: "Contact" } as const,
           ].map((l) => (
             <Link

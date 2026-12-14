@@ -11,7 +11,7 @@ export const Route = createFileRoute("/about")({
       {
         name: "description",
         content:
-          "Trinity AI is built by Trinity AD, combining a world-class creative agency with advanced AI production.",
+          "Trinity AI is the business operating system built by Trinity AD: one assistant coordinating growth, sales, marketing, customer relationships and operations.",
       },
       { property: "og:title", content: "About — Trinity AI" },
       {
@@ -26,9 +26,9 @@ export const Route = createFileRoute("/about")({
 });
 
 const values = [
-  ["Agency thinking", "Every output starts with strategy, not a prompt."],
-  ["Cinematic craft", "We hold AI work to the standard of real productions."],
-  ["Your brand, always", "Trinity DNA keeps every asset unmistakably yours."],
+  ["Business outcomes", "Every action starts with a measurable business objective."],
+  ["Evidence over assumptions", "Trinity distinguishes verified facts from recommendations."],
+  ["Human control", "Important external actions stay behind clear owner approval."],
 ];
 
 function About() {
@@ -37,8 +37,8 @@ function About() {
       <PageHero
         eyebrow="About Trinity"
         title="Born in an agency."
-        accent="Built for everyone."
-        text="Trinity AI comes from Trinity AD, a creative agency that tells stories for brands. We built the platform we wanted for ourselves, then opened it to the world."
+        accent="Built to run business."
+        text="Trinity AI comes from Trinity AD, a creative agency with two decades of advertising experience. We turned the operating discipline behind great campaigns into one intelligent business assistant and a coordinated AI workforce."
         image={{ url: founder.url, alt: "Creative director portrait on set" }}
         timecode="03:45:11:02"
       />
@@ -50,7 +50,7 @@ function About() {
           className="aspect-[4/5] w-full rounded-2xl border border-border object-cover grayscale"
         />
         <div>
-          <SectionHead eyebrow="What we believe" title="Ordinary is" accent="the enemy." />
+          <SectionHead eyebrow="What we believe" title="Complexity is" accent="the enemy." />
           <div className="mt-10 space-y-8">
             {values.map(([t, d]) => (
               <div key={t} className="border-l-2 border-primary pl-6">

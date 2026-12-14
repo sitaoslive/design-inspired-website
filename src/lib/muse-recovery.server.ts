@@ -7,6 +7,7 @@ import {
   getLtxGenerationStatus,
 } from "@/services/external-adapters.server";
 import { checkRateLimitEdge } from "@/lib/rate-limit.server";
+import { syncApifyResearchRun } from "@/services/research.server";
 import { requireWorkspaceMember } from "@/services/supabase-console.server";
 import { executeNexusCapabilityNodes, finishNexusGraph } from "@/services/nexus.server";
 
@@ -41,7 +42,50 @@ export async function checkNexusProviderResult(graphId: string, nodeId: string) 
   let observation;
   if (n.capability_id === "ltx_video")
     observation = normalizeProviderObservation(await getLtxGenerationStatus(n.provider_request_id));
-  else if (n.capability_id === "fal_image" && n.provider_model_id === "fal-ai/flux/schnell") {
+  else if (n.capability_id === "apify_research") {
+    const result = await syncApifyResearchRun({
+      db: ctx.db,
+      workspaceId: ctx.workspaceId,
+      runId: n.provider_request_id,
+    });
+    observation = {
+      state:
+        result.status === "succeeded"
+          ? "result_available"
+          : result.status === "failed"
+            ? "provider_failed"
+            : "pending",
+      providerStatus: result.providerStatus,
+      resultUrl: null,
+      recordsIngested: result.recordsIngested,
+    };
+  } else if (n.capability_id === "n8n_workflows") {
+    const { data: job, error: jobError } = await ctx.db
+      .from("jobs")
+      .select("status,output,last_error,kind")
+      .eq("id", n.provider_request_id)
+      .eq("workspace_id", ctx.workspaceId)
+      .maybeSingle();
+    if (jobError || !job) throw new Error("Background workflow job unavailable");
+    const state =
+      job.status === "succeeded"
+        ? "result_available"
+        : job.status === "failed"
+          ? "provider_failed"
+          : "pending";
+    observation = {
+      state,
+      providerStatus: String(job.status).toUpperCase(),
+      resultUrl: null,
+      jobKind: String(job.kind),
+      ...(job.status === "succeeded"
+        ? { resultSummary: JSON.stringify(job.output ?? {}).slice(0, 1000) }
+        : {}),
+      ...(job.status === "failed"
+        ? { errorCode: String(job.last_error ?? "n8n_failed").slice(0, 120) }
+        : {}),
+    };
+  } else if (n.capability_id === "fal_image" && n.provider_model_id === "fal-ai/flux/schnell") {
     const status = await getFalRequestStatus(n.provider_model_id, n.provider_request_id);
     const r =
       status && typeof status === "object" && "status" in status && status.status === "COMPLETED"

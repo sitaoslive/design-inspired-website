@@ -2,23 +2,23 @@ import { createFileRoute } from "@tanstack/react-router";
 import director from "@/assets/director.jpg.asset.json";
 import { PageHero } from "@/components/site/ui";
 import { FinalCta } from "@/components/site/FinalCta";
-import { studios } from "@/lib/site-content";
+import { businessDepartments } from "@/lib/site-content";
 
 export const Route = createFileRoute("/studios")({
   component: Studios,
   head: () => ({
     meta: [
-      { title: "AI Studios — Trinity AI" },
+      { title: "AI Workforce — Trinity AI" },
       {
         name: "description",
         content:
-          "Eight AI creative studios for cinema, images, websites, campaigns, social, sound and 3D.",
+          "A coordinated AI workforce that manages business priorities and calls specialist capabilities only when they are needed.",
       },
-      { property: "og:title", content: "AI Studios — Trinity AI" },
+      { property: "og:title", content: "AI Workforce — Trinity AI" },
       {
         property: "og:description",
         content:
-          "Eight AI creative studios for cinema, images, websites, campaigns, social, sound and 3D.",
+          "One assistant coordinates strategy, sales, marketing, customer experience, finance, operations, research and creative production.",
       },
       { property: "og:url", content: "/studios" },
     ],
@@ -30,16 +30,16 @@ function Studios() {
   return (
     <>
       <PageHero
-        eyebrow="AI Studios"
-        title="Every discipline."
-        accent="One studio floor."
-        text="Each studio is a specialist. Together they work like a full agency, briefed by the AI Creative Director and guided by your Trinity DNA."
-        image={{ url: director.url, alt: "AI Creative Director studio floor" }}
+        eyebrow="The AI workforce"
+        title="One intelligence."
+        accent="Many capabilities."
+        text="MUSE is the only assistant customers need to talk to. Behind the scenes, NEXUS coordinates specialist business agents and production capabilities according to the objective, permissions and verified integrations."
+        image={{ url: director.url, alt: "Trinity AI business command centre" }}
         timecode="01:12:04:08"
       />
       <section className="mx-auto max-w-7xl px-5 py-20">
         <div className="divide-y divide-border border-y border-border">
-          {studios.map((s, i) => (
+          {businessDepartments.map((s, i) => (
             <article
               key={s.name}
               className="group grid gap-4 py-10 md:grid-cols-[120px_1fr_1.2fr] md:items-baseline"

@@ -7,7 +7,7 @@ import { faqs } from "@/lib/site-content";
 import { formatPrice, plansQuery } from "@/lib/plans";
 
 const desc =
-  "Spark, Director and Studio plans for AI creative production from $49 a month, plus custom Enterprise.";
+  "Trinity AI plans provide access to the business workspace and its coordinated AI capabilities. Provider usage and integration access depend on the enabled plan and verified connections.";
 
 export const Route = createFileRoute("/pricing")({
   loader: ({ context }) => context.queryClient.ensureQueryData(plansQuery),
@@ -38,9 +38,9 @@ function Pricing() {
     <>
       <PageHero
         eyebrow="Pricing"
-        title="Pick your level"
-        accent="of wow."
-        text="Every plan includes monthly creative credits and your Trinity DNA. Create your account, pick a plan and start your first project."
+        title="Choose your access"
+        accent="to Trinity."
+        text="Choose the access level that fits your business. MUSE is your single interface; specialist capabilities work behind the scenes. Review each plan’s current limits and included usage before subscribing."
       />
       <section className="mx-auto grid max-w-7xl gap-4 px-5 py-20 md:grid-cols-3">
         {plans.map((p) => (

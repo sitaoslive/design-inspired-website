@@ -4,8 +4,20 @@ import type { PlannedTaskStep } from "@/domain/capability-registry";
 import { executeNexusCapabilityNodes } from "@/services/nexus.server";
 import { executeIntelligentTask } from "@/services/trinity-intelligence.server";
 import { runLtxStudioRender } from "@/services/external-adapters.server";
+import { reconcileWorkspaceStripeCheckouts } from "@/services/stripe.server";
+import { dispatchN8nJob } from "@/services/n8n.server";
 
 vi.mock("@/services/trinity-intelligence.server", () => ({ executeIntelligentTask: vi.fn() }));
+vi.mock("@/services/stripe.server", () => ({
+  reconcileWorkspaceStripeCheckouts: vi.fn(async () => ({
+    checked: 0,
+    inserted: 0,
+    needsReview: 0,
+  })),
+}));
+vi.mock("@/services/n8n.server", () => ({
+  dispatchN8nJob: vi.fn(async () => ({ jobId: "job-test-1", dispatched: true })),
+}));
 vi.mock("@/services/external-adapters.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/services/external-adapters.server")>()),
   runLtxStudioRender: vi.fn(async () => ({ id: "test-render" })),
@@ -33,12 +45,17 @@ const run = (steps: PlannedTaskStep[]) =>
   });
 describe("Nexus execution truthfulness", () => {
   beforeEach(() => vi.clearAllMocks());
-  it("does not substitute inference for unsupported billing or unknown actions", async () => {
-    for (const id of ["stripe_billing", "not_a_capability"]) {
-      const result = await run([step(id, 1), step("neokens_inference", 2)]);
-      expect(result.reports).toHaveLength(1);
-      expect(result.reports[0]?.status).toBe("blocked");
-    }
+  it("reconciles saved Stripe checkouts without falling back to inference", async () => {
+    const result = await run([step("stripe_billing", 1)]);
+    expect(reconcileWorkspaceStripeCheckouts).toHaveBeenCalledWith(db, "test-workspace");
+    expect(result.reports[0]?.status).toBe("succeeded");
+    expect(result.reports[0]?.summary).toContain("No new charge or refund was created");
+    expect(executeIntelligentTask).not.toHaveBeenCalled();
+  });
+  it("does not substitute inference for an unknown action", async () => {
+    const result = await run([step("not_a_capability", 1), step("neokens_inference", 2)]);
+    expect(result.reports).toHaveLength(1);
+    expect(result.reports[0]?.status).toBe("blocked");
     expect(executeIntelligentTask).not.toHaveBeenCalled();
   });
   it("does not mark a submitted render completed or execute later dependencies", async () => {
@@ -48,9 +65,11 @@ describe("Nexus execution truthfulness", () => {
     expect(result.reports[0]?.status).toBe("waiting_provider");
     expect(executeIntelligentTask).not.toHaveBeenCalled();
   });
-  it("never claims outreach was queued when no send operation ran", async () => {
-    const result = await run([step("ghl_crm", 1)]);
-    expect(result.reports[0]?.status).toBe("blocked");
-    expect(result.reports[0]?.summary).toContain("No outreach sent or queued");
+  it("waits for the signed n8n callback before continuing dependent work", async () => {
+    const result = await run([step("n8n_workflows", 1), step("neokens_inference", 2)]);
+    expect(dispatchN8nJob).toHaveBeenCalledTimes(1);
+    expect(result.reports).toHaveLength(1);
+    expect(result.reports[0]?.status).toBe("waiting_provider");
+    expect(executeIntelligentTask).not.toHaveBeenCalled();
   });
 });
