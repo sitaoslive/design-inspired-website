@@ -86,6 +86,10 @@ function withSecurityHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === "/api/v1/webhooks/meta") {
+        const { handleMetaWebhook } = await import("./services/meta-channel.server");
+        return withSecurityHeaders(await handleMetaWebhook(request));
+      }
       if (new URL(request.url).pathname === "/api/v1/internal/nexus-worker") {
         if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
         const { authenticateCronRequest } = await import("./integrations/supabase/cron-auth");
@@ -97,9 +101,10 @@ export default {
           import("./services/content-sprint-worker.server").then((m) => m.runContentSprintTick()),
           import("./services/social-worker.server").then((m) => m.runSocialWorkerTick()),
           import("./services/instagram-insights.server").then((m) => m.runInstagramInsightsTick()),
+          import("./services/channel-sales-worker.server").then((m) => m.runChannelSalesTick()),
         ]);
         const outcomes = Object.fromEntries(
-          ["nexus", "contentSprint", "social", "instagramInsights"].map((name, index) => {
+          ["nexus", "contentSprint", "social", "instagramInsights", "channelSales"].map((name, index) => {
             const result = tasks[index];
             return [
               name,

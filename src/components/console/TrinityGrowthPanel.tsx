@@ -4,6 +4,7 @@ import { useState } from "react";
 import { TrinityInboundPanel } from "./TrinityInboundPanel";
 import { TrinitySocialPanel } from "./TrinitySocialPanel";
 import { InstagramInsightsPanel } from "./InstagramInsightsPanel";
+import { ChannelSalesPanel } from "./ChannelSalesPanel";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
 import {
@@ -126,6 +127,7 @@ export function TrinityGrowthPanel() {
       {data?.binding === "bound" && (
         <>
           <TrinityInboundPanel />
+          <ChannelSalesPanel />
           <InstagramInsightsPanel />
           <TrinitySocialPanel />
           <details className="rounded-xl border border-border p-4 space-y-3">

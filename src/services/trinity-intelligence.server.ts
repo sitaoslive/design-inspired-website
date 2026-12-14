@@ -290,7 +290,7 @@ export async function executeIntelligentTask(
       .eq("workspace_id", billingWorkspaceId);
     if (registryError) throw new Error("AI model registry unavailable");
     if (rows && rows.length > 0) {
-      registryModels = rows.map((r) => ({
+      registryModels = rows.filter(r => !cappedSocial || (r.last_pricing_verified_at && r.designation !== 'none' && (r.max_output == null || Number(r.max_output) >= params.maxOutputTokens!))).map((r) => ({
         provider: String(r.provider),
         modelId: String(r.model_id),
         displayName: String(r.display_name),
@@ -376,6 +376,9 @@ export async function executeIntelligentTask(
   const routed = await runRegistryRoutedText({
     db: params.db,
     workspaceId: billingWorkspaceId,
+    requestId,
+    agentId: params.agentId,
+    preReserved: Boolean(reservationId),
     models: registryModels,
     requirements,
     mode,
@@ -397,12 +400,10 @@ export async function executeIntelligentTask(
   const actualModel = registryModels.find(
     (m) => m.provider === usedProvider && m.modelId === usedModel,
   );
-  const estCost = actualModel
-    ? estimateModelCostCents(inputTokens, outputTokens, actualModel)
-    : null;
+  const estCost = routed.accountedCostCents ?? (actualModel ? estimateModelCostCents(inputTokens, outputTokens, actualModel) : null);
 
   if (params.db && (billingWorkspaceId || params.userId)) {
-    const usageWrite = await params.db.from("ai_execution_logs").insert({
+    const usageWrite = routed.accountedCostCents === null ? await params.db.from("ai_execution_logs").insert({
       request_id: requestId,
       workspace_id: billingWorkspaceId ?? null,
       user_id: params.userId ?? null,
@@ -420,7 +421,7 @@ export async function executeIntelligentTask(
       latency_ms: latencyMs,
       status,
       cache_hit: false,
-    });
+    }) : { error: null };
     if (reservationId) {
       if (usageWrite.error)
         throw new Error("Usage accounting requires reconciliation; reservation retained");
