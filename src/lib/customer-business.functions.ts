@@ -66,7 +66,16 @@ export const createCustomerBusinessGoalFn = createServerFn({ method: "POST" })
       priority: z.enum(["low", "normal", "high", "urgent"]).default("normal"),
     }),
   )
-  .handler(async ({ data }) => createCustomerBusinessGoal(data));
+  .handler(async ({ data }) =>
+    createCustomerBusinessGoal({
+      title: data.title,
+      description: data.description,
+      metric: data.metric,
+      priority: data.priority,
+      ...(data.targetValue === undefined ? {} : { targetValue: data.targetValue }),
+      ...(data.dueDate === undefined ? {} : { dueDate: data.dueDate }),
+    }),
+  );
 
 export const sendCustomerBusinessMessageFn = createServerFn({ method: "POST" })
   .inputValidator(
@@ -75,7 +84,12 @@ export const sendCustomerBusinessMessageFn = createServerFn({ method: "POST" })
       conversationId: z.string().uuid().optional(),
     }),
   )
-  .handler(async ({ data }) => sendCustomerBusinessMessage(data));
+  .handler(async ({ data }) =>
+    sendCustomerBusinessMessage({
+      message: data.message,
+      ...(data.conversationId === undefined ? {} : { conversationId: data.conversationId }),
+    }),
+  );
 
 export const updateCustomerBusinessTaskFn = createServerFn({ method: "POST" })
   .inputValidator(

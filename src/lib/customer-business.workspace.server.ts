@@ -1,5 +1,6 @@
 import {
   type BusinessConnectionStatus,
+  type CustomerBusinessMessage,
   type BusinessConnectorKey,
   type CustomerBusinessProfile,
   type CustomerBusinessProfileInput,
@@ -18,6 +19,10 @@ import {
   mapProfile,
   mapTask,
 } from "./customer-business.mapping";
+
+function readString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
 
 export async function appendActivity(
   db: ReturnType<typeof getConsoleAdminClient>,
