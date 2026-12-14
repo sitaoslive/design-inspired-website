@@ -1,3 +1,4 @@
+import { QuickCommercePanel } from "@/components/console/QuickCommercePanel";
 import { InstagramOperationsPanel } from "@/components/console/InstagramOperationsPanel";
 import { MuseBusinessPanel } from "@/components/console/MuseBusinessPanel";
 import { NexusExecutionPanel } from "@/components/console/NexusExecutionPanel";
@@ -444,6 +445,7 @@ function TrinityAssistantPage() {
         </div>
       </div>
 
+      <QuickCommercePanel />
       <InstagramOperationsPanel />
       <MuseGmailPanel />
     </div>
