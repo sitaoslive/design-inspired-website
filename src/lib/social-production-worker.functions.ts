@@ -14,6 +14,7 @@ export const queueSocialProductionFn = createServerFn({ method: "POST" })
         assetIndex: z.number().int().min(0).max(5),
         maxCredits: z.number().int().positive().max(100000),
         assemblePicture: z.boolean().optional(),
+        finishAudio: z.boolean().optional(),
         confirmed: z.literal(true),
       })
       .parse(d),

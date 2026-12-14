@@ -26,6 +26,7 @@ export function SocialBatchPanel({
 }) {
   const [confirmed, setConfirmed] = useState(false);
   const [assemblePicture, setAssemblePicture] = useState(false);
+  const [finishAudio, setFinishAudio] = useState(false);
   const [batchId, setBatchId] = useState<string>();
   const progress = useQuery({
     queryKey: ["social-production-batch", batchId],
@@ -52,7 +53,7 @@ export function SocialBatchPanel({
         {images} image/keyframe jobs · {motion} motion jobs · up to {total} studio credits. Visual
         QA uses the configured shared cash budget. Stops on failed QA or ambiguous provider
         response. Optional picture assembly adds configured cash-budgeted editing and frame
-        inspection. It does not publish, add audio or typeset overlays.
+        inspection. Optional soundtrack adds voiceover and original music. No automatic publishing or typography.
       </p>
       {motion > 0 && (
         <label className="flex gap-2 mt-2">
@@ -61,6 +62,7 @@ export function SocialBatchPanel({
             checked={assemblePicture}
             onChange={(e) => {
               setAssemblePicture(e.target.checked);
+              if (!e.target.checked) setFinishAudio(false);
               setConfirmed(false);
             }}
           />
@@ -68,6 +70,7 @@ export function SocialBatchPanel({
           frames (additional configured cash cost).
         </label>
       )}
+      {assemblePicture && <label className="flex gap-2 mt-2"><input type="checkbox" checked={finishAudio} onChange={e => { setFinishAudio(e.target.checked); setConfirmed(false); }} />Generate synchronized narration and music with approved voice and commercial rights (additional configured cash cost).</label>}
       <label className="flex gap-2 mt-2">
         <input
           type="checkbox"
@@ -91,6 +94,7 @@ export function SocialBatchPanel({
                 assetIndex,
                 maxCredits: total,
                 assemblePicture,
+                finishAudio,
                 confirmed: true,
               },
               headers: await getConsoleAuthHeaders(),
@@ -112,7 +116,7 @@ export function SocialBatchPanel({
             {progress.data.status} · {progress.data.phase} · step{" "}
             {progress.data.phase === "assemble"
               ? progress.data.pictureStep + 1
-              : progress.data.cursor + 1}
+              : progress.data.phase === "audio" ? progress.data.audioStep + 1 : progress.data.cursor + 1}
           </p>
           {progress.data.error && <p role="alert">{progress.data.error}</p>}
           {progress.data.pictureUrl && (
@@ -122,7 +126,7 @@ export function SocialBatchPanel({
               rel="noreferrer"
               className="text-primary underline"
             >
-              Review silent picture master (not ready to publish)
+              {progress.data.finishAudio ? "Review audiovisual candidate (not ready to publish)" : "Review silent picture master (not ready to publish)"}
             </a>
           )}
         </div>

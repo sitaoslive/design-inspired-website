@@ -24,7 +24,7 @@ import { readProviderRequestId } from "@/domain/provider-observation";
 import { inspectRenderedSamples } from "./rendered-quality.server";
 
 type Asset = Exclude<SocialPackage["assets"][number], { format: "instagram_carousel" }>;
-type Context = {
+export type PictureContext = {
   db: SupabaseClient;
   userId: string;
   batchId: string;
@@ -46,7 +46,7 @@ export function pictureMasterCosts() {
   return { compose: values[0]!, metadata: values[1]!, middle: values[2]! };
 }
 
-async function utility(ctx: Context, model: string, input: Record<string, unknown>, cents: number) {
+export async function runPictureUtility(ctx: PictureContext, model: string, input: Record<string, unknown>, cents: number) {
   const { db, userId, batchId } = ctx;
   const id = await socialImageJobId({
     userId,
@@ -139,7 +139,7 @@ async function utility(ctx: Context, model: string, input: Record<string, unknow
   }
 }
 
-export async function advancePictureMaster(ctx: Context, asset: Asset, step: number) {
+export async function advancePictureMaster(ctx: PictureContext, asset: Asset, step: number) {
   const costs = pictureMasterCosts();
   const clips = await Promise.all(
     socialMotionUnits(asset).map(async (unit) => {
@@ -168,13 +168,13 @@ export async function advancePictureMaster(ctx: Context, asset: Asset, step: num
     }),
   );
   const composition = pictureComposition(clips, asset.durationMs);
-  const picture = await utility(ctx, PICTURE_COMPOSE_MODEL, composition, costs.compose);
+  const picture = await runPictureUtility(ctx, PICTURE_COMPOSE_MODEL, composition, costs.compose);
   if (picture.status === "pending") return { step: 0, status: "pending" as const };
   const url = trustedFalMediaUrl(
     z.object({ video_url: z.string().url() }).parse(picture.raw).video_url,
   );
   if (step < 1) return { step: 1, status: "advance" as const };
-  const metadata = await utility(
+  const metadata = await runPictureUtility(
     ctx,
     PICTURE_METADATA_MODEL,
     { media_url: url, extract_frames: true },
@@ -183,7 +183,7 @@ export async function advancePictureMaster(ctx: Context, asset: Asset, step: num
   if (metadata.status === "pending") return { step: 1, status: "pending" as const };
   const details = verifyPictureMetadata(metadata.raw, asset.durationMs);
   if (step < 2) return { step: 2, status: "advance" as const };
-  const middle = await utility(
+  const middle = await runPictureUtility(
     ctx,
     PICTURE_MIDDLE_MODEL,
     { video_url: url, frame_type: "middle" },
