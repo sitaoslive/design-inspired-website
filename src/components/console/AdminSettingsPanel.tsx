@@ -1,7 +1,7 @@
 import {useState,type FormEvent} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {getConsoleAuthHeaders} from "@/lib/console-client";
-import {getAdminSettingsFn,saveAdminOfferFn,saveAdminPlanFn,saveAdminWorkspaceFn} from "@/lib/admin-settings.functions";
+import {getAdminSettingsFn,saveAdminOfferFn,saveAdminPlanFn,saveAdminWorkspaceFn,saveCustomerAccessFn} from "@/lib/admin-settings.functions";
 
 type Settings=Awaited<ReturnType<typeof getAdminSettingsFn>>;
 type Offer=Settings["offers"][number];
@@ -47,6 +47,18 @@ function PlanEditor({plan,enabled,onSaved}:{plan:Plan;enabled:boolean;onSaved:()
   </fieldset>{save.isError&&<p role="alert" className="text-xs text-destructive">{save.error.message}</p>}{save.isSuccess&&<p role="status" className="text-xs text-primary">Public plan details saved.</p>}</form>
  </details>;
 }
+function CustomerAccessEditor(){
+ const save=useMutation({mutationFn:async(f:FormData)=>saveCustomerAccessFn({headers:await getConsoleAuthHeaders(),data:{userId:value(f,"user"),planSlug:value(f,"plan") as "spark"|"director"|"studio",days:Number(value(f,"days")),reason:value(f,"reason"),revoke:value(f,"action")==="revoke"}})});
+ return <details className="rounded-xl border border-border p-3"><summary className="cursor-pointer font-semibold">Manage customer access</summary><form onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="mt-3 space-y-3">
+ <p className="text-xs text-muted-foreground">Manual access is for authorized trials or managed customers. It does not record a payment or grant generation credits.</p>
+ <TextField name="user" label="Customer account ID" initial=""/>
+ <div className="grid gap-3 sm:grid-cols-2"><label className="text-xs">Plan<select name="plan" className={field}><option value="spark">Spark</option><option value="director">Director</option><option value="studio">Studio</option></select></label><TextField name="days" label="Access duration in days (1–365)" initial={30} type="number"/></div>
+ <TextField name="reason" label="Reason for this change" initial=""/>
+ <label className="text-xs">Action<select name="action" className={field}><option value="grant">Grant / update access</option><option value="revoke">Revoke premium access</option></select></label>
+ <button disabled={save.isPending} className={action}>Save access change</button>
+ {save.isSuccess&&<p role="status" className="text-sm text-primary">Customer access updated.</p>}{save.isError&&<p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
+ </form></details>;
+}
 export function AdminSettingsPanel(){
  const qc=useQueryClient();const [open,setOpen]=useState(false);
  const query=useQuery({queryKey:["admin-settings"],queryFn:async()=>getAdminSettingsFn({headers:await getConsoleAuthHeaders()}),enabled:open});
@@ -57,6 +69,7 @@ export function AdminSettingsPanel(){
  {open&&<>{query.isPending&&<p role="status">Loading settings…</p>}{query.isError&&<p role="alert" className="text-destructive text-sm">{query.error.message}</p>}{d&&<>
   <form key={JSON.stringify(d.workspace)} onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget));}} className="rounded-xl border border-border p-3 space-y-3"><h4 className="font-semibold">Daily operations</h4><div className="grid gap-3 sm:grid-cols-3"><TextField name="name" label="Workspace name" initial={d.workspace.name}/><TextField name="demos" label="Daily demo cap (1–5)" initial={d.workspace.dailyDemoQuota} type="number"/><TextField name="sends" label="Daily send cap (1–20)" initial={d.workspace.dailySendCap} type="number"/></div><p className="text-xs text-muted-foreground">Timezone: {d.workspace.timezone}. Daily limits remain bounded by the current safety policy.</p><button disabled={save.isPending} className={action}>Save daily settings</button>{save.isError&&<p role="alert" className="text-xs text-destructive">{save.error.message}</p>}{save.isSuccess&&<p role="status" className="text-xs text-primary">Saved.</p>}</form>
   {!d.canEditCatalogue&&<p className="rounded-lg border border-border p-3 text-sm">The catalogue is shared across the platform. Set TRINITY_PLATFORM_OWNER_USER_ID to your authenticated owner user ID in server secrets to enable global pricing edits.</p>}
+  {d.canEditCatalogue&&<CustomerAccessEditor/>}
   <h4 className="font-semibold">Agency services</h4><OfferEditor enabled={d.canEditCatalogue} onSaved={refresh}/>{d.offers.map(o=><OfferEditor key={JSON.stringify(o)} offer={o} enabled={d.canEditCatalogue} onSaved={refresh}/>)}
   <h4 className="font-semibold">Customer plans</h4><p className="text-xs text-muted-foreground">These edits update published pricing and descriptions, not Stripe subscription billing or entitlement policy.</p>{d.plans.map(p=><PlanEditor key={JSON.stringify(p)} plan={p} enabled={d.canEditCatalogue} onSaved={refresh}/>)}
  </>}</>}
