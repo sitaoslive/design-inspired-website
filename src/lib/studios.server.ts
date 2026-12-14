@@ -629,30 +629,31 @@ export async function uploadBrandMaterial(input: {
   fileName: string;
   mimeType: string;
   base64Data: string;
+  brandId?:string|undefined;
 }): Promise<{ ok: boolean; path: string; note: string }> {
   const userId = await requireCustomerUserId();
   if (!ALLOWED_BRAND_MIME.has(input.mimeType)) {
     throw new Error("Unsupported file type. Upload PNG, JPG, WEBP, or PDF.");
   }
+  if(input.base64Data.length>6990508||!/^[A-Za-z0-9+/]+={0,2}$/.test(input.base64Data)||input.base64Data.length%4!==0)throw new Error("Invalid file data or file exceeds 5 MB");
   const bytes = Buffer.from(input.base64Data, "base64");
   if (bytes.byteLength === 0 || bytes.byteLength > 5 * 1024 * 1024) {
     throw new Error("File size must be between 1 byte and 5 MB.");
   }
 
+  const matches = input.mimeType==="image/png"?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):input.mimeType==="image/jpeg"?bytes.subarray(0,3).equals(Buffer.from([255,216,255])):input.mimeType==="image/webp"?bytes.subarray(0,4).toString()==="RIFF"&&bytes.subarray(8,12).toString()==="WEBP":bytes.subarray(0,5).toString()==="%PDF-";
+  if(!matches)throw new Error("File contents do not match the selected file type");
   const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
-  const storagePath = `${userId}/${Date.now()}_${safeName}`;
   const db = getConsoleAdminClient();
+  if(input.brandId){const {data,error}=await db.from("customer_brands").select("id").eq("id",input.brandId).eq("user_id",userId).single();if(error||!data)throw new Error("Brand unavailable");}
+  const storagePath = `${userId}/${input.brandId??"primary"}/${crypto.randomUUID()}_${safeName}`;
 
   const { error } = await db.storage
     .from("brand-materials")
     .upload(storagePath, bytes, { contentType: input.mimeType, upsert: false });
 
   if (error) {
-    return {
-      ok: false,
-      path: storagePath,
-      note: `Recorded locally (${safeName}); provision private 'brand-materials' bucket in Supabase Storage to persist binary files (${error.message}).`,
-    };
+    throw new Error("File could not be saved to private storage. Check brand-materials bucket configuration.");
   }
 
   return {
@@ -660,4 +661,23 @@ export async function uploadBrandMaterial(input: {
     path: storagePath,
     note: `Uploaded ${safeName} to private Brand DNA storage.`,
   };
+}
+
+export async function listBrandMaterials(brandId?:string){
+ const userId=await requireCustomerUserId();
+ const db=getConsoleAdminClient();
+ if(brandId){const {data,error}=await db.from("customer_brands").select("id").eq("id",brandId).eq("user_id",userId).single();if(error||!data)throw new Error("Brand unavailable");}
+ const folders=brandId?[userId+"/"+brandId]:[userId+"/primary",userId];
+ const result:{name:string;url:string}[]=[];
+ for(const folder of folders){
+  const {data,error}=await db.storage.from("brand-materials").list(folder,{limit:100,sortBy:{column:"name",order:"asc"}});
+  if(error)throw new Error("Brand materials unavailable");
+  for(const file of data??[]){
+   if(!file.id||!file.name||file.name.includes("/"))continue;
+   const {data:link,error:linkError}=await db.storage.from("brand-materials").createSignedUrl(folder+"/"+file.name,300);
+   if(linkError||!link?.signedUrl)throw new Error("Could not prepare private file access");
+   result.push({name:file.name.replace(/^[a-f0-9-]{36}_|^\d+_/,""),url:link.signedUrl});
+  }
+ }
+ return result;
 }
