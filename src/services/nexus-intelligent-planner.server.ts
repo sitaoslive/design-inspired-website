@@ -24,6 +24,8 @@ export async function proposeNexusSkillPlan(params: {
       "All external work is approval-gated. Never invent providers, costs, permissions or completed actions.",
       "Do not propose publishing, sending, account changes or purchases. Use draft-only strategy when a requested operation is unsupported.",
       "Only propose rendering when the owner explicitly asks to generate media, not merely to discuss a campaign.",
+      "Only propose Apify when external research is requested; use it before research synthesis. Its budget is an estimate, not a verified provider quote.",
+      "Use commercial_draft_queue only for a request to prepare internal sales drafts, never to send or approve outreach.",
       'Return only JSON: {"skillId":"...", "summary":"...", "steps":[{"capabilityId":"...", "description":"..."}]}.',
     ].join("\n"),
     prompt: JSON.stringify({
@@ -33,7 +35,7 @@ export async function proposeNexusSkillPlan(params: {
     }),
     cacheNamespace: "nexus_skill_plan",
     cacheKey: JSON.stringify([
-      "skills-v1",
+      "skills-v2",
       params.userId,
       params.objective,
       params.businessContext,

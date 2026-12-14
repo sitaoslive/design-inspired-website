@@ -60,6 +60,20 @@ export const TRINITY_SKILLS = [
     goal: "Recorded revenue, costs, risks and missing evidence",
   },
   {
+    id: "market_research",
+    title: "Research a market",
+    agent: "research_director",
+    capabilities: ["deterministic_engine", "apify_research", "neokens_inference"],
+    goal: "Retrieve approved public research, review evidence and synthesize findings without creating unverified leads",
+  },
+  {
+    id: "commercial_draft_queue",
+    title: "Prepare sales outreach drafts",
+    agent: "sales_director",
+    capabilities: ["deterministic_engine", "ghl_crm"],
+    goal: "Prepare at most five reviewable drafts for existing qualified prospects with ready demos; never send",
+  },
+  {
     id: "digital_product",
     title: "Design a low-ticket product",
     agent: "product_director",
@@ -87,6 +101,8 @@ const COST_CENTS: Readonly<Record<string, number>> = {
   neokens_inference: 8,
   fal_image: 35,
   ltx_video: 150,
+  apify_research: 15,
+  ghl_crm: 0,
 };
 
 export function validateSkillPlan(raw: string) {
@@ -125,6 +141,9 @@ export function validateSkillPlan(raw: string) {
     if (!append(step.capabilityId, step.description)) return null;
   }
   if (steps.length < 2) return null;
+  const research = steps.findIndex((step) => step.capabilityId === "apify_research");
+  const synthesis = steps.findIndex((step) => step.capabilityId === "neokens_inference");
+  if (research >= 0 && synthesis >= 0 && synthesis < research) return null;
   return {
     skillId: skill.id,
     summary: parsed.data.summary,

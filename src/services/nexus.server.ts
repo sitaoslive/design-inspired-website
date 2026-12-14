@@ -194,9 +194,17 @@ export async function executeNexusCapabilityNodes(params: {
         stepCost = step.estimatedCostCents;
         summary = "Framer handoff submitted; publication not verified.";
       } else if (step.capabilityId === "ghl_crm") {
-        nodeStatus = "blocked";
-        summary =
-          "No outreach sent or queued. Use the individual message approval flow in Studio Console Queue.";
+        // Only prepare internal drafts through the existing guarded commercial procedure.
+        // Actual sending remains a separately authorized action in the sales queue.
+        const { data, error } = await params.db.rpc("prepare_commercial_drafts", {
+          p_workspace: params.workspaceId,
+          p_actor: params.userId,
+          p_limit: 5,
+        });
+        if (error || !data || !Number.isSafeInteger(data.created)) {
+          throw new Error("configuration_required: commercial draft queue unavailable");
+        }
+        summary = "Prepared " + String(data.created) + " reviewable sales drafts. No outreach sent. Open Studio Console Queue to review.";
       } else if (step.capabilityId === "deterministic_engine") {
         const evidence = await readMuseBusinessSnapshot(
           params.db,
