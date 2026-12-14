@@ -35,6 +35,36 @@ create index if not exists nexus_nodes_recovery_idx
 create index if not exists nexus_graphs_recovery_idx
   on public.nexus_task_graphs(status, lease_expires_at);
 
+create or replace function public.set_nexus_node_lease()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+begin
+  if new.status = 'running' and old.status is distinct from 'running' then
+    new.attempt_count := coalesce(old.attempt_count, 0) + 1;
+    new.started_at := coalesce(old.started_at, now());
+    new.heartbeat_at := now();
+    new.lease_expires_at := now() + interval '5 minutes';
+    new.next_retry_at := null;
+    new.last_error := null;
+  elsif new.status in ('completed','failed','cancelled','waiting_provider') then
+    new.lease_expires_at := null;
+    new.heartbeat_at := now();
+    if new.status in ('completed','failed','cancelled') then
+      new.completed_at := now();
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+drop trigger if exists nexus_node_lease_trigger on public.nexus_task_nodes;
+create trigger nexus_node_lease_trigger
+before update of status on public.nexus_task_nodes
+for each row execute function public.set_nexus_node_lease();
+
 -- Recovery never replays an externally submitted provider job. Such nodes stay
 -- waiting_provider until a provider callback/reconciliation verifies the result.
 create or replace function public.recover_expired_nexus_work(
