@@ -10,7 +10,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { captureCampaignLabels } from "@/lib/campaign-attribution.client";
+import { captureCampaignLabels } from "@/lib/campaign-attribution";
 
 import appCss from "../styles.css?url";
 import { reportRuntimeError } from "../lib/error-reporting";

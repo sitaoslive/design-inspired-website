@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import sound from "@/assets/sound.jpg.asset.json";
 import { CtaLink, PageHero } from "@/components/site/ui";
-import { captureCampaignLabels } from "@/lib/campaign-attribution.client";
+import { captureCampaignLabels } from "@/lib/campaign-attribution";
 import { submitSupportInquiryFn } from "@/lib/studios.functions";
 
 export const Route = createFileRoute("/contact")({
