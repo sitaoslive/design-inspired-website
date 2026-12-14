@@ -12,7 +12,7 @@ export function AcquisitionPanel(){
  const queue=useMutation({mutationFn:async()=>queueAcquisitionFn({headers:await getConsoleAuthHeaders()}),onSuccess:refresh});
  const upload=useMutation({mutationFn:async()=>{
  if(!file||!demoId||file.size>5242880||!file.size)throw new Error("Choose a demo and file up to 5 MB");
- const mime=["image/png","image/jpeg","image/webp","video/mp4"].find(v=>v===file.type) as "image/png"|"image/jpeg"|"image/webp"|"video/mp4"|undefined;if(!mime)throw new Error("Unsupported file");
+ const mime=file.type;if(mime!=="image/png"&&mime!=="image/jpeg"&&mime!=="image/webp"&&mime!=="video/mp4")throw new Error("Unsupported file");
  let binary="";for(const b of new Uint8Array(await file.arrayBuffer()))binary+=String.fromCharCode(b);
  return uploadAcquisitionDemoFn({headers:await getConsoleAuthHeaders(),data:{demoId,mime,base64:btoa(binary),score}});
  },onSuccess:async()=>{setFile(null);setDemoId("");await refresh();}});
