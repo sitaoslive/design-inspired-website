@@ -8,12 +8,13 @@ const on = (key: string) => process.env[key] === "true";
 export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(async () => {
   const ctx = await requirePlatformOwner();
   const hq = await getHqBinding(ctx.db, ctx.workspaceId, ctx.userId).catch(() => "unavailable");
-  const [inbox, orders, posts, models, gateway] = await Promise.all([
+  const [inbox, channels, orders, posts, models, gateway] = await Promise.all([
     ctx.db
       .from("agency_inbound")
       .select("id", { head: true })
       .eq("workspace_id", ctx.workspaceId)
       .limit(1),
+    ctx.db.from("trinity_channel_inbox").select("id", { head: true }).eq("workspace_id", ctx.workspaceId).limit(1),
     ctx.db
       .from("quick_product_orders")
       .select("id", { head: true })
@@ -73,15 +74,20 @@ export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(a
       action: "Apply migrations; set billing workspace, Stripe prices, webhook and checkout mode.",
     },
     {
-      name: "Meta customer inbox",
+      name: "Meta direct-message inbox",
+      ready: on("TRINITY_META_INBOX_ENABLED") && !channels.error && hq === "bound" && env("TRINITY_META_APP_SECRET") && env("TRINITY_META_VERIFY_TOKEN") && env("TRINITY_META_GRAPH_VERSION"),
+      action: "Enable the signed Channel Sales webhook and verify account credentials.",
+    },
+    {
+      name: "Instagram comment concierge / legacy inbox",
       ready:
         !inbox.error &&
         messaging &&
         on("TRINITY_INBOX_ENABLED") &&
         env("TRINITY_META_APP_SECRET") &&
-        env("TRINITY_META_WEBHOOK_VERIFY_TOKEN") &&
+        (on("TRINITY_META_INBOX_ENABLED") ? env("TRINITY_META_VERIFY_TOKEN") : env("TRINITY_META_WEBHOOK_VERIFY_TOKEN")) &&
         env("TRINITY_META_API_VERSION"),
-      action: "Apply inbox migration; connect signed Meta webhook and designated workspace.",
+      action: "Apply inbox migration; configure the designated workspace. When Channel Sales is enabled, this inbox processes comments only.",
     },
     {
       name: "WhatsApp Business",
@@ -93,7 +99,7 @@ export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(a
       ready:
         env("TRINITY_INSTAGRAM_ACCOUNT_ID") &&
         env("TRINITY_INSTAGRAM_ACCESS_TOKEN") &&
-        env("TRINITY_INSTAGRAM_GRAPH_VERSION"),
+        (env("TRINITY_META_GRAPH_VERSION") || env("TRINITY_INSTAGRAM_API_VERSION")),
       action: "Connect owned professional account and check permissions.",
     },
     {
@@ -149,6 +155,6 @@ export const readAgencyReadinessFn = createServerFn({ method: "GET" }).handler(a
   return {
     checks,
     liveCheckout: on("TRINITY_QUICK_ORDERS_LIVE_MODE"),
-    autoReply: on("TRINITY_INBOX_AUTOREPLY_ENABLED"),
+    autoReply: on("TRINITY_META_INBOX_ENABLED") ? on("TRINITY_AUTO_REPLY_ENABLED") && on("TRINITY_META_REPLY_ENABLED") : on("TRINITY_INBOX_AUTOREPLY_ENABLED"),
   };
 });

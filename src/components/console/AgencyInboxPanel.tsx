@@ -23,12 +23,13 @@ export function AgencyInboxPanel() {
     <section className="rounded-2xl border border-primary/30 bg-card p-5 space-y-4">
       <header>
         <p className="eyebrow">— Customer concierge</p>
-        <h2 className="text-2xl font-semibold">Every conversation. One inbox.</h2>
+        <h2 className="text-2xl font-semibold">{query.data?.commentsOnly ? "Instagram comments & historical inbox" : "Customer concierge inbox"}</h2>
         <p className="text-sm text-muted-foreground">
           Review sales, support and exceptional requests across your authorized business channels.
           Uncertain sends are never repeated automatically.
         </p>
       </header>
+      {query.data?.commentsOnly && <p className="text-sm text-muted-foreground">Direct messages use Channel Sales. Public comments require approval; historical direct-message records are read-only to avoid duplicate replies.</p>}
       {query.isError && (
         <p role="alert" className="text-sm text-destructive">
           Inbox unavailable. Verify database migration and account configuration.
@@ -61,7 +62,7 @@ export function AgencyInboxPanel() {
         .map((r) => {
           const id = String(r.id);
           const reply = drafts[id] ?? String(r.reply ?? "");
-          const actionable = r.status === "draft" || r.status === "escalated";
+          const actionable = (r.status === "draft" || r.status === "escalated") && (!query.data?.commentsOnly || r.channel === "instagram_comment");
           return (
             <article
               key={id}

@@ -1,3 +1,4 @@
+import { getHqBinding } from "@/services/trinity-growth.server";
 import { commercialConciergeReply } from "@/domain/concierge-commerce";
 import { activeProducts } from "./quick-orders.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -16,11 +17,18 @@ import {
   safeInstantReply,
 } from "@/domain/agency-inbox";
 
-export async function ingestMetaInbound(db: SupabaseClient, payload: unknown) {
+export async function ingestMetaInbound(
+  db: SupabaseClient,
+  payload: unknown,
+  commentsOnly = false,
+) {
   const cfg = metaInboxConfig();
   if (!cfg.enabled || !cfg.workspace || !cfg.owner) throw new Error("Inbox not configured");
-  const inbound = normalizeMetaInbound(payload);
+  const inbound = normalizeMetaInbound(payload).filter(
+    (item) => !(commentsOnly || process.env["TRINITY_META_INBOX_ENABLED"] === "true") || item.channel === "instagram_comment",
+  );
   if (!inbound.length) return 0;
+  if ((await getHqBinding(db, cfg.workspace, cfg.owner)) !== "bound") throw new Error("Inbox HQ binding unavailable");
   const rows = inbound.map((m) => ({
     workspace_id: cfg.workspace,
     channel: m.channel,
@@ -86,11 +94,13 @@ export async function runAgencyInboxTick(db: SupabaseClient) {
     .eq("status", "processing")
     .lt("updated_at", new Date(Date.now() - 5 * 60_000).toISOString());
   if (stale.error) throw new Error("Inbox recovery unavailable");
-  const { data: row, error } = await db
+  const pending = db
     .from("agency_inbound")
     .select("*")
     .eq("workspace_id", cfg.workspace)
-    .eq("status", "queued")
+    .eq("status", "queued");
+  if (process.env["TRINITY_META_INBOX_ENABLED"] === "true") pending.eq("channel", "instagram_comment");
+  const { data: row, error } = await pending
     .order("received_at")
     .limit(1)
     .maybeSingle();
@@ -151,7 +161,7 @@ export async function runAgencyInboxTick(db: SupabaseClient) {
         origin: process.env["TRINITY_PUBLIC_ORIGIN"],
       });
     }
-    if (instant && cfg.autoReply) {
+    if (instant && cfg.autoReply && inbound.channel !== "instagram_comment") {
       // The current claim is already durable. Never auto-replay an uncertain send.
       const providerId = await sendOwnedMetaReply(inbound, instant);
       await update(db, cfg.workspace, id, {
@@ -231,7 +241,7 @@ export async function listAgencyInbox() {
     .order("received_at", { ascending: false })
     .limit(40);
   if (error) throw new Error("Inbox schema not deployed or unavailable");
-  return { rows: data ?? [] };
+  return { rows: data ?? [], commentsOnly: process.env["TRINITY_META_INBOX_ENABLED"] === "true" };
 }
 
 export async function sendAgencyDraft(id: string, reply: string) {
@@ -253,6 +263,7 @@ export async function sendAgencyDraft(id: string, reply: string) {
     .maybeSingle();
   if (row.error || !row.data) throw new Error("Draft unavailable");
   const inbound = rowInput(row.data);
+  if (process.env["TRINITY_META_INBOX_ENABLED"] === "true" && inbound.channel !== "instagram_comment") throw new Error("Direct messages are managed by the current Channel Sales inbox. Reconcile historical messages on the platform.");
   const opt = await ctx.db
     .from("agency_contact_optouts")
     .select("sender_id")
