@@ -1,3 +1,4 @@
+import { isTrinityOwner } from "@/domain/trinity-assistant";
 import { requireWorkspaceMember } from "@/services/supabase-console.server";
 import { verifiedHqWorkspace } from "@/services/legacy-n8n-scope.server";
 
@@ -5,9 +6,13 @@ import { verifiedHqWorkspace } from "@/services/legacy-n8n-scope.server";
 export async function requireTrinityOwner() {
   const ctx = await requireWorkspaceMember();
   if (
-    ctx.role !== "owner" ||
-    ctx.userId !== process.env["TRINITY_PLATFORM_OWNER_USER_ID"] ||
-    (await verifiedHqWorkspace(ctx.db)) !== ctx.workspaceId
+    !isTrinityOwner({
+      role: ctx.role,
+      userId: ctx.userId,
+      configuredOwner: process.env["TRINITY_PLATFORM_OWNER_USER_ID"],
+      workspaceId: ctx.workspaceId,
+      verifiedWorkspace: await verifiedHqWorkspace(ctx.db),
+    })
   )
     throw new Error("TRINITY requires the verified private HQ owner and workspace");
   return ctx;
