@@ -1,4 +1,8 @@
-import { hqWorkerEnabled, projectReference, workerTickCompleted } from "@/domain/deployment-readiness";
+import {
+  hqWorkerEnabled,
+  projectReference,
+  workerTickCompleted,
+} from "@/domain/deployment-readiness";
 import { getConsoleAdminClient } from "./supabase-console.server";
 
 export const WORKER_NAMES = [
