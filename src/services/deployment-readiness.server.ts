@@ -45,8 +45,7 @@ export async function checkDeploymentReadiness() {
     const hq = !binding.error && !membership?.error && membership?.data?.role === "owner";
     const workspaces = await db.from("workspaces").select("id").limit(2);
     const isolated =
-      !workspaces.error &&
-      isDedicatedHqWorkspace(binding.data?.workspace_id, workspaces.data);
+      !workspaces.error && isDedicatedHqWorkspace(binding.data?.workspace_id, workspaces.data);
     const ready = tables.every((table) => table.accessible) && hq && isolated;
     return {
       ready,
