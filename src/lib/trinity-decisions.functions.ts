@@ -24,7 +24,7 @@ export const decideTrinityRecommendationFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const ctx = await requireTrinityOwner();
-      if (data.action === "delegate") {
+    if (data.action === "delegate") {
       const { data: graphId, error } = await ctx.db.rpc("prepare_trinity_decision_graph", {
         p_workspace: ctx.workspaceId,
         p_actor: ctx.userId,
