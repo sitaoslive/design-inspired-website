@@ -10,7 +10,7 @@ import {
   getConsoleAdminClient,
   releaseWebhookReceipt,
 } from "@/services/supabase-console.server";
-import { dispatchN8nJob } from "@/services/n8n.server";
+import { legacyN8nScope } from "@/services/legacy-n8n-scope.server";
 import { sendTelegramAlert } from "@/services/telegram.server";
 import { moveDemo, moveProspect, type ProspectStatus } from "@/domain/transitions";
 
@@ -21,6 +21,10 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
         const requestId = newRequestId();
         const ip = (request.headers.get("cf-connecting-ip")?.trim() || "unknown").slice(0, 64);
         const db = getConsoleAdminClient();
+        const scope = await legacyN8nScope(db);
+        if (!scope) {
+          return Response.json({ error: { code: "n8n_disabled_or_unverified" } }, { status: 503 });
+        }
         if (!(await checkRateLimitEdge(db, `n8n:${ip}`, 60)).allowed) {
           return Response.json(
             {
@@ -46,7 +50,7 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             { status: 400 },
           );
         }
-        const secret = process.env["N8N_HMAC_SECRET"] ?? "";
+        const secret = scope.secret;
         const sig = request.headers.get("x-trinity-signature");
 
         if (!(await verifyHmac(sig, raw, secret))) {
@@ -106,6 +110,7 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             .from("jobs")
             .select("*")
             .eq("id", payload.job_id)
+            .eq("workspace_id", scope.workspaceId)
             .maybeSingle();
 
           if (jobErr || !job) {
@@ -142,25 +147,12 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
               })
               .eq("id", payload.job_id);
 
-            if (payload.attempt < 3) {
-              await dispatchN8nJob({
-                db,
-                workspaceId,
-                kind: job.kind,
-                idempotencyKey: `${String(job.idempotency_key)}:retry${payload.attempt + 1}`,
-                input:
-                  typeof job.input === "object" && job.input !== null && !Array.isArray(job.input)
-                    ? Object.fromEntries(Object.entries(job.input))
-                    : {},
-                attempts: payload.attempt,
-              });
-            } else {
-              await sendTelegramAlert(
-                "job.failed",
-                `Job ${payload.job_id} (${String(job.kind)}) failed after ${payload.attempt} attempts.`,
-                { workspaceId, requestId },
-              );
-            }
+            // A provider failure can still have incurred a charge. Never replay automatically.
+            await sendTelegramAlert(
+              "job.failed",
+              `Job ${payload.job_id} (${String(job.kind)}) failed; reconcile before retrying.`,
+              { workspaceId, requestId },
+            );
           } else {
             await db
               .from("jobs")
@@ -208,13 +200,8 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
                 await db.from("prospects").update({ status: next }).eq("id", prospectId);
               }
 
-              await dispatchN8nJob({
-                db,
-                workspaceId,
-                kind: "message.draft",
-                idempotencyKey: `message.draft:${demoId}:step0`,
-                input: { prospect_id: prospectId, demo_id: demoId, sequence_step: 0 },
-              });
+              // Drafting the next message requires a separately authorized workflow.
+
             }
 
             await appendConsoleEvent(db, {
