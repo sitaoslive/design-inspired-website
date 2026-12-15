@@ -29,12 +29,12 @@ export function runtimeProjectRef() {
   return projectReference(process.env["SUPABASE_URL"]);
 }
 export function workerSettings() {
+  const masterEnabled = hqWorkerEnabled(
+    process.env["TRINITY_DEPLOYMENT_ROLE"],
+    process.env["TRINITY_NEXUS_WORKER_ENABLED"],
+  );
   return [
-    {
-      name: "nexus",
-      enabled:
-        hqWorkerEnabled(process.env["TRINITY_DEPLOYMENT_ROLE"], process.env["TRINITY_NEXUS_WORKER_ENABLED"]),
-    },
+    { name: "nexus", enabled: true },
     { name: "contentSprint", enabled: process.env["TRINITY_SPRINT_WORKER_ENABLED"] === "true" },
     { name: "social", enabled: process.env["TRINITY_SOCIAL_WORKER_ENABLED"] === "true" },
     {
@@ -52,5 +52,5 @@ export function workerSettings() {
       name: "contentAutopilot",
       enabled: process.env["TRINITY_CONTENT_AUTOPILOT_ENABLED"] === "true",
     },
-  ];
+  ].map((worker) => ({ ...worker, enabled: masterEnabled && worker.enabled }));
 }
