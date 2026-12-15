@@ -1,4 +1,4 @@
-import { MuseBusinessPanel } from "@/components/console/MuseBusinessPanel";
+import { TrinityBusinessPanel } from "@/components/console/MuseBusinessPanel";
 import { NexusExecutionPanel } from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,10 +9,14 @@ import {
 } from "@/lib/trinity-decisions.functions";
 import { Check, MessageSquarePlus, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { decideNexusGraphFn, getMuseStateFn, sendMuseMessageFn } from "@/lib/muse.functions";
+import {
+  decideNexusGraphFn,
+  getTrinityStateFn,
+  sendTrinityMessageFn,
+} from "@/lib/trinity-assistant.functions";
 import type { MuseInteractionMode } from "@/services/nexus.server";
 import { formatUsdFromCents } from "@/domain/pricing";
-import { MuseGmailPanel } from "@/components/console/MuseGmailPanel";
+import { TrinityGmailPanel } from "@/components/console/MuseGmailPanel";
 
 export const Route = createFileRoute("/_authenticated/console/trinity")({
   component: TrinityAssistantPage,
@@ -44,11 +48,11 @@ function TrinityAssistantPage() {
   const [input, setInput] = useState("");
 
   const stateQuery = useQuery({
-    queryKey: ["console-muse", selectedConvId],
+    queryKey: ["console-trinity", selectedConvId],
     refetchInterval: 15_000,
     queryFn: async () => {
       const headers = await getConsoleAuthHeaders();
-      return getMuseStateFn({
+      return getTrinityStateFn({
         data: selectedConvId ? { conversationId: selectedConvId } : undefined,
         headers,
       });
@@ -58,7 +62,7 @@ function TrinityAssistantPage() {
   const sendMut = useMutation({
     mutationFn: async () => {
       const headers = await getConsoleAuthHeaders();
-      return sendMuseMessageFn({
+      return sendTrinityMessageFn({
         data: {
           mode,
           message: input,
@@ -73,7 +77,7 @@ function TrinityAssistantPage() {
       setInput("");
       setNewThread(false);
       setSelectedConvId(res.conversationId);
-      await qc.invalidateQueries({ queryKey: ["console-muse"] });
+      await qc.invalidateQueries({ queryKey: ["console-trinity"] });
     },
   });
 
@@ -84,7 +88,7 @@ function TrinityAssistantPage() {
     },
     onSettled: async () => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["console-muse"] }),
+        qc.invalidateQueries({ queryKey: ["console-trinity"] }),
         qc.invalidateQueries({ queryKey: ["nexus-execution"] }),
       ]);
     },
@@ -92,14 +96,14 @@ function TrinityAssistantPage() {
 
   function handleSend(e: FormEvent) {
     e.preventDefault();
-    if (!input.trim()) return;
+    if (!input.trim() || stateQuery.isError || !stateQuery.data || sendMut.isPending) return;
     sendMut.mutate();
   }
 
   const [outcomeNotes, setOutcomeNotes] = useState<Record<string, string>>({});
   const refreshMut = useMutation({
     mutationFn: async () => refreshTrinityDecisionsFn({ headers: await getConsoleAuthHeaders() }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-trinity"] }),
   });
   const executiveMut = useMutation({
     mutationFn: async (data: {
@@ -107,7 +111,7 @@ function TrinityAssistantPage() {
       action: "approve" | "reject" | "complete" | "delegate";
       note: string;
     }) => decideTrinityRecommendationFn({ data, headers: await getConsoleAuthHeaders() }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["console-trinity"] }),
   });
   const state = stateQuery.data;
 
@@ -138,11 +142,11 @@ function TrinityAssistantPage() {
         </div>
       </div>
 
-      <MuseBusinessPanel
+      <TrinityBusinessPanel
         conversationId={
           newThread ? undefined : (selectedConvId ?? state?.activeConversationId ?? undefined)
         }
-        disabled={sendMut.isPending || stateQuery.isError}
+        disabled={sendMut.isPending || stateQuery.isError || !state}
         onConversation={(id) => {
           setNewThread(false);
           setSelectedConvId(id);
@@ -162,7 +166,7 @@ function TrinityAssistantPage() {
         <div className="mb-4 flex items-center gap-3">
           <button
             type="button"
-            disabled={refreshMut.isPending}
+            disabled={refreshMut.isPending || stateQuery.isError || !state}
             onClick={() => refreshMut.mutate()}
             className="rounded-full border border-primary/40 px-4 py-2 text-xs font-bold text-primary"
           >
@@ -177,7 +181,15 @@ function TrinityAssistantPage() {
             {refreshMut.error?.message ?? executiveMut.error?.message}
           </p>
         )}
-        {(state?.proactiveDecisions ?? []).length === 0 ? (
+        {stateQuery.isPending ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading business evidence…
+          </p>
+        ) : stateQuery.isError ? (
+          <p role="alert" className="text-sm text-destructive">
+            TRINITY is unavailable. Check HQ configuration.
+          </p>
+        ) : (state?.proactiveDecisions ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No new recommendations. TRINITY surfaces priorities from recorded business signals.
           </p>
@@ -387,7 +399,7 @@ function TrinityAssistantPage() {
             />
             <button
               type="submit"
-              disabled={sendMut.isPending || !input.trim()}
+              disabled={sendMut.isPending || !input.trim() || stateQuery.isError || !state}
               className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-primary-foreground"
             >
               <Send className="size-3.5" /> {sendMut.isPending ? "Running…" : mode}
@@ -481,7 +493,7 @@ function TrinityAssistantPage() {
         </div>
       </div>
 
-      <MuseGmailPanel />
+      <TrinityGmailPanel />
     </div>
   );
 }

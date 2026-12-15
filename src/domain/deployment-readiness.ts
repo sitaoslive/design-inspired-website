@@ -52,6 +52,9 @@ export const REQUIRED_RUNTIME_TABLES = [
   "trinity_runtime_health",
   "trinity_agent_knowledge_revisions",
   "trinity_client_products",
+  "trinity_n8n_budget_policies",
+  "trinity_n8n_budget_holds",
+  "trinity_n8n_cost_settlements",
 ] as const;
 
 export function workerTickCompleted(result: PromiseSettledResult<unknown> | undefined): boolean {
@@ -69,4 +72,15 @@ export function workerTickCompleted(result: PromiseSettledResult<unknown> | unde
   if ("drafted" in value && value.drafted === false) return false;
   if ("ready" in value && value.ready === false) return false;
   return true;
+}
+
+export function isDedicatedHqWorkspace(boundId: unknown, rows: unknown): boolean {
+  if (typeof boundId !== "string" || !boundId || !Array.isArray(rows) || rows.length !== 1)
+    return false;
+  const row: unknown = rows[0];
+  return typeof row === "object" && row !== null && "id" in row && row.id === boundId;
+}
+
+export function hqWorkerEnabled(role: string | undefined, enabled: string | undefined): boolean {
+  return role === "hq" && enabled === "true";
 }

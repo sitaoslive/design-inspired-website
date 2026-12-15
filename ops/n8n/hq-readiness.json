@@ -1,0 +1,89 @@
+{
+  "name": "TRINITY HQ — manual readiness",
+  "nodes": [
+    {
+      "id": "80bdf15a-5f94-4781-bbfb-8db6fcf1e920",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "80bdf15a-5f94-4781-bbfb-8db6fcf1e921",
+      "name": "Read-only preflight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://trinity-hq.example.invalid/api/v1/internal/deployment-readiness",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "retryOnFail": false,
+      "notes": "Replace the invalid origin with the verified HQ HTTPS origin. Select an n8n Header Auth credential; never embed the token."
+    },
+    {
+      "id": "80bdf15a-5f94-4781-bbfb-8db6fcf1e922",
+      "name": "Verify HQ readiness",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const expectedRef = 'REPLACE_WITH_VERIFIED_HQ_PROJECT_REF';\nconst result = $input.first().json;\nif (!/^[a-z0-9]{20}$/.test(expectedRef) || result.ready !== true || result.hq !== true || result.target?.ok !== true || result.target?.expectedRef !== expectedRef || result.target?.serverRef !== expectedRef || result.target?.clientRef !== expectedRef || !Array.isArray(result.tables) || result.tables.length === 0 || !result.tables.every(t => t.accessible === true)) throw new Error('HQ readiness or project identity not verified; stop');\nreturn [{json:{ready:true}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read-only preflight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read-only preflight": {
+      "main": [
+        [
+          {
+            "node": "Verify HQ readiness",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Bogota",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "executionTimeout": 180
+  },
+  "pinData": {}
+}

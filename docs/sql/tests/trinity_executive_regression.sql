@@ -502,3 +502,5 @@ begin
  exception when others then if sqlerrm<>'agent_unavailable' then raise; end if; end;
 end $$;
 select 'TRINITY client catalogue isolation, revision and stock regression passed' as result;
+
+\ir hq_extensions_regression.sql

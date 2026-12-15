@@ -2,11 +2,14 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { getMuseBusinessSnapshotFn, runMuseInternalActionFn } from "@/lib/muse.functions";
+import {
+  getTrinityBusinessSnapshotFn,
+  runTrinityInternalActionFn,
+} from "@/lib/trinity-assistant.functions";
 import { formatUsdFromCents } from "@/domain/pricing";
 type Action = "snapshot" | "daily_review" | "prepare_drafts";
 type Request = { requestId: string; conversationId?: string; action: Action; limit: number };
-export function MuseBusinessPanel({
+export function TrinityBusinessPanel({
   conversationId,
   onConversation,
   disabled,
@@ -17,21 +20,21 @@ export function MuseBusinessPanel({
 }) {
   const qc = useQueryClient();
   const query = useQuery({
-    queryKey: ["muse-business-snapshot"],
-    queryFn: async () => getMuseBusinessSnapshotFn({ headers: await getConsoleAuthHeaders() }),
+    queryKey: ["trinity-business-snapshot"],
+    queryFn: async () => getTrinityBusinessSnapshotFn({ headers: await getConsoleAuthHeaders() }),
     refetchInterval: 60000,
   });
   const [limit, setLimit] = useState(5),
     [pending, setPending] = useState<Request | null>(null);
   const action = useMutation({
     mutationFn: async (data: Request) =>
-      runMuseInternalActionFn({ headers: await getConsoleAuthHeaders(), data }),
+      runTrinityInternalActionFn({ headers: await getConsoleAuthHeaders(), data }),
     onSuccess: async (r) => {
       setPending(null);
       onConversation(r.conversationId);
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["console-muse"] }),
-        qc.invalidateQueries({ queryKey: ["muse-business-snapshot"] }),
+        qc.invalidateQueries({ queryKey: ["console-trinity"] }),
+        qc.invalidateQueries({ queryKey: ["trinity-business-snapshot"] }),
         qc.invalidateQueries({ queryKey: ["console-queue"] }),
         qc.invalidateQueries({ queryKey: ["daily-operations-review"] }),
         qc.invalidateQueries({ queryKey: ["console-brain-goals"] }),
@@ -195,3 +198,6 @@ export function MuseBusinessPanel({
     </section>
   );
 }
+
+// Compatibility for existing imports; same component, no duplicate implementation.
+export { TrinityBusinessPanel as MuseBusinessPanel };

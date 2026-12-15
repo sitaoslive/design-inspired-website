@@ -1,10 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireWorkspaceMember } from "@/services/supabase-console.server";
+import { requireTrinityOwner } from "./trinity-owner.server";
 
 export const refreshTrinityDecisionsFn = createServerFn({ method: "POST" }).handler(async () => {
-  const ctx = await requireWorkspaceMember();
-  if (ctx.role !== "owner") throw new Error("Owner access required");
+  const ctx = await requireTrinityOwner();
   const { error } = await ctx.db.rpc("refresh_trinity_decisions", {
     p_workspace: ctx.workspaceId,
     p_actor: ctx.userId,
@@ -24,8 +23,7 @@ export const decideTrinityRecommendationFn = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data }) => {
-    const ctx = await requireWorkspaceMember();
-    if (ctx.role !== "owner") throw new Error("Owner access required");
+    const ctx = await requireTrinityOwner();
     if (data.action === "delegate") {
       const { data: graphId, error } = await ctx.db.rpc("prepare_trinity_decision_graph", {
         p_workspace: ctx.workspaceId,

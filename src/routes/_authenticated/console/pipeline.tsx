@@ -129,6 +129,33 @@ function PipelinePage() {
     },
   });
 
+  if (pipelineQuery.isError || !pipelineQuery.data) {
+    return (
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="font-display text-2xl">Deal &amp; Delivery Pipeline</h2>
+        {pipelineQuery.isError ? (
+          <>
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              Commercial records unavailable. No totals or checkout actions can be verified.
+            </p>
+            <button
+              type="button"
+              onClick={() => void pipelineQuery.refetch()}
+              disabled={pipelineQuery.isFetching}
+              className="mt-4 rounded-full border border-border px-4 py-2 text-sm"
+            >
+              Retry connection
+            </button>
+          </>
+        ) : (
+          <p role="status" className="mt-3 text-sm text-muted-foreground">
+            Loading verified commercial records…
+          </p>
+        )}
+      </section>
+    );
+  }
+
   const data = pipelineQuery.data;
   const offers = data?.offers ?? [];
   const replied = data?.repliedProspects ?? [];
@@ -184,7 +211,11 @@ function PipelinePage() {
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={proposalMut.isPending}
+              disabled={
+                proposalMut.isPending ||
+                pipelineQuery.isFetching ||
+                !offers.some((o) => o.code === offerCode)
+              }
               onClick={() => proposalMut.mutate()}
               className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-xs font-bold uppercase tracking-wider text-primary-foreground"
             >
@@ -215,7 +246,7 @@ function PipelinePage() {
                     onClick={() => setSelectedProspectId(r.id)}
                     className="rounded-full bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground"
                   >
-                    Send Proposal
+                    Prepare Proposal
                   </button>
                   <button
                     type="button"

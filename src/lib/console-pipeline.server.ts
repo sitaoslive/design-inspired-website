@@ -1,12 +1,9 @@
-import { getRequest } from "@tanstack/react-start/server";
+import { requireTrinityOwner } from "./trinity-owner.server";
 import { serviceScopeSnapshotSchema, type ServiceScopeSnapshot } from "@/domain/proposal";
 import { getCommercialSettings } from "@/services/commercial-settings.server";
 import type { RevenueOffer } from "@/domain/revenue-agent";
-import {
-  appendConsoleEvent,
-  isMissingTableError,
-  requireWorkspaceMember,
-} from "@/services/supabase-console.server";
+import { checkoutMarginPolicy, verifyCheckoutEconomics } from "@/domain/checkout-economics";
+import { appendConsoleEvent, requireWorkspaceMember } from "@/services/supabase-console.server";
 import { createStripeCheckoutSession, retrieveStripeCheckout } from "@/services/stripe.server";
 import {
   calculateEffectiveHourlyRateCents,
@@ -35,11 +32,11 @@ export async function getPipelineData(): Promise<{
   const ctx = await requireWorkspaceMember();
   const [
     { data: offers, error },
-    { data: replied },
-    { data: deals },
-    { data: projects },
-    { data: clients },
-    { data: payments },
+    { data: replied, error: repliedError },
+    { data: deals, error: dealsError },
+    { data: projects, error: projectsError },
+    { data: clients, error: clientsError },
+    { data: payments, error: paymentsError },
   ] = await Promise.all([
     ctx.db.from("offers").select("*").eq("active", true).order("price_usd_cents"),
     ctx.db
@@ -73,12 +70,8 @@ export async function getPipelineData(): Promise<{
       .limit(200),
   ]);
 
-  if (error) {
-    if (isMissingTableError(error)) {
-      return { offers: [], repliedProspects: [], deals: [], projects: [], clients: [] };
-    }
-    throw new Error(error.message);
-  }
+  if (error || repliedError || dealsError || projectsError || clientsError || paymentsError)
+    throw new Error("Commercial pipeline unavailable. Verify the database and workspace access.");
 
   return {
     offers: (offers ?? []).filter((o): o is OfferRow => Boolean(o && typeof o.code === "string")),
@@ -257,8 +250,7 @@ export async function createProposalAndCheckout(input: {
   applyWowCredit: boolean;
   origin: string;
 }): Promise<{ dealId: string; checkoutUrl: string | null; scope: ServiceScopeSnapshot }> {
-  const ctx = await requireWorkspaceMember();
-  if (ctx.role !== "owner") throw new Error("Owner approval required to prepare a proposal");
+  const ctx = await requireTrinityOwner();
 
   const [
     { data: offer, error: offerError },
@@ -288,7 +280,11 @@ export async function createProposalAndCheckout(input: {
     throw new Error("Only a replied prospect is eligible for a new proposal");
 
   const configuredOrigin = process.env["TRINITY_PUBLIC_ORIGIN"];
-  const origin = new URL(configuredOrigin ?? getRequest()?.url ?? "https://invalid.invalid").origin;
+  if (!configuredOrigin) throw new Error("Trusted checkout origin is not configured");
+  const trustedUrl = new URL(configuredOrigin);
+  if (trustedUrl.protocol !== "https:" || trustedUrl.origin !== configuredOrigin)
+    throw new Error("Trusted checkout origin must be an exact HTTPS origin");
+  const origin = trustedUrl.origin;
   if (input.origin !== origin)
     throw new Error("Checkout origin does not match the trusted application origin");
   if (input.applyWowCredit)
@@ -299,6 +295,16 @@ export async function createProposalAndCheckout(input: {
   const creditCents =
     input.applyWowCredit && input.offerCode === "campaign_pack" ? WOW_REEL_UPGRADE_CREDIT_CENTS : 0;
   calculateNetDealCents(priceCents, creditCents);
+  const hasStripePrice =
+    typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0;
+  const minimumMarginBps = checkoutMarginPolicy(process.env["TRINITY_CHECKOUT_MIN_MARGIN_BPS"]);
+  if (hasStripePrice) {
+    verifyCheckoutEconomics({
+      priceCents,
+      costCents: offer.estimated_internal_cost_cents,
+      minimumMarginBps,
+    });
+  }
 
   const { data: deal, error: dealErr } = await ctx.db
     .from("deals")
@@ -331,6 +337,16 @@ export async function createProposalAndCheckout(input: {
   }
   let checkoutUrl: string | null = null;
   if (typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0) {
+    if (scope.priceCents !== priceCents || scope.creditCents !== creditCents) {
+      throw new Error(
+        "Offer changed during proposal creation; review the saved deal before checkout",
+      );
+    }
+    verifyCheckoutEconomics({
+      priceCents: scope.priceCents - scope.creditCents,
+      costCents: scope.estimatedCostCents,
+      minimumMarginBps,
+    });
     const session = await createStripeCheckoutSession({
       stripePriceId: offer.stripe_price_id,
       workspaceId: ctx.workspaceId,

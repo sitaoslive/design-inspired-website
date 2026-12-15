@@ -45,7 +45,13 @@ export async function submitSupportInquiry(input: {
   requestId?: string | undefined;
   attribution?: Record<string, unknown> | undefined;
 }): Promise<{ ok: boolean }> {
+  const { verifiedHqWorkspace } = await import("@/services/legacy-n8n-scope.server");
+  const { deploymentTarget } = await import("@/services/deployment-readiness.server");
+  if (process.env["TRINITY_DEPLOYMENT_ROLE"] !== "hq" || !deploymentTarget().ok)
+    throw new Error("Contact service is being configured. Please try again later.");
   const db = getConsoleAdminClient();
+  if (!(await verifiedHqWorkspace(db)))
+    throw new Error("Contact service is being configured. Please try again later.");
   const ip = (getRequest()?.headers.get("cf-connecting-ip") ?? "unknown").slice(0, 64);
   if (!(await checkRateLimitEdge(db, "inquiry:" + ip, 5)).allowed)
     throw new Error("Too many requests. Please try again shortly.");
