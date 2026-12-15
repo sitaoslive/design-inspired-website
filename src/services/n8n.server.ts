@@ -69,7 +69,12 @@ export async function dispatchN8nJob(params: DispatchJobInput): Promise<{
   // Persist the attempt before the provider can send its callback.
   const claimed = await params.db
     .from("jobs")
-    .update({ status: "running", attempts: attempt, started_at: new Date().toISOString() })
+    .update({
+      status: "running",
+      attempts: attempt,
+      started_at: new Date().toISOString(),
+      output: { n8nDispatchAttempt: attempt },
+    })
     .eq("id", jobId)
     .eq("workspace_id", params.workspaceId)
     .eq("status", "queued")
