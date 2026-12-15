@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  hqWorkerEnabled,
+  isDedicatedHqWorkspace,
   projectReference,
   verifyDeploymentTarget,
   workerTickCompleted,
@@ -36,5 +38,24 @@ describe("deployment target and worker truthfulness", () => {
       expect(workerTickCompleted({ status: "fulfilled", value })).toBe(false);
     }
     expect(workerTickCompleted({ status: "rejected", reason: "failure" })).toBe(false);
+  });
+});
+
+
+describe("Dedicated HQ scheduler boundary", () => {
+  it("accepts only the one bound workspace", () => {
+    expect(isDedicatedHqWorkspace("hq", [{ id: "hq" }])).toBe(true);
+    for (const rows of [null, [], [{ id: "art" }], [{ id: "hq" }, { id: "art" }]]) {
+      expect(isDedicatedHqWorkspace("hq", rows)).toBe(false);
+    }
+    expect(isDedicatedHqWorkspace(null, [{ id: "hq" }])).toBe(false);
+  });
+  it("requires explicit activation in a dedicated HQ deployment", () => {
+    expect(hqWorkerEnabled("hq", "true")).toBe(true);
+    expect(hqWorkerEnabled("hq", undefined)).toBe(false);
+    expect(hqWorkerEnabled("hq", "false")).toBe(false);
+    expect(hqWorkerEnabled("art", "true")).toBe(false);
+    expect(hqWorkerEnabled("factory", "true")).toBe(false);
+    expect(hqWorkerEnabled(undefined, "true")).toBe(false);
   });
 });
