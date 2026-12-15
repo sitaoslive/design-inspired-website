@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 import { signHmac } from "@/lib/hmac";
 import { logEvent } from "@/lib/logger";
 import { legacyN8nScope, verifiedHqWorkspace } from "./legacy-n8n-scope.server";
@@ -53,7 +54,21 @@ export async function dispatchN8nJob(params: DispatchJobInput): Promise<{
   if (!scope || scope.workspaceId !== params.workspaceId) {
     return { jobId, dispatched: false, reason: "n8n_not_authorized_for_hq" };
   }
-  // The opt-in must remain disabled until the legacy workflow cost and permission review passes.
+  // Atomically claim the job and reserve its approved maximum cost before any external call.
+  const claim = await params.db.rpc("claim_trinity_n8n_dispatch", {
+    p_workspace: params.workspaceId,
+    p_job: jobId,
+    p_attempt: attempt,
+  });
+  const parsed = z
+    .discriminatedUnion("claimed", [
+      z.object({ claimed: z.literal(true), reservedCents: z.number().int().positive() }),
+      z.object({ claimed: z.literal(false), reason: z.string() }),
+    ])
+    .safeParse(claim.data);
+  if (claim.error || !parsed.success)
+    return { jobId, dispatched: false, reason: "budget_claim_unavailable" };
+  if (!parsed.data.claimed) return { jobId, dispatched: false, reason: parsed.data.reason };
 
   const payload = JSON.stringify({
     job_id: jobId,
@@ -61,26 +76,11 @@ export async function dispatchN8nJob(params: DispatchJobInput): Promise<{
     kind: params.kind,
     idempotency_key: params.idempotencyKey,
     attempt,
+    max_cost_cents: parsed.data.reservedCents,
     input: params.input,
   });
 
   const signature = await signHmac(payload, scope.secret);
-
-  // Persist the attempt before the provider can send its callback.
-  const claimed = await params.db
-    .from("jobs")
-    .update({
-      status: "running",
-      attempts: attempt,
-      started_at: new Date().toISOString(),
-      output: { n8nDispatchAttempt: attempt },
-    })
-    .eq("id", jobId)
-    .eq("workspace_id", params.workspaceId)
-    .eq("status", "queued")
-    .select("id")
-    .maybeSingle();
-  if (claimed.error || !claimed.data) throw new Error("Could not claim n8n dispatch");
 
   try {
     const res = await fetch(`${scope.origin}/webhook/v1/${params.kind}`, {
