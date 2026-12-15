@@ -1,8 +1,8 @@
 -- Synthetic fixture transaction; no email, external billing, or persistent account.
 begin;
-insert into auth.users(id,email) values
- ('d0c00000-0000-4000-8000-000000000001','fixture-owner@example.invalid'),
- ('d0c00000-0000-4000-8000-000000000002','fixture-other@example.invalid');
+insert into auth.users(id) values
+ ('d0c00000-0000-4000-8000-000000000001'),
+ ('d0c00000-0000-4000-8000-000000000002');
 insert into public.workspaces(id,name) values ('d0c00000-0000-4000-8000-000000000003','ROLLBACK cost fixture');
 insert into public.workspace_members(workspace_id,user_id,role) values
  ('d0c00000-0000-4000-8000-000000000003','d0c00000-0000-4000-8000-000000000001','owner');
@@ -10,8 +10,8 @@ insert into public.trinity_hq_binding(workspace_id,owner_user_id) values
  ('d0c00000-0000-4000-8000-000000000003','d0c00000-0000-4000-8000-000000000001');
 insert into public.neokens_gateway_config(workspace_id,daily_limit_cents,weekly_limit_cents,monthly_limit_cents)
 values ('d0c00000-0000-4000-8000-000000000003',100,100,100);
-insert into public.trinity_n8n_budget_policies(workspace_id,kind,enabled,max_cost_cents)
-values ('d0c00000-0000-4000-8000-000000000003','demo.generate',true,60);
+insert into public.trinity_n8n_budget_policies(workspace_id,kind,enabled,max_cost_cents,reviewed_by,review_evidence)
+values ('d0c00000-0000-4000-8000-000000000003','demo.generate',true,60,'d0c00000-0000-4000-8000-000000000001','Synthetic workflow review');
 insert into public.jobs(id,workspace_id,kind,status,idempotency_key,input,attempts) values
  ('d0c00000-0000-4000-8000-000000000011','d0c00000-0000-4000-8000-000000000003','demo.generate','queued','rollback-n8n-cost-1','{}',0),
  ('d0c00000-0000-4000-8000-000000000012','d0c00000-0000-4000-8000-000000000003','demo.generate','queued','rollback-n8n-cost-2','{}',0);
