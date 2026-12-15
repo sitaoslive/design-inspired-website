@@ -38,3 +38,11 @@ Keep the public website accessible through the existing host until cutover is te
 8. Deploy independently only after each test and permission check passes. Keep previous site serving traffic until rollback and smoke tests are confirmed. No live customer charges, messages, invitations, publication or spend during migration verification.
 
 Production remains blocked until database access, provider authorization, and target isolation have been verified. The branch is not a completed deployment or a migration of either original site.
+
+## Separate infrastructure assignment preflight
+
+Keep a non-secret assignment registry locally or in the private Factory administration system. Each row identifies a business, its role (hq, art, client), environment (production or staging), Supabase project reference, HTTPS n8n origin, n8n account reference, HTTPS deployment origin and dedicated credential namespace. The precise fields are defined by packages/trinity-core/src/business-assignment.ts. Never store actual keys or customer information in this registry.
+
+Run `node --experimental-strip-types scripts/check-business-assignments.mjs /path/to/private-registry.json` on Node 22+. It checks configuration consistency and refuses repeated Supabase projects, repeated n8n account identities, repeated deployment origins, repeated credential namespaces and duplicate assignments. An eligible result is not proof that a provider account exists or that credentials are valid. No client deployment is provisioned by this check. Verify provider identities and permissions separately before activating any new client.
+
+The HQ website's native inquiry handler and the original Ad website's signed receiver both now require the dedicated HQ role, matching project identity and verified owner/workspace. They do not accept inquiries into Art or Factory. Until the new HQ is configured, preserve the original live Ad funnel and its saved enquiries. Both originals must continue serving their current traffic until the reviewed, privately deployed replacement passes visual and integration checks.
