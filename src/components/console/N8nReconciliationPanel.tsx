@@ -24,7 +24,9 @@ export function N8nReconciliationPanel() {
   });
   return (
     <details className="space-y-3 rounded-xl border border-border p-3">
-      <summary className="cursor-pointer text-sm font-semibold">n8n · Review reserved costs</summary>
+      <summary className="cursor-pointer text-sm font-semibold">
+        n8n · Review reserved costs
+      </summary>
       <p className="text-xs text-muted-foreground">
         Reserved costs remain unavailable until you confirm final billing and that the workflow
         cannot incur more charges. This records your reviewed cost, not a provider-verified invoice.
