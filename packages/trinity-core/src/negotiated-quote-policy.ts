@@ -9,6 +9,10 @@ export interface QuotePolicy {
   version: string;
 }
 
+const integer = (n: number, min: number, max = Number.MAX_SAFE_INTEGER) =>
+  Number.isSafeInteger(n) && n >= min && n <= max;
+const deny = (reason: string) => ({ eligible: false as const, reason });
+
 export function assessNegotiatedQuote(input: {
   policy: QuotePolicy;
   businessId: string;
@@ -19,9 +23,6 @@ export function assessNegotiatedQuote(input: {
   requestedUnits: number;
 }) {
   const { policy: p } = input;
-  const integer = (n: number, min: number, max = Number.MAX_SAFE_INTEGER) =>
-    Number.isSafeInteger(n) && n >= min && n <= max;
-  const deny = (reason: string) => ({ eligible: false as const, reason });
   if (
     !p.businessId ||
     !p.version ||
