@@ -25,8 +25,8 @@ export function N8nPolicyPanel() {
         n8n · Approved workflow costs
       </summary>
       <p className="text-xs text-muted-foreground">
-        Set a reviewed maximum total cost for each workflow. An approved policy is necessary but
-        not sufficient for dispatch. Aggregate budgets and deployment authorization also apply.
+        Set a reviewed maximum total cost for each workflow. An approved policy is necessary but not
+        sufficient for dispatch. Aggregate budgets and deployment authorization also apply.
       </p>
       {q.isPending && <p className="text-xs">Loading current policies…</p>}
       {(q.error || save.error) && (
@@ -113,8 +113,8 @@ export function N8nPolicyPanel() {
                   Permit this workflow within the reviewed cost ceiling
                 </label>
                 <label className="flex gap-2">
-                  <input name="reviewed" type="checkbox" required />I reviewed the workflow and
-                  its maximum total provider cost. This does not start a job.
+                  <input name="reviewed" type="checkbox" required />I reviewed the workflow and its
+                  maximum total provider cost. This does not start a job.
                 </label>
                 <button
                   type="submit"
