@@ -1,4 +1,4 @@
-import { projectReference, workerTickCompleted } from "@/domain/deployment-readiness";
+import { hqWorkerEnabled, projectReference, workerTickCompleted } from "@/domain/deployment-readiness";
 import { getConsoleAdminClient } from "./supabase-console.server";
 
 export const WORKER_NAMES = [
@@ -33,8 +33,7 @@ export function workerSettings() {
     {
       name: "nexus",
       enabled:
-        process.env["TRINITY_DEPLOYMENT_ROLE"] === "hq" &&
-        process.env["TRINITY_NEXUS_WORKER_ENABLED"] === "true",
+        hqWorkerEnabled(process.env["TRINITY_DEPLOYMENT_ROLE"], process.env["TRINITY_NEXUS_WORKER_ENABLED"]),
     },
     { name: "contentSprint", enabled: process.env["TRINITY_SPRINT_WORKER_ENABLED"] === "true" },
     { name: "social", enabled: process.env["TRINITY_SOCIAL_WORKER_ENABLED"] === "true" },
