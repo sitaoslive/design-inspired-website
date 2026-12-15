@@ -1,14 +1,15 @@
 -- Synthetic rollback-only test; no external calls or production budget approval.
 begin;
+insert into auth.users(id) values ('d0b00000-0000-4000-8000-000000000021');
 insert into public.workspaces(id,name) values
  ('d0b00000-0000-4000-8000-000000000001','ROLLBACK budget A'),
  ('d0b00000-0000-4000-8000-000000000002','ROLLBACK budget B');
 insert into public.neokens_gateway_config(workspace_id,daily_limit_cents,weekly_limit_cents,monthly_limit_cents)
 values ('d0b00000-0000-4000-8000-000000000001',100,100,100),
  ('d0b00000-0000-4000-8000-000000000002',0,0,0);
-insert into public.trinity_n8n_budget_policies(workspace_id,kind,enabled,max_cost_cents)
-values ('d0b00000-0000-4000-8000-000000000001','demo.generate',true,60),
- ('d0b00000-0000-4000-8000-000000000002','demo.generate',true,60);
+insert into public.trinity_n8n_budget_policies(workspace_id,kind,enabled,max_cost_cents,reviewed_by,review_evidence)
+values ('d0b00000-0000-4000-8000-000000000001','demo.generate',true,60,'d0b00000-0000-4000-8000-000000000021','Synthetic workflow review'),
+ ('d0b00000-0000-4000-8000-000000000002','demo.generate',true,60,'d0b00000-0000-4000-8000-000000000021','Synthetic workflow review');
 insert into public.jobs(id,workspace_id,kind,status,idempotency_key,input,attempts)
 values
  ('d0b00000-0000-4000-8000-000000000011','d0b00000-0000-4000-8000-000000000001','demo.generate','queued','rollback-n8n-budget-1','{}',0),
