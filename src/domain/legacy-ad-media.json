@@ -1,0 +1,110 @@
+{
+  "hero-portrait.webp": {
+    "path": "/__l5e/assets-v1/21f1c306-3f4c-43e4-b397-43a9c2614f8f/hero-portrait.webp",
+    "bytes": 62414,
+    "mediaType": "image/webp",
+    "sourceBlob": "91fcd7a26bb884c481a9f03a6678760311fc7161"
+  },
+  "trinity-hero.webp": {
+    "path": "/__l5e/assets-v1/3e27c624-ab42-4be4-9389-87dc80f799e2/trinity-hero.webp",
+    "bytes": 64960,
+    "mediaType": "image/webp",
+    "sourceBlob": "73c28a646b30ff7e275ca7f5b98338039fab3791"
+  },
+  "comparison/coffee-before-dark.webp": {
+    "path": "/__l5e/assets-v1/fb483ca1-8587-495e-9857-88049645b9c3/coffee-before-dark.webp",
+    "bytes": 26338,
+    "mediaType": "image/webp",
+    "sourceBlob": "0bec14bb78b079de41c89ddf40ccde1379b2944c"
+  },
+  "comparison/coffee-outdoor-after-launch.webp": {
+    "path": "/__l5e/assets-v1/46b3ba65-d5d8-4fbb-929b-be3485023fd8/coffee-outdoor-after-launch.webp",
+    "bytes": 91318,
+    "mediaType": "image/webp",
+    "sourceBlob": "3cb97858cd4671c85bc85345a459d0e6176e7464"
+  },
+  "comparison/honey-before-dark.webp": {
+    "path": "/__l5e/assets-v1/58073b1b-2402-4333-b1d3-e815f901394b/honey-before-dark.webp",
+    "bytes": 21788,
+    "mediaType": "image/webp",
+    "sourceBlob": "b7e2e45137642de982fdeea6eb1f5eb7807c5ee2"
+  },
+  "comparison/honey-spoons-after-launch.webp": {
+    "path": "/__l5e/assets-v1/4eb2255a-8e7c-4894-b179-1aea2c241a33/honey-spoons-after-launch.webp",
+    "bytes": 191420,
+    "mediaType": "image/webp",
+    "sourceBlob": "9859dde8b7feb92723677c5c5cd3a54b20b2a629"
+  },
+  "comparison/oil-before-dark.webp": {
+    "path": "/__l5e/assets-v1/7f719d4a-f2fb-4189-a1f9-8f82be4b8d6d/oil-before-dark.webp",
+    "bytes": 17018,
+    "mediaType": "image/webp",
+    "sourceBlob": "dde8ff8df954e89b4135aedff053209c0074ec7a"
+  },
+  "cases/trinity-botanical.webp": {
+    "path": "/__l5e/assets-v1/837b3fee-b8d0-4d23-a3b3-6bb7d8c7ef14/trinity-botanical.webp",
+    "bytes": 181032,
+    "mediaType": "image/webp",
+    "sourceBlob": "b118ec45f9a136d7d2dbaf30f695f6bf3e7a2767"
+  },
+  "work/trinity-coffee.mp4": {
+    "path": "/__l5e/assets-v1/9ff86dba-5bab-4ffb-9fa1-1973e93c7ca3/trinity-coffee.mp4",
+    "bytes": 8104471,
+    "mediaType": "video/mp4",
+    "sourceBlob": "cb9d5bf5bf42d4794f0d22ed00c4d506a2126ed2"
+  },
+  "work/trinity-coffee.webp": {
+    "path": "/__l5e/assets-v1/08d75a82-1c9d-4a00-bc80-dc7039cdff5b/trinity-coffee.webp",
+    "bytes": 104702,
+    "mediaType": "image/webp",
+    "sourceBlob": "fe2083588ebb265a74d7214bbbb32bc7b71c07a3"
+  },
+  "work/frenchy-store.mp4": {
+    "path": "/__l5e/assets-v1/83047fd9-b3e6-4f2c-b34a-55e5324be926/frenchy-store.mp4",
+    "bytes": 5452991,
+    "mediaType": "video/mp4",
+    "sourceBlob": "dc7d69728e9fca6fd3eed6f625ef6c5c97b02996"
+  },
+  "work/frenchy-store.webp": {
+    "path": "/__l5e/assets-v1/e495a802-01ed-4af8-8403-290072fdc1d9/frenchy-store.webp",
+    "bytes": 42014,
+    "mediaType": "image/webp",
+    "sourceBlob": "c4f88642580f6b3a34b75b114026beadfbf84df6"
+  },
+  "work/beauty-face.mp4": {
+    "path": "/__l5e/assets-v1/90e1fec5-deba-4811-ae6e-83bdd4acde6d/beauty-face.mp4",
+    "bytes": 3634628,
+    "mediaType": "video/mp4",
+    "sourceBlob": "138e1954d0fd6c7851e5a16845d9686b178383aa"
+  },
+  "work/beauty-face.webp": {
+    "path": "/__l5e/assets-v1/c7dffbe0-d1b3-4457-a8cc-ceeb0977d5c0/beauty-face.webp",
+    "bytes": 37822,
+    "mediaType": "image/webp",
+    "sourceBlob": "51966e20602f19f7dec2e0cce94b0fa17f70b6d4"
+  },
+  "work/trinity-hotel.mp4": {
+    "path": "/__l5e/assets-v1/e969762e-59d4-4e99-8e9a-c4837a95a21e/trinity-hotel.mp4",
+    "bytes": 11492873,
+    "mediaType": "video/mp4",
+    "sourceBlob": "b4708a052f7944ff974e69ccab2dd60823dd1097"
+  },
+  "work/trinity-hotel.webp": {
+    "path": "/__l5e/assets-v1/df602236-b013-436e-86d7-69307a85b2c1/trinity-hotel.webp",
+    "bytes": 264942,
+    "mediaType": "image/webp",
+    "sourceBlob": "f70fb3e7b6885d25a231ddb93f8d969807c7bcc9"
+  },
+  "work/trinity-food.mp4": {
+    "path": "/__l5e/assets-v1/a965a8f8-2c9c-426d-a50d-4f7d5a8a16b9/trinity-food.mp4",
+    "bytes": 7757937,
+    "mediaType": "video/mp4",
+    "sourceBlob": "83b4f835f3bed5f1b8f41bcab71ca208597fbd1e"
+  },
+  "work/trinity-food.webp": {
+    "path": "/__l5e/assets-v1/8c30b4e7-7a47-46bf-83d2-9f0047d3640c/trinity-food.webp",
+    "bytes": 104730,
+    "mediaType": "image/webp",
+    "sourceBlob": "98788538aeff37ce86ae04497e4f6db9e32ff554"
+  }
+}
