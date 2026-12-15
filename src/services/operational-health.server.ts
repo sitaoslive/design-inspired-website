@@ -30,7 +30,12 @@ export function runtimeProjectRef() {
 }
 export function workerSettings() {
   return [
-    { name: "nexus", enabled: true },
+    {
+      name: "nexus",
+      enabled:
+        process.env["TRINITY_DEPLOYMENT_ROLE"] === "hq" &&
+        process.env["TRINITY_NEXUS_WORKER_ENABLED"] === "true",
+    },
     { name: "contentSprint", enabled: process.env["TRINITY_SPRINT_WORKER_ENABLED"] === "true" },
     { name: "social", enabled: process.env["TRINITY_SOCIAL_WORKER_ENABLED"] === "true" },
     {
