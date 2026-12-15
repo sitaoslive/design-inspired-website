@@ -300,7 +300,8 @@ export async function createProposalAndCheckout(input: {
   const creditCents =
     input.applyWowCredit && input.offerCode === "campaign_pack" ? WOW_REEL_UPGRADE_CREDIT_CENTS : 0;
   calculateNetDealCents(priceCents, creditCents);
-  const hasStripePrice = typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0;
+  const hasStripePrice =
+    typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0;
   const minimumMarginBps = checkoutMarginPolicy(process.env["TRINITY_CHECKOUT_MIN_MARGIN_BPS"]);
   if (hasStripePrice) {
     verifyCheckoutEconomics({
@@ -342,7 +343,9 @@ export async function createProposalAndCheckout(input: {
   let checkoutUrl: string | null = null;
   if (typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0) {
     if (scope.priceCents !== priceCents || scope.creditCents !== creditCents) {
-      throw new Error("Offer changed during proposal creation; review the saved deal before checkout");
+      throw new Error(
+        "Offer changed during proposal creation; review the saved deal before checkout",
+      );
     }
     verifyCheckoutEconomics({
       priceCents: scope.priceCents - scope.creditCents,
