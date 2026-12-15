@@ -4,6 +4,7 @@ import { websiteBridgeSchema, websiteBridgeEnabled } from "@/domain/website-brid
 import { verifyHmac } from "@/lib/hmac";
 import { readBoundedRequestText } from "@/lib/http.server";
 import { deploymentTarget } from "./deployment-readiness.server";
+import { verifiedHqWorkspace } from "./legacy-n8n-scope.server";
 import { getConsoleAdminClient } from "./supabase-console.server";
 
 function reply(status: number, body: Record<string, string | boolean>) {
@@ -16,6 +17,7 @@ export async function handleWebsiteBridge(request: Request) {
   const secret = process.env["TRINITY_AD_BRIDGE_SECRET"];
   if (
     !websiteBridgeEnabled({ enabled: process.env["TRINITY_AD_BRIDGE_ENABLED"], secret, owner }) ||
+    process.env["TRINITY_DEPLOYMENT_ROLE"] !== "hq" ||
     !owner ||
     !secret ||
     !deploymentTarget().ok
@@ -26,11 +28,18 @@ export async function handleWebsiteBridge(request: Request) {
     if (raw === null) return reply(413, { ok: false, code: "payload_too_large" });
     if (!(await verifyHmac(request.headers.get("x-trinity-signature"), raw, secret)))
       return reply(401, { ok: false, code: "bad_signature" });
-    const decoded: unknown = JSON.parse(raw);
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(raw);
+    } catch {
+      return reply(400, { ok: false, code: "invalid_json" });
+    }
     const parsed = websiteBridgeSchema.safeParse(decoded);
     if (!parsed.success) return reply(400, { ok: false, code: "invalid_input" });
     const data = parsed.data;
     const db = getConsoleAdminClient();
+    if (!(await verifiedHqWorkspace(db)))
+      return reply(503, { ok: false, code: "private_hq_not_verified" });
     const result = await db.rpc("capture_trinity_inquiry", {
       p_owner: owner,
       p_request: data.requestId,
