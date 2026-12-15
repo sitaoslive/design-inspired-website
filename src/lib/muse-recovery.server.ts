@@ -8,10 +8,10 @@ import {
   getLtxGenerationStatus,
 } from "@/services/external-adapters.server";
 import { checkRateLimitEdge } from "@/lib/rate-limit.server";
-import { requireWorkspaceMember } from "@/services/supabase-console.server";
+import { requireTrinityOwner } from "./trinity-owner.server";
 
 export async function checkNexusProviderResult(graphId: string, nodeId: string) {
-  const ctx = await requireWorkspaceMember();
+  const ctx = await requireTrinityOwner();
   if (ctx.role !== "owner") throw new Error("Owner access required");
   const { data: g, error: gError } = await ctx.db
     .from("nexus_task_graphs")
@@ -73,7 +73,7 @@ export async function resolveNexusProviderResult(input: {
   costCents: number;
   evidence: string;
 }) {
-  const ctx = await requireWorkspaceMember();
+  const ctx = await requireTrinityOwner();
   if (ctx.role !== "owner") throw new Error("Owner access required");
   const { data, error } = await ctx.db.rpc("resolve_nexus_provider_result", {
     p_workspace: ctx.workspaceId,
@@ -91,7 +91,7 @@ export async function resolveNexusProviderResult(input: {
 }
 
 export async function resumeNexusRemaining(graphId: string) {
-  const ctx = await requireWorkspaceMember();
+  const ctx = await requireTrinityOwner();
   if (ctx.role !== "owner") throw new Error("Owner access required");
   const { data, error } = await ctx.db.rpc("enqueue_nexus_remaining", {
     p_workspace: ctx.workspaceId,
@@ -104,7 +104,7 @@ export async function resumeNexusRemaining(graphId: string) {
 }
 
 export async function getMuseBusinessSnapshot() {
-  const ctx = await requireWorkspaceMember();
+  const ctx = await requireTrinityOwner();
   if (ctx.role !== "owner") throw new Error("Owner access required");
   return readMuseBusinessSnapshot(ctx.db, ctx.workspaceId, ctx.userId);
 }
@@ -122,7 +122,7 @@ export async function runMuseInternalAction(input: {
   action: "snapshot" | "daily_review" | "prepare_drafts";
   limit: number;
 }) {
-  const ctx = await requireWorkspaceMember();
+  const ctx = await requireTrinityOwner();
   if (ctx.role !== "owner") throw new Error("Owner access required");
   const { data, error } = await ctx.db.rpc("run_muse_internal_action", {
     p_workspace: ctx.workspaceId,
