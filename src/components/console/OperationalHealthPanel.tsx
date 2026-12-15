@@ -1,3 +1,4 @@
+import { N8nPolicyPanel } from "./N8nPolicyPanel";
 import { N8nReconciliationPanel } from "./N8nReconciliationPanel";
 import { InferenceReconciliationPanel } from "./InferenceReconciliationPanel";
 import { useQuery } from "@tanstack/react-query";
@@ -51,6 +52,7 @@ export function OperationalHealthPanel() {
             {(q.data.uncertainCents / 100).toFixed(2)} reserved for reconciliation
           </p>
           <InferenceReconciliationPanel />
+          <N8nPolicyPanel />
           <N8nReconciliationPanel />
         </>
       )}
