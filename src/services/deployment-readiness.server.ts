@@ -39,13 +39,19 @@ export async function checkDeploymentReadiness() {
           .maybeSingle()
       : null;
     const hq = !binding.error && !membership?.error && membership?.data?.role === "owner";
-    const ready = tables.every((table) => table.accessible) && hq;
+    const workspaces = await db.from("workspaces").select("id").limit(2);
+    const isolated =
+      !workspaces.error &&
+      workspaces.data?.length === 1 &&
+      workspaces.data[0]?.id === binding.data?.workspace_id;
+    const ready = tables.every((table) => table.accessible) && hq && isolated;
     return {
       ready,
       target,
       database: ready ? "schema_accessible" : "schema_or_hq_incomplete",
       tables,
       hq,
+      isolated,
     };
   } catch {
     return { ready: false, target, database: "unavailable", tables: [], hq: false };
