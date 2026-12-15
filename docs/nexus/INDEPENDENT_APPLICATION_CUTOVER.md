@@ -8,13 +8,13 @@ Both sources were public when checked. Do not put customer data, credentials or 
 
 ## Provisioning
 
-From the cutover branch run `node scripts/provision-isolated-repos.mjs` with GitHub CLI authenticated as the source owner. Review output then run with `--apply`. This creates empty private repositories only, checks visibility, and refuses a different account or non-private target. No push, deployment, billing or data migration takes place. Configure independent repository access and protected main branches before code import.
+From the cutover branch run `node scripts/provision-isolated-repos.mjs` with GitHub CLI authenticated as `trinityaishop` (the Trinity AIM account), not the original source owner. Review output then run with `--apply`. This creates empty private repositories only, checks visibility, and refuses a different account or non-private target. No push, deployment, billing or data migration takes place. Configure independent repository access and protected main branches before code import.
 
 | Destination | Owns | Must exclude |
 | --- | --- | --- |
-| HQ | Personal executive memory, NEXUS growth, approved commercial catalogue, sales, own marketing, public site funnel integration | Art records and client credentials |
-| Art | Private art dashboard, approved catalogue and knowledge, collector CRM, reservations, orders, fulfillment | HQ owner memory and other clients |
-| Factory | Versioned reusable engines, templates, provisioning, configuration contracts and tests | Real business knowledge, customer records, shared service-role keys |
+| `trinityaishop/trinity-hq` | Personal executive memory, NEXUS growth, approved commercial catalogue, sales, own marketing, public site funnel integration | Art records and client credentials |
+| `trinityaishop/trinity-art` | Private art dashboard, approved catalogue and knowledge, collector CRM, reservations, orders, fulfillment | HQ owner memory and other clients |
+| `trinityaishop/trinity-factory` | Versioned reusable engines, templates, provisioning, configuration contracts and tests | Real business knowledge, customer records, shared service-role keys |
 
 Keep the public website accessible through the existing host until cutover is tested. A single brand does not imply a shared private database. Extract reviewed source by dependency closure, not directory name alone. Factory exports versioned packages; pin versions in each consumer. Regenerate route trees and database types per app, remove unauthorized routes and workers, and test the resulting dependency graph. Never copy production environment files or database dumps to Git.
 
