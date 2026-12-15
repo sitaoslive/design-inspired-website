@@ -1,0 +1,32 @@
+name: Factory core independent verification
+on:
+  pull_request:
+    paths:
+      - 'packages/trinity-core/**'
+      - 'scripts/export-factory-core.mjs'
+      - '.github/workflows/factory-core.yml'
+  push:
+    paths:
+      - 'packages/trinity-core/**'
+      - 'scripts/export-factory-core.mjs'
+      - '.github/workflows/factory-core.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+      - name: Run extracted policy regressions
+        run: npm --prefix packages/trinity-core test
+      - name: Export and retest a clean independent package
+        run: node scripts/export-factory-core.mjs "$RUNNER_TEMP/trinity-factory-core"
+      - name: Verify export provenance
+        run: |
+          cd "$RUNNER_TEMP/trinity-factory-core"
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {createHash} from "node:crypto"; const manifest=JSON.parse(readFileSync("source-provenance.json","utf8")); if(!manifest.tested) process.exit(1); for(const [file,hash] of Object.entries(manifest.files)) if(createHash("sha256").update(readFileSync(file)).digest("hex")!==hash) process.exit(1);'
