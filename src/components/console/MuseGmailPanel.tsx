@@ -2,7 +2,10 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Mail, RefreshCw } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { createTrinityGmailDraftFn, fetchTrinityGmailInboxFn } from "@/lib/trinity-assistant.functions";
+import {
+  createTrinityGmailDraftFn,
+  fetchTrinityGmailInboxFn,
+} from "@/lib/trinity-assistant.functions";
 
 export function TrinityGmailPanel() {
   const [to, setTo] = useState("");
