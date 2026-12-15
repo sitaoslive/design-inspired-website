@@ -20,9 +20,9 @@ export interface AppRelease {
 }
 
 const expectedRepos: Record<AppRole, string> = {
-  hq: "sitaoslive/trinity-hq",
-  art: "sitaoslive/trinity-art",
-  factory: "sitaoslive/trinity-factory",
+  hq: "trinityaishop/trinity-hq",
+  art: "trinityaishop/trinity-art",
+  factory: "trinityaishop/trinity-factory",
 };
 
 function isOrigin(raw: string) {
