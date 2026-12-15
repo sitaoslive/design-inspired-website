@@ -4,7 +4,7 @@ import { checkIndependentReleases, type AppRelease } from "@/domain/independent-
 function fixture(): AppRelease[] {
   return (["hq", "art", "factory"] as const).map((role, index) => ({
     role,
-    repository: "sitaoslive/trinity-" + role,
+    repository: "trinityaishop/trinity-" + role,
     visibility: "private",
     productionProjectRef: String(index * 2 + 1).repeat(20),
     stagingProjectRef: String(index * 2 + 2).repeat(20),
