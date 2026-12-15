@@ -12,7 +12,6 @@ import {
 } from "@/services/supabase-console.server";
 import { legacyN8nScope } from "@/services/legacy-n8n-scope.server";
 import { sendTelegramAlert } from "@/services/telegram.server";
-import { moveDemo, moveProspect, type ProspectStatus } from "@/domain/transitions";
 
 export const Route = createFileRoute("/api/v1/webhooks/n8n")({
   server: {
@@ -129,91 +128,51 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             throw new Error(
               "Paid delivery preparation is internal; external callbacks cannot complete it",
             );
-          if (job.status === "succeeded")
+          if (job.attempts !== payload.attempt)
+            throw new Error("Stale or unexpected n8n attempt");
+          if (job.status === payload.status)
             return Response.json({ ok: true, duplicate: true, request_id: requestId });
           if (job.status !== "running")
             throw new Error("Job is not running; reconcile before processing callback");
-          const workspaceId = String(job.workspace_id);
+          const workspaceId = scope.workspaceId;
           const nowIso = new Date().toISOString();
-
+          // Callback data is provider evidence, not proof of delivery, cost or asset ownership.
+          // Do not promote a demo, send a message, or start another paid job here.
+          const settled = await db
+            .from("jobs")
+            .update({
+              status: payload.status,
+              last_error: payload.status === "failed" ? "provider_failure_reconcile_before_retry" : null,
+              output: {
+                providerEvidence: payload.output ?? {},
+                providerError: payload.error ?? null,
+                requiresReview: true,
+              },
+              finished_at: nowIso,
+            })
+            .eq("id", payload.job_id)
+            .eq("workspace_id", workspaceId)
+            .eq("status", "running")
+            .eq("attempts", payload.attempt)
+            .select("id")
+            .maybeSingle();
+          if (settled.error || !settled.data)
+            throw new Error("n8n outcome not durably confirmed");
           if (payload.status === "failed") {
-            await db
-              .from("jobs")
-              .update({
-                status: "failed",
-                attempts: payload.attempt,
-                last_error: payload.error ?? "n8n_failed",
-                finished_at: nowIso,
-              })
-              .eq("id", payload.job_id);
-
-            // A provider failure can still have incurred a charge. Never replay automatically.
             await sendTelegramAlert(
               "job.failed",
               `Job ${payload.job_id} (${String(job.kind)}) failed; reconcile before retrying.`,
               { workspaceId, requestId },
             );
-          } else {
-            await db
-              .from("jobs")
-              .update({
-                status: "succeeded",
-                attempts: payload.attempt,
-                output: payload.output ?? {},
-                finished_at: nowIso,
-              })
-              .eq("id", payload.job_id);
-
-            const output = payload.output ?? {};
-            const demoId = typeof output["demo_id"] === "string" ? output["demo_id"] : null;
-            const prospectId =
-              typeof job.input === "object" &&
-              job.input !== null &&
-              "prospect_id" in job.input &&
-              typeof job.input.prospect_id === "string"
-                ? job.input.prospect_id
-                : null;
-
-            if (job.kind === "demo.generate" && demoId && prospectId) {
-              const storagePath =
-                typeof output["storage_path"] === "string" ? output["storage_path"] : null;
-              await db
-                .from("demos")
-                .update({
-                  status: moveDemo("generating", "ready"),
-                  storage_path: storagePath,
-                  quality_score:
-                    typeof output["quality_score"] === "number" ? output["quality_score"] : null,
-                  cost_usd_cents:
-                    typeof output["cost_usd_cents"] === "number" ? output["cost_usd_cents"] : 0,
-                })
-                .eq("id", demoId);
-
-              const { data: p } = await db
-                .from("prospects")
-                .select("status")
-                .eq("id", prospectId)
-                .single();
-              if (p) {
-                const current: ProspectStatus = p.status;
-                const next = moveProspect(current, "demo_ready", { now: new Date() });
-                await db.from("prospects").update({ status: next }).eq("id", prospectId);
-              }
-
-              // Drafting the next message requires a separately authorized workflow.
-
-            }
-
-            await appendConsoleEvent(db, {
-              workspaceId,
-              actor: "n8n",
-              entity: "job",
-              entityId: payload.job_id,
-              type: `job.${String(job.kind)}.succeeded`,
-              payload: { attempt: payload.attempt },
-            });
           }
-
+          await appendConsoleEvent(db, {
+            workspaceId,
+            actor: "n8n",
+            entity: "job",
+            entityId: payload.job_id,
+            type: `job.${String(job.kind)}.provider_reported_${payload.status}`,
+            payload: { attempt: payload.attempt, requiresReview: true },
+          });
           return Response.json({ ok: true, request_id: requestId });
         } catch (err) {
           await releaseWebhookReceipt(db, "n8n", payload.event_id);
