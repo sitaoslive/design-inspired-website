@@ -132,7 +132,9 @@ export function LegacyAdExperiences() {
                 type="button"
                 aria-label="Previous website"
                 className="rounded-full border border-border p-3 hover:border-primary"
-                onClick={() => setProjectIndex((index) => (index + projects.length - 1) % projects.length)}
+                onClick={() =>
+                  setProjectIndex((index) => (index + projects.length - 1) % projects.length)
+                }
               >
                 <ArrowLeft className="size-5" />
               </button>
