@@ -1,4 +1,8 @@
-import { REQUIRED_RUNTIME_TABLES, verifyDeploymentTarget } from "@/domain/deployment-readiness";
+import {
+  REQUIRED_RUNTIME_TABLES,
+  isDedicatedHqWorkspace,
+  verifyDeploymentTarget,
+} from "@/domain/deployment-readiness";
 import { getConsoleAdminClient } from "./supabase-console.server";
 
 export function deploymentTarget() {
@@ -42,8 +46,7 @@ export async function checkDeploymentReadiness() {
     const workspaces = await db.from("workspaces").select("id").limit(2);
     const isolated =
       !workspaces.error &&
-      workspaces.data?.length === 1 &&
-      workspaces.data[0]?.id === binding.data?.workspace_id;
+      isDedicatedHqWorkspace(binding.data?.workspace_id, workspaces.data);
     const ready = tables.every((table) => table.accessible) && hq && isolated;
     return {
       ready,
