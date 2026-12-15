@@ -182,9 +182,13 @@ function TrinityAssistantPage() {
           </p>
         )}
         {stateQuery.isPending ? (
-          <p role="status" className="text-sm text-muted-foreground">Loading business evidence…</p>
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading business evidence…
+          </p>
         ) : stateQuery.isError ? (
-          <p role="alert" className="text-sm text-destructive">TRINITY is unavailable. Check HQ configuration.</p>
+          <p role="alert" className="text-sm text-destructive">
+            TRINITY is unavailable. Check HQ configuration.
+          </p>
         ) : (state?.proactiveDecisions ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No new recommendations. TRINITY surfaces priorities from recorded business signals.
