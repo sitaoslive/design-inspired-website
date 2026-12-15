@@ -1,7 +1,7 @@
 // Run with Node.js and authenticated GitHub CLI. No source code or secrets are copied.
 import { spawnSync } from "node:child_process";
 
-const owner = "sitaoslive";
+const owner = "trinityaishop";
 const targets = ["trinity-hq", "trinity-art", "trinity-factory"];
 const apply = process.argv.includes("--apply");
 if (process.argv.slice(2).some((arg) => arg !== "--apply")) {
