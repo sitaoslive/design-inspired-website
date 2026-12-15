@@ -3,10 +3,7 @@ import { serviceScopeSnapshotSchema, type ServiceScopeSnapshot } from "@/domain/
 import { getCommercialSettings } from "@/services/commercial-settings.server";
 import type { RevenueOffer } from "@/domain/revenue-agent";
 import { checkoutMarginPolicy, verifyCheckoutEconomics } from "@/domain/checkout-economics";
-import {
-  appendConsoleEvent,
-  requireWorkspaceMember,
-} from "@/services/supabase-console.server";
+import { appendConsoleEvent, requireWorkspaceMember } from "@/services/supabase-console.server";
 import { createStripeCheckoutSession, retrieveStripeCheckout } from "@/services/stripe.server";
 import {
   calculateEffectiveHourlyRateCents,
