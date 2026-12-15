@@ -1,0 +1,18 @@
+# HQ activation — runtime permission and n8n corrections
+
+## Verified database fixes
+The HQ database had baseline tables with RLS but missing service_role ACLs. This prevented server-only reads of workspaces, NEXUS graphs and reservations, and would have broken SECURITY INVOKER worker RPCs. Applied docs/sql/hq_service_role_runtime_grants.sql to the authorized HQ project. Verified all 19 runtime tables are now readable by service_role. A transaction under service_role read workspaces, graphs, reservations and 12 offers; empty NEXUS job and provider-poll claims returned null successfully, with rollback. No provider call occurred.
+
+Applied docs/sql/hq_browser_privilege_hardening.sql to remove TRUNCATE, TRIGGER and REFERENCES from browser roles on current public tables. Verified zero public tables grant TRUNCATE to anon or authenticated, no RLS disabled, and public plan reads preserved. Future schema changes must repeat privilege checks. Do not blindly push the old migration history. Both SQL files are recorded as separate management migrations, not integrated into the original numbered migration sequence yet.
+
+## Safe owner bootstrap
+After the owner signs up and confirms the actual email in the assigned HQ Auth project, an operator can run docs/sql/bootstrap_private_hq.sql with psql and the verified Auth UUID. It creates exactly one HQ workspace and owner binding atomically on an otherwise empty workspace database, uses zero initial inference budget and minimal daily quotas, and refuses unknown owners or existing unbound workspaces. It has not been run against a real owner. Never commit the database URL, tokens or owner identity in a public repository. Configure TRINITY_PLATFORM_OWNER_USER_ID and expected project through hosting secrets/settings.
+
+## Master scheduler
+The preflight now requires exactly one workspace, matching the configured owner binding. The scheduled worker route additionally requires TRINITY_DEPLOYMENT_ROLE=hq and TRINITY_NEXUS_WORKER_ENABLED=true. Default off. Effective worker flags are reflected in health reporting. This gate covers the existing internal NEXUS worker route; it is not a universal kill switch for every separately exposed application action or cron route.
+
+## Legacy n8n integration
+Distinct from the inactive scheduler templates. Keep TRINITY_LEGACY_N8N_ENABLED unset/false until legacy workflow costs, identities, signatures and permissions are reviewed. It needs a private HQ deployment, verified single workspace, matching project, owner membership, HTTPS n8n origin without a path, and a dedicated HMAC secret of at least 32 characters. Existing n8n workflows must return the exact dispatched attempt number. Dispatch records running state before HTTP, uses a timeout and no redirects. Callback settlement is conditional on job, workspace, state and attempt. No automatic callback retry or chained draft dispatch. Provider output is review evidence only; legacy demo promotion is deliberately disabled until storage ownership, delivery quality and costs are verified. Timeout/HTTP failure is an uncertain provider result, not permission to replay a billable action. Universal spend reservations and transactional callback receipt settlement remain outstanding.
+
+## Verification
+The exact Git blobs for deployment-readiness.ts and legacy-n8n-policy.ts compiled with TypeScript 5.8.3 in isolation and passed 22 Node assertions. Vitest regressions are committed. The full repository build, formatting, webhook integration and deployment tests have not been run; GitHub cannot be cloned from the execution environment. Three new private repos are still inaccessible. No n8n instance has been accessed or activated. No Art database/account setup was performed.
