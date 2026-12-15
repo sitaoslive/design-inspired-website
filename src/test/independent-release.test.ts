@@ -24,6 +24,11 @@ describe("Independent application release contract", () => {
       liveVerified: false,
     });
   });
+  it("rejects private destinations owned by the former source account", () => {
+    const apps = fixture();
+    apps[0]!.repository = "sitaoslive/trinity-hq";
+    expect(checkIndependentReleases(apps).blockers).toContain("hq: private repository not verified");
+  });
   it("rejects sharing a database or origin across applications or environments", () => {
     const apps = fixture();
     apps[1]!.stagingProjectRef = apps[0]!.productionProjectRef;
