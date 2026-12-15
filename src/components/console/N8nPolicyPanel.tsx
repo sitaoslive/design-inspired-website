@@ -35,7 +35,9 @@ export function N8nPolicyPanel() {
         </p>
       )}
       {save.isSuccess && (
-        <p role="status" className="text-xs text-primary">Reviewed policy saved.</p>
+        <p role="status" className="text-xs text-primary">
+          Reviewed policy saved.
+        </p>
       )}
       {q.data && (
         <>
@@ -45,7 +47,7 @@ export function N8nPolicyPanel() {
               : "External dispatch disabled or configuration incomplete."}
           </p>
           {n8nPolicyKind.options.map((kind) => {
-            const policy = q.data.policies.find((row) => row.kind === kind);
+            const policy = q.data?.policies.find((row) => row.kind === kind);
             return (
               <form
                 key={kind + ":" + (policy?.revision ?? 0)}
