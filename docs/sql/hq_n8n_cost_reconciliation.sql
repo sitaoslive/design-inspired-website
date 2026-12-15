@@ -56,7 +56,7 @@ begin
  or length(trim(coalesce(p_evidence,''))) not between 10 and 1000
  then raise exception 'billing_evidence_required'; end if;
  perform pg_advisory_xact_lock(hashtextextended('nexus:'||p_workspace::text,0));
- select * into h from public.trinity_n8n_budget_holds where job_id=p_job and workspace_id=p_workspace for update;
+ select * into h from public.trinity_n8n_budget_holds where job_id=p_job and workspace_id=p_workspace;
  if not found then raise exception 'hold_not_found'; end if;
  select * into s from public.trinity_n8n_cost_settlements where job_id=p_job;
  if found then
