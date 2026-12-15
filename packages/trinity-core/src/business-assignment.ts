@@ -32,6 +32,8 @@ export function checkBusinessAssignments(assignments: readonly BusinessAssignmen
   const identifier = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/;
   for (const item of assignments) {
     const label = item.businessId + "/" + item.environment;
+    if (!["hq", "art", "client"].includes(item.role) || !["production", "staging"].includes(item.environment))
+      blockers.push(label + ": invalid role or environment");
     const priorRole = roles.get(item.businessId);
     if (!identifier.test(item.businessId) || (priorRole && priorRole !== item.role))
       blockers.push(label + ": inconsistent business identity");
