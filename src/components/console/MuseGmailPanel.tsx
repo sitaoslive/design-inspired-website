@@ -2,26 +2,26 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Mail, RefreshCw } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { createMuseGmailDraftFn, fetchMuseGmailInboxFn } from "@/lib/muse.functions";
+import { createTrinityGmailDraftFn, fetchTrinityGmailInboxFn } from "@/lib/trinity-assistant.functions";
 
-export function MuseGmailPanel() {
+export function TrinityGmailPanel() {
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [draftMsg, setDraftMsg] = useState<string | null>(null);
 
   const inboxQuery = useQuery({
-    queryKey: ["muse-gmail-inbox"],
+    queryKey: ["trinity-gmail-inbox"],
     queryFn: async () => {
       const headers = await getConsoleAuthHeaders();
-      return fetchMuseGmailInboxFn({ headers });
+      return fetchTrinityGmailInboxFn({ headers });
     },
   });
 
   const draftMut = useMutation({
     mutationFn: async () => {
       const headers = await getConsoleAuthHeaders();
-      return createMuseGmailDraftFn({
+      return createTrinityGmailDraftFn({
         data: { to: to.trim(), subject: subject.trim(), body: body.trim() },
         headers,
       });
@@ -123,3 +123,5 @@ export function MuseGmailPanel() {
     </div>
   );
 }
+
+export { TrinityGmailPanel as MuseGmailPanel };
