@@ -41,7 +41,6 @@ describe("deployment target and worker truthfulness", () => {
   });
 });
 
-
 describe("Dedicated HQ scheduler boundary", () => {
   it("accepts only the one bound workspace", () => {
     expect(isDedicatedHqWorkspace("hq", [{ id: "hq" }])).toBe(true);
