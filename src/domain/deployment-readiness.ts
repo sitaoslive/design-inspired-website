@@ -71,7 +71,6 @@ export function workerTickCompleted(result: PromiseSettledResult<unknown> | unde
   return true;
 }
 
-
 export function isDedicatedHqWorkspace(boundId: unknown, rows: unknown): boolean {
   if (typeof boundId !== "string" || !boundId || !Array.isArray(rows) || rows.length !== 1)
     return false;
