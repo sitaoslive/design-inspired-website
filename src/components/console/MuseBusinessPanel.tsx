@@ -2,7 +2,10 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { getTrinityBusinessSnapshotFn, runTrinityInternalActionFn } from "@/lib/trinity-assistant.functions";
+import {
+  getTrinityBusinessSnapshotFn,
+  runTrinityInternalActionFn,
+} from "@/lib/trinity-assistant.functions";
 import { formatUsdFromCents } from "@/domain/pricing";
 type Action = "snapshot" | "daily_review" | "prepare_drafts";
 type Request = { requestId: string; conversationId?: string; action: Action; limit: number };
