@@ -81,25 +81,8 @@ export async function getMuseWorkspaceState(conversationId?: string) {
       .limit(8),
   ]);
 
-  if (error && isMissingTableError(error)) {
-    return {
-      setupRequired: true,
-      proactiveDecisions: [],
-      conversations: [],
-      activeConversationId: null as string | null,
-      messages: [],
-      taskGraphs: [],
-      capabilities: UNIVERSAL_CAPABILITY_REGISTRY.map((c) => ({
-        toolId: c.toolId,
-        provider: c.provider,
-        description: c.description,
-        requiresApproval: c.requiresApproval,
-        defaultTier: c.defaultTier,
-      })),
-      goalsCount: 0,
-      brainCount: 0,
-    };
-  }
+  if (error && isMissingTableError(error))
+    throw new Error("TRINITY conversation schema missing. Complete the HQ database installation.");
 
   if (error || graphsError || goalsError || brainError || decisionsError)
     throw new Error("TRINITY workspace state unavailable");
