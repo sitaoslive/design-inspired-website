@@ -70,3 +70,15 @@ export function workerTickCompleted(result: PromiseSettledResult<unknown> | unde
   if ("ready" in value && value.ready === false) return false;
   return true;
 }
+
+
+export function isDedicatedHqWorkspace(boundId: unknown, rows: unknown): boolean {
+  if (typeof boundId !== "string" || !boundId || !Array.isArray(rows) || rows.length !== 1)
+    return false;
+  const row: unknown = rows[0];
+  return typeof row === "object" && row !== null && "id" in row && row.id === boundId;
+}
+
+export function hqWorkerEnabled(role: string | undefined, enabled: string | undefined): boolean {
+  return role === "hq" && enabled === "true";
+}
