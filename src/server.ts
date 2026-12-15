@@ -115,9 +115,9 @@ export default {
               headers: { "Cache-Control": "no-store" },
             }),
           );
+        const { hqWorkerEnabled, workerTickCompleted } = await import("./domain/deployment-readiness");
         if (
-          process.env["TRINITY_DEPLOYMENT_ROLE"] !== "hq" ||
-          process.env["TRINITY_NEXUS_WORKER_ENABLED"] !== "true"
+          !hqWorkerEnabled(process.env["TRINITY_DEPLOYMENT_ROLE"], process.env["TRINITY_NEXUS_WORKER_ENABLED"])
         ) {
           return withSecurityHeaders(
             Response.json(
@@ -126,7 +126,6 @@ export default {
             ),
           );
         }
-        const { workerTickCompleted } = await import("./domain/deployment-readiness");
         const started = new Date().toISOString();
         // A failure in one subsystem must not starve the other queues.
         const tasks = await Promise.allSettled([
