@@ -1,0 +1,3 @@
+# Trinity Core — staged extraction
+
+This private source package contains dependency-free, deterministic policy code only. The existing application imports it through compatibility wrappers, so there is a single implementation per policy. It does not contain customer records, credentials, provider calls, database access or application routes. The TypeScript source is consumed by the existing application build; it is not a separately compiled or published library yet. Once the Factory repository is provisioned, move the reviewed package and its regression tests there, configure private distribution, and pin a tested release in each consuming application. The package's eligibility checks never grant authority to execute actions.
