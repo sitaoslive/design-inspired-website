@@ -115,9 +115,13 @@ export default {
               headers: { "Cache-Control": "no-store" },
             }),
           );
-        const { hqWorkerEnabled, workerTickCompleted } = await import("./domain/deployment-readiness");
+        const { hqWorkerEnabled, workerTickCompleted } =
+          await import("./domain/deployment-readiness");
         if (
-          !hqWorkerEnabled(process.env["TRINITY_DEPLOYMENT_ROLE"], process.env["TRINITY_NEXUS_WORKER_ENABLED"])
+          !hqWorkerEnabled(
+            process.env["TRINITY_DEPLOYMENT_ROLE"],
+            process.env["TRINITY_NEXUS_WORKER_ENABLED"],
+          )
         ) {
           return withSecurityHeaders(
             Response.json(
