@@ -35,9 +35,7 @@ describe("Independent business assignments", () => {
     expect(result.blockers).toHaveLength(4);
   });
   it("rejects missing HQ and duplicate tenant environments", () => {
-    expect(checkBusinessAssignments([assignment("art", 2)]).eligibleForConnectionCheck).toBe(
-      false,
-    );
+    expect(checkBusinessAssignments([assignment("art", 2)]).eligibleForConnectionCheck).toBe(false);
     const hq = assignment("hq", 1);
     expect(checkBusinessAssignments([hq, hq]).eligibleForConnectionCheck).toBe(false);
   });
