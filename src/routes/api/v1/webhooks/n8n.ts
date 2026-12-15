@@ -128,8 +128,7 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             throw new Error(
               "Paid delivery preparation is internal; external callbacks cannot complete it",
             );
-          if (job.attempts !== payload.attempt)
-            throw new Error("Stale or unexpected n8n attempt");
+          if (job.attempts !== payload.attempt) throw new Error("Stale or unexpected n8n attempt");
           if (job.status === payload.status)
             return Response.json({ ok: true, duplicate: true, request_id: requestId });
           if (job.status !== "running")
@@ -142,7 +141,8 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             .from("jobs")
             .update({
               status: payload.status,
-              last_error: payload.status === "failed" ? "provider_failure_reconcile_before_retry" : null,
+              last_error:
+                payload.status === "failed" ? "provider_failure_reconcile_before_retry" : null,
               output: {
                 providerEvidence: payload.output ?? {},
                 providerError: payload.error ?? null,
@@ -156,8 +156,7 @@ export const Route = createFileRoute("/api/v1/webhooks/n8n")({
             .eq("attempts", payload.attempt)
             .select("id")
             .maybeSingle();
-          if (settled.error || !settled.data)
-            throw new Error("n8n outcome not durably confirmed");
+          if (settled.error || !settled.data) throw new Error("n8n outcome not durably confirmed");
           if (payload.status === "failed") {
             await sendTelegramAlert(
               "job.failed",
