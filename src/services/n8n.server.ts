@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signHmac } from "@/lib/hmac";
 import { logEvent } from "@/lib/logger";
+import { legacyN8nScope } from "./legacy-n8n-scope.server";
 
 export type N8nJobKind =
   | "research.run"
@@ -43,12 +44,12 @@ export async function dispatchN8nJob(params: DispatchJobInput): Promise<{
   }
 
   const jobId = String(job.id);
-  const baseUrl = process.env["N8N_BASE_URL"]?.replace(/\/+$/, "");
-  const secret = process.env["N8N_HMAC_SECRET"];
-
-  if (!baseUrl || !secret) {
-    return { jobId, dispatched: false, reason: "n8n_not_configured" };
+  const scope = await legacyN8nScope(params.db);
+  if (!scope || scope.workspaceId !== params.workspaceId) {
+    return { jobId, dispatched: false, reason: "n8n_not_authorized_for_hq" };
   }
+  // Keep legacy provider dispatch disabled until a universal paid-action reservation exists.
+  // Explicit opt-in authorizes this legacy integration, not a budget or an external retry.
 
   const payload = JSON.stringify({
     job_id: jobId,
@@ -58,16 +59,18 @@ export async function dispatchN8nJob(params: DispatchJobInput): Promise<{
     input: params.input,
   });
 
-  const signature = await signHmac(payload, secret);
+  const signature = await signHmac(payload, scope.secret);
 
   try {
-    const res = await fetch(`${baseUrl}/webhook/v1/${params.kind}`, {
+    const res = await fetch(`${scope.origin}/webhook/v1/${params.kind}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         "x-trinity-signature": signature,
       },
       body: payload,
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
     });
 
     if (!res.ok) {
