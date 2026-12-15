@@ -9,7 +9,11 @@ import {
 } from "@/lib/trinity-decisions.functions";
 import { Check, MessageSquarePlus, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { decideNexusGraphFn, getTrinityStateFn, sendTrinityMessageFn } from "@/lib/trinity-assistant.functions";
+import {
+  decideNexusGraphFn,
+  getTrinityStateFn,
+  sendTrinityMessageFn,
+} from "@/lib/trinity-assistant.functions";
 import type { MuseInteractionMode } from "@/services/nexus.server";
 import { formatUsdFromCents } from "@/domain/pricing";
 import { TrinityGmailPanel } from "@/components/console/MuseGmailPanel";
@@ -92,7 +96,7 @@ function TrinityAssistantPage() {
 
   function handleSend(e: FormEvent) {
     e.preventDefault();
-    if (!input.trim()) return;
+    if (!input.trim() || stateQuery.isError || !stateQuery.data || sendMut.isPending) return;
     sendMut.mutate();
   }
 
@@ -142,7 +146,7 @@ function TrinityAssistantPage() {
         conversationId={
           newThread ? undefined : (selectedConvId ?? state?.activeConversationId ?? undefined)
         }
-        disabled={sendMut.isPending || stateQuery.isError}
+        disabled={sendMut.isPending || stateQuery.isError || !state}
         onConversation={(id) => {
           setNewThread(false);
           setSelectedConvId(id);
@@ -162,7 +166,7 @@ function TrinityAssistantPage() {
         <div className="mb-4 flex items-center gap-3">
           <button
             type="button"
-            disabled={refreshMut.isPending}
+            disabled={refreshMut.isPending || stateQuery.isError || !state}
             onClick={() => refreshMut.mutate()}
             className="rounded-full border border-primary/40 px-4 py-2 text-xs font-bold text-primary"
           >
@@ -177,7 +181,11 @@ function TrinityAssistantPage() {
             {refreshMut.error?.message ?? executiveMut.error?.message}
           </p>
         )}
-        {(state?.proactiveDecisions ?? []).length === 0 ? (
+        {stateQuery.isPending ? (
+          <p role="status" className="text-sm text-muted-foreground">Loading business evidence…</p>
+        ) : stateQuery.isError ? (
+          <p role="alert" className="text-sm text-destructive">TRINITY is unavailable. Check HQ configuration.</p>
+        ) : (state?.proactiveDecisions ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No new recommendations. TRINITY surfaces priorities from recorded business signals.
           </p>
@@ -387,7 +395,7 @@ function TrinityAssistantPage() {
             />
             <button
               type="submit"
-              disabled={sendMut.isPending || !input.trim()}
+              disabled={sendMut.isPending || !input.trim() || stateQuery.isError || !state}
               className="inline-flex items-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-primary-foreground"
             >
               <Send className="size-3.5" /> {sendMut.isPending ? "Running…" : mode}
