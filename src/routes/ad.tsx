@@ -5,6 +5,7 @@ import perfume from "@/assets/perfume.jpg.asset.json";
 import car from "@/assets/car.jpg.asset.json";
 import web from "@/assets/web.jpg.asset.json";
 import founder from "@/assets/founder.jpg.asset.json";
+import { LegacyAdExperiences, legacyAdMediaReady } from "@/components/LegacyAdExperiences";
 
 export const Route = createFileRoute("/ad")({
   component: TrinityAd,
@@ -92,12 +93,24 @@ function TrinityAd() {
   return (
     <>
       <section className="relative isolate flex min-h-[92svh] items-end overflow-hidden bg-background pb-16 pt-32 md:pb-24">
-        <img
-          src={product.url}
-          alt="Premium product campaign photography"
-          className="absolute inset-0 size-full object-cover object-center opacity-55"
-          fetchPriority="high"
-        />
+        {legacyAdMediaReady ? (
+          <picture>
+            <source media="(max-width: 767px)" srcSet="/trinity-ad/hero-portrait.webp" />
+            <img
+              src="/trinity-ad/trinity-hero.webp"
+              alt="Original Trinity Ad founder and black dog campaign"
+              className="absolute inset-0 size-full object-cover object-center opacity-55"
+              fetchPriority="high"
+            />
+          </picture>
+        ) : (
+          <img
+            src={product.url}
+            alt="Premium product campaign photography"
+            className="absolute inset-0 size-full object-cover object-center opacity-55"
+            fetchPriority="high"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-background/20" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/15" />
         <div className="absolute inset-0 film-grain" />
@@ -155,6 +168,8 @@ function TrinityAd() {
           </p>
         </div>
       </section>
+
+      <LegacyAdExperiences />
 
       <section id="services" className="mx-auto max-w-7xl px-5 py-24 md:py-32">
         <div className="flex flex-wrap items-end justify-between gap-8">
