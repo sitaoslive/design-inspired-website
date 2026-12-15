@@ -3,15 +3,10 @@ import { legacyN8nSettings } from "@/domain/legacy-n8n-policy";
 import { isDedicatedHqWorkspace } from "@/domain/deployment-readiness";
 import { deploymentTarget } from "./deployment-readiness.server";
 
-export async function legacyN8nScope(db: SupabaseClient) {
-  const settings = legacyN8nSettings({
-    role: process.env["TRINITY_DEPLOYMENT_ROLE"],
-    enabled: process.env["TRINITY_LEGACY_N8N_ENABLED"],
-    baseUrl: process.env["N8N_BASE_URL"],
-    secret: process.env["N8N_HMAC_SECRET"],
-  });
+export async function verifiedHqWorkspace(db: SupabaseClient): Promise<string | null> {
   const owner = process.env["TRINITY_PLATFORM_OWNER_USER_ID"];
-  if (!settings || !owner || !deploymentTarget().ok) return null;
+  if (process.env["TRINITY_DEPLOYMENT_ROLE"] !== "hq" || !owner || !deploymentTarget().ok)
+    return null;
   const [binding, workspaces] = await Promise.all([
     db.from("trinity_hq_binding").select("workspace_id").eq("owner_user_id", owner).maybeSingle(),
     db.from("workspaces").select("id").limit(2),
@@ -22,7 +17,8 @@ export async function legacyN8nScope(db: SupabaseClient) {
     workspaces.error ||
     typeof workspaceId !== "string" ||
     !isDedicatedHqWorkspace(workspaceId, workspaces.data)
-  ) return null;
+  )
+    return null;
   const membership = await db
     .from("workspace_members")
     .select("role")
@@ -31,5 +27,17 @@ export async function legacyN8nScope(db: SupabaseClient) {
     .eq("role", "owner")
     .maybeSingle();
   if (membership.error || membership.data?.role !== "owner") return null;
-  return { ...settings, workspaceId };
+  return workspaceId;
+}
+
+export async function legacyN8nScope(db: SupabaseClient) {
+  const settings = legacyN8nSettings({
+    role: process.env["TRINITY_DEPLOYMENT_ROLE"],
+    enabled: process.env["TRINITY_LEGACY_N8N_ENABLED"],
+    baseUrl: process.env["N8N_BASE_URL"],
+    secret: process.env["N8N_HMAC_SECRET"],
+  });
+  if (!settings) return null;
+  const workspaceId = await verifiedHqWorkspace(db);
+  return workspaceId ? { ...settings, workspaceId } : null;
 }
