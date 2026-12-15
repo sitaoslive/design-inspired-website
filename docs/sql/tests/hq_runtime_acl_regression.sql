@@ -9,7 +9,8 @@ begin
     'trinity_instagram_insights','trinity_inference_attempts','trinity_channel_inbox',
     'trinity_hosted_agents','trinity_memory_vectors','trinity_content_plans',
     'trinity_reply_rules','trinity_runtime_health','trinity_agent_knowledge_revisions',
-    'trinity_client_products'
+    'trinity_client_products','trinity_n8n_budget_policies','trinity_n8n_budget_holds',
+    'trinity_n8n_cost_settlements'
   ] loop
     if to_regclass('public.'||t) is null then raise exception 'missing table: %',t; end if;
     if not has_table_privilege('service_role','public.'||t,'select') then
