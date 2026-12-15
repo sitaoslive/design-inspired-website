@@ -5,7 +5,7 @@ const manifest = JSON.parse(await readFile(new URL("../src/domain/legacy-ad-medi
 const output = new URL("../public/trinity-ad/", import.meta.url);
 const verifyOnly = process.argv.includes("--verify");
 if (process.argv.slice(2).some((arg) => arg !== "--verify")) throw new Error("Use --verify or no arguments");
-const root = new URL(".", output);
+const root = new URL("../", output);
 const origin = verifyOnly ? null : new URL(process.env.TRINITY_AD_SOURCE_ORIGIN ?? "");
 if (origin && (origin.protocol !== "https:" || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash)) throw new Error("Set the verified original Ad HTTPS origin without a path");
 const staged = new URL(".trinity-ad-stage-" + randomUUID() + "/", root);
