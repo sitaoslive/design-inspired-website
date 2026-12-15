@@ -8,7 +8,7 @@ import {
   checkNexusProviderResultFn,
   resolveNexusProviderResultFn,
   resumeNexusRemainingFn,
-} from "@/lib/muse.functions";
+} from "@/lib/trinity-assistant.functions";
 import { formatUsdFromCents } from "@/domain/pricing";
 export function NexusExecutionPanel({ graphId }: { graphId: string }) {
   const [open, setOpen] = useState(false);
@@ -26,7 +26,7 @@ export function NexusExecutionPanel({ graphId }: { graphId: string }) {
     onSuccess: async () => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: key }),
-        qc.invalidateQueries({ queryKey: ["console-muse"] }),
+        qc.invalidateQueries({ queryKey: ["console-trinity"] }),
       ]);
     },
   });
@@ -41,7 +41,7 @@ export function NexusExecutionPanel({ graphId }: { graphId: string }) {
   const refresh = async () => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: key }),
-      qc.invalidateQueries({ queryKey: ["console-muse"] }),
+      qc.invalidateQueries({ queryKey: ["console-trinity"] }),
     ]);
   };
   const resolve = useMutation({
