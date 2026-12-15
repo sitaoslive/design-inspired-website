@@ -1,4 +1,4 @@
-import { MuseBusinessPanel } from "@/components/console/MuseBusinessPanel";
+import { TrinityBusinessPanel } from "@/components/console/MuseBusinessPanel";
 import { NexusExecutionPanel } from "@/components/console/NexusExecutionPanel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,10 +9,10 @@ import {
 } from "@/lib/trinity-decisions.functions";
 import { Check, MessageSquarePlus, Send, ShieldAlert, Sparkles, X } from "lucide-react";
 import { getConsoleAuthHeaders } from "@/lib/console-client";
-import { decideNexusGraphFn, getMuseStateFn, sendMuseMessageFn } from "@/lib/muse.functions";
+import { decideNexusGraphFn, getTrinityStateFn, sendTrinityMessageFn } from "@/lib/trinity-assistant.functions";
 import type { MuseInteractionMode } from "@/services/nexus.server";
 import { formatUsdFromCents } from "@/domain/pricing";
-import { MuseGmailPanel } from "@/components/console/MuseGmailPanel";
+import { TrinityGmailPanel } from "@/components/console/MuseGmailPanel";
 
 export const Route = createFileRoute("/_authenticated/console/trinity")({
   component: TrinityAssistantPage,
@@ -44,11 +44,11 @@ function TrinityAssistantPage() {
   const [input, setInput] = useState("");
 
   const stateQuery = useQuery({
-    queryKey: ["console-muse", selectedConvId],
+    queryKey: ["console-trinity", selectedConvId],
     refetchInterval: 15_000,
     queryFn: async () => {
       const headers = await getConsoleAuthHeaders();
-      return getMuseStateFn({
+      return getTrinityStateFn({
         data: selectedConvId ? { conversationId: selectedConvId } : undefined,
         headers,
       });
@@ -58,7 +58,7 @@ function TrinityAssistantPage() {
   const sendMut = useMutation({
     mutationFn: async () => {
       const headers = await getConsoleAuthHeaders();
-      return sendMuseMessageFn({
+      return sendTrinityMessageFn({
         data: {
           mode,
           message: input,
@@ -73,7 +73,7 @@ function TrinityAssistantPage() {
       setInput("");
       setNewThread(false);
       setSelectedConvId(res.conversationId);
-      await qc.invalidateQueries({ queryKey: ["console-muse"] });
+      await qc.invalidateQueries({ queryKey: ["console-trinity"] });
     },
   });
 
@@ -84,7 +84,7 @@ function TrinityAssistantPage() {
     },
     onSettled: async () => {
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["console-muse"] }),
+        qc.invalidateQueries({ queryKey: ["console-trinity"] }),
         qc.invalidateQueries({ queryKey: ["nexus-execution"] }),
       ]);
     },
@@ -99,7 +99,7 @@ function TrinityAssistantPage() {
   const [outcomeNotes, setOutcomeNotes] = useState<Record<string, string>>({});
   const refreshMut = useMutation({
     mutationFn: async () => refreshTrinityDecisionsFn({ headers: await getConsoleAuthHeaders() }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["console-trinity"] }),
   });
   const executiveMut = useMutation({
     mutationFn: async (data: {
@@ -107,7 +107,7 @@ function TrinityAssistantPage() {
       action: "approve" | "reject" | "complete" | "delegate";
       note: string;
     }) => decideTrinityRecommendationFn({ data, headers: await getConsoleAuthHeaders() }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["console-muse"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["console-trinity"] }),
   });
   const state = stateQuery.data;
 
@@ -138,7 +138,7 @@ function TrinityAssistantPage() {
         </div>
       </div>
 
-      <MuseBusinessPanel
+      <TrinityBusinessPanel
         conversationId={
           newThread ? undefined : (selectedConvId ?? state?.activeConversationId ?? undefined)
         }
@@ -481,7 +481,7 @@ function TrinityAssistantPage() {
         </div>
       </div>
 
-      <MuseGmailPanel />
+      <TrinityGmailPanel />
     </div>
   );
 }
