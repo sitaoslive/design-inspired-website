@@ -1,3 +1,7 @@
-# Trinity Core — staged extraction
+# Trinity Core
 
-This private source package contains dependency-free, deterministic policy code only. The existing application imports it through compatibility wrappers, so there is a single implementation per policy. It does not contain customer records, credentials, provider calls, database access or application routes. The TypeScript source is consumed by the existing application build; it is not a separately compiled or published library yet. Once the Factory repository is provisioned, move the reviewed package and its regression tests there, configure private distribution, and pin a tested release in each consuming application. The package's eligibility checks never grant authority to execute actions.
+This private source package contains four deterministic business policies: quote eligibility, checkout economics, independent release review, and infrastructure assignments. It does not contain customer records, credentials, provider calls, database access or application routes.
+
+Run `npm test` using Node 22.16 or newer. The package uses native TypeScript stripping and has no installed runtime dependencies. Existing application imports still share the same implementation. The policy checks never grant authority to execute actions.
+
+From the source checkout, `node scripts/export-factory-core.mjs <new-directory>` exports only the explicit package file allowlist from the current committed revision, runs its independent tests and records file hashes. The export is a reviewed policy foundation, not a complete client provisioning application. Import it only into a verified private Factory repository; configure versioned private distribution after review.
