@@ -2,6 +2,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { serviceScopeSnapshotSchema, type ServiceScopeSnapshot } from "@/domain/proposal";
 import { getCommercialSettings } from "@/services/commercial-settings.server";
 import type { RevenueOffer } from "@/domain/revenue-agent";
+import { checkoutMarginPolicy, verifyCheckoutEconomics } from "@/domain/checkout-economics";
 import {
   appendConsoleEvent,
   isMissingTableError,
@@ -299,6 +300,15 @@ export async function createProposalAndCheckout(input: {
   const creditCents =
     input.applyWowCredit && input.offerCode === "campaign_pack" ? WOW_REEL_UPGRADE_CREDIT_CENTS : 0;
   calculateNetDealCents(priceCents, creditCents);
+  const hasStripePrice = typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0;
+  const minimumMarginBps = checkoutMarginPolicy(process.env["TRINITY_CHECKOUT_MIN_MARGIN_BPS"]);
+  if (hasStripePrice) {
+    verifyCheckoutEconomics({
+      priceCents,
+      costCents: offer.estimated_internal_cost_cents,
+      minimumMarginBps,
+    });
+  }
 
   const { data: deal, error: dealErr } = await ctx.db
     .from("deals")
@@ -331,6 +341,14 @@ export async function createProposalAndCheckout(input: {
   }
   let checkoutUrl: string | null = null;
   if (typeof offer.stripe_price_id === "string" && offer.stripe_price_id.length > 0) {
+    if (scope.priceCents !== priceCents || scope.creditCents !== creditCents) {
+      throw new Error("Offer changed during proposal creation; review the saved deal before checkout");
+    }
+    verifyCheckoutEconomics({
+      priceCents: scope.priceCents - scope.creditCents,
+      costCents: scope.estimatedCostCents,
+      minimumMarginBps,
+    });
     const session = await createStripeCheckoutSession({
       stripePriceId: offer.stripe_price_id,
       workspaceId: ctx.workspaceId,
