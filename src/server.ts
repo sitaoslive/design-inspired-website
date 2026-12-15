@@ -115,6 +115,17 @@ export default {
               headers: { "Cache-Control": "no-store" },
             }),
           );
+        if (
+          process.env["TRINITY_DEPLOYMENT_ROLE"] !== "hq" ||
+          process.env["TRINITY_NEXUS_WORKER_ENABLED"] !== "true"
+        ) {
+          return withSecurityHeaders(
+            Response.json(
+              { ready: true, workerEnabled: false, reason: "worker_activation_required" },
+              { status: 503, headers: { "Cache-Control": "no-store" } },
+            ),
+          );
+        }
         const { workerTickCompleted } = await import("./domain/deployment-readiness");
         const started = new Date().toISOString();
         // A failure in one subsystem must not starve the other queues.
